@@ -65,6 +65,8 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.markdown.MarkdownText
+import com.mowtiie.writa.core.ui.markdown.TaskLists
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
@@ -136,6 +138,8 @@ fun EditorScreen(
 
     var showDiscard by rememberSaveable { mutableStateOf(false) }
     var showTrash by rememberSaveable { mutableStateOf(false) }
+    // Markdown spike: a plain switch until phase 2 brings the pager and side-by-side panes.
+    var preview by rememberSaveable { mutableStateOf(false) }
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
     BackHandler(onBack = requestClose)
 
@@ -148,6 +152,8 @@ fun EditorScreen(
                 actions = actions,
                 onNavigateUp = requestClose,
                 onTrash = { showTrash = true },
+                preview = preview,
+                onPreviewToggle = { preview = !preview },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -158,7 +164,7 @@ fun EditorScreen(
             when (state.load) {
                 EditorLoad.Loading -> LoadingNote()
                 EditorLoad.Unavailable -> UnavailableNote()
-                EditorLoad.Ready -> WithoutPersonalizedLearning { NoteForm(state, actions) }
+                EditorLoad.Ready -> WithoutPersonalizedLearning { NoteForm(state, actions, preview) }
             }
         }
     }
@@ -204,6 +210,8 @@ private fun EditorTopBar(
     actions: EditorActions,
     onNavigateUp: () -> Unit,
     onTrash: () -> Unit,
+    preview: Boolean,
+    onPreviewToggle: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -223,6 +231,9 @@ private fun EditorTopBar(
         },
         actions = {
             if (!editable) return@TopAppBar
+            TextButton(onClick = onPreviewToggle) {
+                Text(stringResource(if (preview) R.string.editor_mode_write else R.string.editor_mode_preview))
+            }
             IconButton(onClick = actions.onSave, enabled = !state.isSaving) {
                 Icon(
                     painterResource(R.drawable.ic_save),
@@ -273,6 +284,7 @@ private fun EditorTopBar(
 private fun NoteForm(
     state: EditorUiState,
     actions: EditorActions,
+    preview: Boolean,
 ) {
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(state.titleMissing) { if (state.titleMissing) titleFocus.requestFocus() }
@@ -295,6 +307,15 @@ private fun NoteForm(
                     .semantics { titleError?.let { error(it) } },
         )
         TagsSection(state, actions, Modifier.padding(top = 8.dp))
+        if (preview) {
+            val content = state.draft.content
+            MarkdownText(
+                content = content,
+                onTaskToggle = { offset -> TaskLists.toggle(content, offset)?.let(actions.onContentChange) },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            return@Column
+        }
         OutlinedTextField(
             value = state.draft.content,
             onValueChange = actions.onContentChange,

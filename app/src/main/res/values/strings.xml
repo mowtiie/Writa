@@ -196,6 +196,8 @@
     </plurals>
     <string name="editor_remove_tag">Remove tag %1$s</string>
     <string name="editor_menu_save">Save</string>
+    <string name="editor_mode_preview">Preview</string>
+    <string name="editor_mode_write">Write</string>
     <string name="editor_menu_pin">Pin</string>
     <string name="editor_menu_unpin">Unpin</string>
     <string name="editor_menu_delete">Move to trash</string>

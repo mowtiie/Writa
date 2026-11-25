@@ -1,0 +1,138 @@
+package com.mowtiie.writa.core.ui.markdown
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.mowtiie.writa.core.ui.theme.WritaTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+/** Phase 0 checks for the Markdown renderer, run on a device. */
+class MarkdownSpikeTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val opened = mutableListOf<String>()
+    private val blocked = mutableListOf<String>()
+
+    private fun show(content: String) {
+        rule.setContent {
+            val recorder =
+                object : UriHandler {
+                    override fun openUri(uri: String) {
+                        opened += uri
+                    }
+                }
+            CompositionLocalProvider(LocalUriHandler provides recorder) {
+                WritaTheme(darkTheme = false) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        MarkdownText(content, onLinkBlocked = { blocked += it })
+                    }
+                }
+            }
+        }
+        rule.waitUntil(5_000) {
+            rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun tap(text: String) =
+        rule
+            .onAllNodes(hasText(text, substring = true))
+            .onFirst()
+            .performClick()
+
+    @Test
+    fun check1_linkTapsGoThroughTheSafeHandler() {
+        show(
+            """
+            [good](https://example.com)
+
+            [evil](javascript:alert(1))
+
+            [local](file:///sdcard/secret.txt)
+
+            <https://auto.example.com>
+
+            [swap][ref]
+
+            [ref]: intent://evil#Intent;end
+            """.trimIndent(),
+        )
+
+        tap("good")
+        tap("evil")
+        tap("local")
+        tap("auto.example.com")
+        tap("swap")
+        rule.waitForIdle()
+
+        assertEquals(listOf("https://example.com", "https://auto.example.com"), opened)
+        assertEquals(listOf("javascript:alert(1)", "file:///sdcard/secret.txt", "intent://evil#Intent;end"), blocked)
+    }
+
+    @Test
+    fun check2_imagesShowAltTextAndDoNotCrash() {
+        show("Before\n\n![a cat](https://example.com/cat.png)\n\nInline ![dog](file:///sdcard/dog.png) here\n\nAfter")
+
+        rule.onNodeWithText("Before").assertExists()
+        rule.onNodeWithText("a cat").assertExists()
+        rule.onNodeWithText("dog", substring = true).assertExists()
+        rule.onNodeWithText("After").assertExists()
+    }
+
+    @Test
+    fun check3_checkboxesAreOursAndToggleBySourceOffset() {
+        var content by mutableStateOf("- [ ] first\n  - [X] second\n")
+        rule.setContent {
+            WritaTheme(darkTheme = false) {
+                MarkdownText(content, onTaskToggle = { offset ->
+                    TaskLists.toggle(content, offset)?.let { content = it }
+                })
+            }
+        }
+        val checkboxes = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+        rule.waitUntil(5_000) { rule.onAllNodes(checkboxes).fetchSemanticsNodes().size == 2 }
+
+        rule.onAllNodes(checkboxes)[0].assertIsOff()
+        rule.onAllNodes(checkboxes)[1].assertIsOn()
+        rule.onAllNodes(checkboxes)[0].performClick()
+        rule.waitForIdle()
+
+        assertEquals("- [x] first\n  - [X] second\n", content)
+    }
+
+    @Test
+    fun check5_headingsAreExposedToScreenReaders() {
+        show("# Title\n\nBody text\n\n## Section")
+
+        rule.waitUntil(5_000) { rule.onAllNodes(isHeading()).fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun rawHtmlIsNotRendered() {
+        show("Hello <b>bold</b>\n\n<script>alert(1)</script>\n\n<img src=\"https://example.com/x.png\">")
+
+        rule.onNodeWithText("Hello", substring = true).assertExists()
+        assertEquals(emptyList<String>(), opened)
+    }
+}
