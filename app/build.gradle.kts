@@ -105,6 +105,14 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        // Markdown spike: the release build (R8, shrinking) under its own ID and debug key, so it installs next to
+        // the real app and its data. Remove with the spike.
+        create("spike") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".spike"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
@@ -138,8 +146,10 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)
+    implementation(libs.jetbrains.markdown)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.markdown.renderer.m3)
     implementation(libs.okhttp)
     ksp(libs.androidx.room.compiler)
     ksp(libs.hilt.compiler)
