@@ -61,6 +61,7 @@ import com.mowtiie.writa.core.ui.PreferenceMinHeight
 import com.mowtiie.writa.core.ui.PreferenceRow
 import com.mowtiie.writa.core.ui.SwitchPreference
 import com.mowtiie.writa.core.ui.theme.Contrast
+import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
 
@@ -76,6 +77,8 @@ class SettingsActions(
     val onImportConfirm: () -> Unit = {},
     val onImportDismiss: () -> Unit = {},
     val onChangeServer: () -> Unit = {},
+    val onSyncNow: () -> Unit = {},
+    val onSignOut: () -> Unit = {},
     val onConnectServer: () -> Unit = {},
     val onSignIn: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
@@ -113,6 +116,8 @@ fun SettingsDestination(
                 onImportConfirm = viewModel::onImportConfirm,
                 onImportDismiss = viewModel::onImportDismiss,
                 onChangeServer = viewModel::onChangeServer,
+                onSyncNow = viewModel::onSyncNow,
+                onSignOut = viewModel::onSignOut,
                 onConnectServer = navigation.onConnectServer,
                 onSignIn = navigation.onSignIn,
                 onMessageShown = viewModel::onMessageShown,
@@ -213,27 +218,12 @@ fun SettingsScreen(
                 onClick = actions.onExport,
             )
 
-            PreferenceCategory(R.string.settings_configuration)
-            if (state.account == AuthState.NotConfigured) {
-                PreferenceRow(
-                    title = stringResource(R.string.settings_connect_server),
-                    summary = stringResource(R.string.settings_connect_server_summary),
-                    onClick = actions.onConnectServer,
-                )
-            } else {
-                if (state.account == AuthState.SignedOut) {
-                    PreferenceRow(
-                        title = stringResource(R.string.settings_sign_in),
-                        summary = stringResource(R.string.settings_sign_in_summary),
-                        onClick = actions.onSignIn,
-                    )
-                }
-                PreferenceRow(
-                    title = stringResource(R.string.settings_change_server),
-                    summary = stringResource(R.string.settings_change_server_summary),
-                    onClick = { dialog = SettingsDialog.ChangeServer },
-                )
-            }
+            SyncSection(
+                state = state,
+                actions = actions,
+                onSignOut = { dialog = SettingsDialog.SignOut },
+                onChangeServer = { dialog = SettingsDialog.ChangeServer },
+            )
         }
     }
 
@@ -270,6 +260,17 @@ fun SettingsScreen(
             )
         }
 
+        SettingsDialog.SignOut -> {
+            SignOutDialog(
+                unsentChanges = state.pendingChanges,
+                onConfirm = {
+                    dialog = null
+                    actions.onSignOut()
+                },
+                onDismiss = { dialog = null },
+            )
+        }
+
         null -> {
             Unit
         }
@@ -280,7 +281,117 @@ fun SettingsScreen(
     state.busy?.let { ProgressDialog(it) }
 }
 
-private enum class SettingsDialog { Theme, Contrast, ChangeServer }
+private enum class SettingsDialog { Theme, Contrast, SignOut, ChangeServer }
+
+/**
+ * Backing up and syncing, step by step: connect a server, sign in, then the account with its sync status. The notes
+ * work without any of it.
+ */
+@Composable
+private fun SyncSection(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    onSignOut: () -> Unit,
+    onChangeServer: () -> Unit,
+) {
+    PreferenceCategory(R.string.settings_sync)
+    when (state.account) {
+        AuthState.NotConfigured -> {
+            PreferenceRow(
+                title = stringResource(R.string.settings_connect_server),
+                summary = stringResource(R.string.settings_connect_server_summary),
+                onClick = actions.onConnectServer,
+            )
+            return
+        }
+
+        AuthState.SignedOut -> {
+            PreferenceRow(
+                title = stringResource(R.string.settings_sign_in),
+                summary = stringResource(R.string.settings_sign_in_summary),
+                onClick = actions.onSignIn,
+            )
+        }
+
+        AuthState.SignedIn -> {
+            PreferenceRow(
+                title = state.email ?: stringResource(R.string.settings_signed_in),
+                summary = state.server?.let { stringResource(R.string.settings_account_summary, it) },
+            )
+            PreferenceRow(
+                title = stringResource(R.string.settings_sync_now),
+                summary = syncSummary(state),
+                // A second tap while a sync runs would only queue another one.
+                onClick = actions.onSyncNow.takeUnless { state.syncing },
+            )
+            PreferenceRow(
+                title = stringResource(R.string.settings_sign_out),
+                summary = stringResource(R.string.settings_sign_out_summary),
+                onClick = onSignOut,
+            )
+        }
+    }
+    PreferenceRow(
+        title = stringResource(R.string.settings_change_server),
+        summary = stringResource(R.string.settings_change_server_summary),
+        onClick = onChangeServer,
+    )
+}
+
+@Composable
+private fun syncSummary(state: SettingsUiState): String {
+    val failure = state.syncFailure
+    return when {
+        state.syncing -> {
+            stringResource(R.string.settings_syncing)
+        }
+
+        failure != null -> {
+            stringResource(syncFailureText(failure))
+        }
+
+        state.pendingChanges > 0 -> {
+            pluralStringResource(R.plurals.settings_sync_pending, state.pendingChanges, state.pendingChanges)
+        }
+
+        else -> {
+            stringResource(R.string.settings_sync_up_to_date)
+        }
+    }
+}
+
+private fun syncFailureText(failure: RefreshFailure): Int =
+    when (failure) {
+        RefreshFailure.Offline -> R.string.settings_sync_failed_offline
+        RefreshFailure.SecureConnection -> R.string.settings_sync_failed_secure
+        RefreshFailure.Server -> R.string.settings_sync_failed_server
+        RefreshFailure.Unavailable -> R.string.settings_sync_failed_unavailable
+        RefreshFailure.SchemaOutdated -> R.string.settings_sync_failed_schema
+        RefreshFailure.Other -> R.string.settings_sync_failed_other
+    }
+
+@Composable
+private fun SignOutDialog(
+    unsentChanges: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val message =
+        buildString {
+            append(stringResource(R.string.settings_sign_out_message))
+            if (unsentChanges > 0) {
+                append("\n\n")
+                append(pluralStringResource(R.plurals.settings_unsent_changes, unsentChanges, unsentChanges))
+            }
+        }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_sign_out_title)) },
+        text = { DialogContent { Text(message) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_sign_out)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+    )
+}
 
 @Composable
 private fun <T> ChoiceDialog(
@@ -332,7 +443,7 @@ private fun ChangeServerDialog(
             append(stringResource(R.string.settings_change_server_message))
             if (unsentChanges > 0) {
                 append("\n\n")
-                append(pluralStringResource(R.plurals.notes_sign_out_unsent, unsentChanges, unsentChanges))
+                append(pluralStringResource(R.plurals.settings_unsent_changes, unsentChanges, unsentChanges))
             }
         }
     AlertDialog(

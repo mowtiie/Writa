@@ -10,12 +10,14 @@ import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
+import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.settings.backup.BackupCodec
 import com.mowtiie.writa.feature.settings.backup.BackupNote
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.settings.backup.InvalidBackupException
 import com.mowtiie.writa.feature.settings.backup.UnsupportedBackupVersionException
+import com.mowtiie.writa.navigation.AuthState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +55,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -352,6 +355,46 @@ class SettingsViewModelTest {
             viewModel.onMessageShown()
 
             assertNull(viewModel.settled().message)
+        }
+
+    // ---------------------------- sync ----------------------------
+
+    @Test
+    fun theSignedInAccountShowsItsEmailAndServer() =
+        runTest {
+            val viewModel = viewModel()
+
+            val state = viewModel.awaiting { it.account == AuthState.SignedIn }
+
+            assertEquals("me@example.com", state.email)
+            assertEquals(URI(server.url("/").toString()).host, state.server)
+        }
+
+    @Test
+    fun aFailedSyncSaysWhy() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.awaiting { it.account == AuthState.SignedIn }
+
+            viewModel.onSyncNow()
+
+            val state = viewModel.awaiting { it.syncFailure != null }
+            assertEquals(RefreshFailure.Server, state.syncFailure)
+            assertFalse(state.syncing)
+        }
+
+    @Test
+    fun signingOutEndsTheSessionAndKeepsTheNotes() =
+        runTest {
+            seed(note(1))
+            val viewModel = viewModel()
+
+            viewModel.onSignOut()
+
+            val state = viewModel.awaiting { it.account == AuthState.SignedOut }
+            assertNull(state.email)
+            assertNull(fixture.backend.sessionStore.current())
+            assertEquals(listOf(1L), repository.observeActive().first().map { it.id })
         }
 
     // ---------------------------- change server ----------------------------

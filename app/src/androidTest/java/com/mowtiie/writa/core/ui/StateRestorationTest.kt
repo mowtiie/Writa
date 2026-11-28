@@ -136,13 +136,22 @@ class StateRestorationTest {
 
     @Test
     fun theSignOutQuestionIsStillAsked() {
-        show { NotesScreen(NoteListUiState(isLoaded = true, isSyncing = true), NotesActions(), NotesNavigation()) }
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.notes_menu_sign_out)).performClick()
+        show {
+            SettingsScreen(
+                SettingsUiState(
+                    account = AuthState.SignedIn,
+                ),
+                SettingsActions(),
+                dynamicColorAvailable = true,
+                onBack = {
+                },
+            )
+        }
+        rule.onNodeWithText(text(R.string.settings_sign_out)).performScrollTo().performClick()
 
         tester.emulateSavedInstanceStateRestore()
 
-        rule.onNodeWithText(text(R.string.notes_sign_out_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.settings_sign_out_title)).assertIsDisplayed()
     }
 
     @Test

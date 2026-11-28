@@ -76,7 +76,6 @@ class NotesScreenTest {
             onMoveToTrash = { calls += "trash:$it" },
             onRetryFailed = { calls += "retry:$it" },
             onDiscardFailed = { calls += "discard:$it" },
-            onSignOut = { calls += "signOut" },
             onMessageShown = {
                 calls += "messageShown"
                 state = state.copy(message = null)
@@ -250,39 +249,10 @@ class NotesScreenTest {
             R.string.notes_menu_trash,
             R.string.notes_menu_settings,
             R.string.notes_menu_about,
-            R.string.notes_menu_sign_out,
         )
         ) {
             rule.onNodeWithText(text(entry)).assertIsDisplayed()
         }
-    }
-
-    @Test
-    fun signingOutAsksFirstAndWarnsAboutUnsentChanges() {
-        show(NoteListUiState(isLoaded = true, pendingChanges = 3, isSyncing = true))
-
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.notes_menu_sign_out)).performClick()
-
-        rule.onNodeWithText(text(R.string.notes_sign_out_title)).assertIsDisplayed()
-        rule.onNodeWithText("3", substring = true).assertIsDisplayed()
-        assertTrue(calls.isEmpty())
-
-        rule.onAllNodesWithText(text(R.string.notes_menu_sign_out)).onFirst().performClick()
-
-        assertEquals(listOf("signOut"), calls)
-    }
-
-    @Test
-    fun cancellingTheSignOutConfirmationDoesNothing() {
-        show()
-
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.notes_menu_sign_out)).performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
-
-        assertTrue(calls.isEmpty())
-        rule.onAllNodesWithText(text(R.string.notes_sign_out_title)).assertCountEquals(0)
     }
 
     @Test
@@ -462,13 +432,13 @@ class NotesScreenTest {
     // ---------------------------- gestures ----------------------------
 
     @Test
-    fun withoutAnAccountThereIsNoSignOut() {
-        show(NoteListUiState(isLoaded = true, isSyncing = false))
+    fun signingOutIsInTheSettingsNotTheMenu() {
+        show(NoteListUiState(isLoaded = true, isSyncing = true))
 
         rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
 
         rule.onNodeWithText(text(R.string.notes_menu_settings)).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.notes_menu_sign_out)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.settings_sign_out)).assertCountEquals(0)
     }
 
     @Test

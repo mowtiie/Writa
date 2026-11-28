@@ -11,6 +11,8 @@ import com.mowtiie.writa.core.security.SessionStore
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.notes.NoteRepository
+import com.mowtiie.writa.feature.notes.RefreshFailure
+import com.mowtiie.writa.feature.notes.RefreshState
 import com.mowtiie.writa.feature.notes.attempt
 import com.mowtiie.writa.feature.settings.backup.BackupNote
 import com.mowtiie.writa.feature.settings.backup.BackupService
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.net.URI
 import javax.inject.Inject
 
 enum class Busy { Exporting, Importing }
@@ -62,7 +65,7 @@ sealed interface SettingsEvent {
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
-    /** Notes with changes the server does not have yet, which Change server would throw away. */
+    /** Notes with changes the server does not have yet. */
     val pendingChanges: Int = 0,
     val busy: Busy? = null,
     /** How many notes the chosen backup holds, while the user is asked whether to import them. */
@@ -70,6 +73,21 @@ data class SettingsUiState(
     val message: SettingsMessage? = null,
     /** How far the user is with syncing: no server, a server but signed out, or signed in. */
     val account: AuthState = AuthState.NotConfigured,
+    /** The signed-in account's email, when the server gave one. */
+    val email: String? = null,
+    /** The connected server's host name, such as `yourproject.supabase.co`. */
+    val server: String? = null,
+    /** A sync is running. */
+    val syncing: Boolean = false,
+    /** Why the last sync failed, until the next one starts. */
+    val syncFailure: RefreshFailure? = null,
+)
+
+/** Who is signed in where. */
+private data class Account(
+    val state: AuthState,
+    val email: String?,
+    val server: String?,
 )
 
 /**
@@ -97,8 +115,10 @@ class SettingsViewModel
         private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
         val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
-        private val account: Flow<AuthState> =
-            combine(connectionStore.connection, sessionStore.session, AuthState::of).distinctUntilChanged()
+        private val account: Flow<Account> =
+            combine(connectionStore.connection, sessionStore.session) { connection, session ->
+                Account(AuthState.of(connection, session), session?.email, connection?.baseUrl?.let(::hostOf))
+            }.distinctUntilChanged()
 
         val state: StateFlow<SettingsUiState> =
             combine(
@@ -106,8 +126,20 @@ class SettingsViewModel
                 repository.observePendingCount(),
                 local,
                 account,
-            ) { settings, pending, local, account ->
-                SettingsUiState(settings, pending, local.busy, local.importCount, local.message, account)
+                repository.refreshState,
+            ) { settings, pending, local, account, refresh ->
+                SettingsUiState(
+                    settings = settings,
+                    pendingChanges = pending,
+                    busy = local.busy,
+                    importCount = local.importCount,
+                    message = local.message,
+                    account = account.state,
+                    email = account.email,
+                    server = account.server,
+                    syncing = refresh is RefreshState.Loading,
+                    syncFailure = (refresh as? RefreshState.Failed)?.reason,
+                )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
         fun onThemeChange(theme: Theme) = write { settingsStore.setTheme(theme) }
@@ -171,6 +203,16 @@ class SettingsViewModel
             local.update { it.copy(importCount = null) }
         }
 
+        /** Uploads the changes made on this device and fetches the account's notes. */
+        fun onSyncNow() {
+            viewModelScope.launch { repository.refresh() }
+        }
+
+        /** Ends the session. The notes stay on this device; see NoteCache.verify. */
+        fun onSignOut() {
+            applicationScope.launch { auth.signOut() }
+        }
+
         /** Signs out and forgets the server. The notes stay on this device. */
         fun onChangeServer() {
             applicationScope.launch {
@@ -226,5 +268,8 @@ class SettingsViewModel
 
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
+
+            /** The host of a server address, or the address itself when it has none. */
+            fun hostOf(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
         }
     }
