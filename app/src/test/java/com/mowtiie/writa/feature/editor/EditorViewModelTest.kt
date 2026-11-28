@@ -373,6 +373,72 @@ class EditorViewModelTest {
         }
 
     @Test
+    fun aTagMadeInThePickerStaysListedWhenUnticked() =
+        runTest {
+            val viewModel = newNote()
+            viewModel.onTagPickerOpened()
+            viewModel.onTagInputChange("garden")
+            viewModel.onTagCommit()
+            viewModel.onTagInputChange("home")
+            viewModel.onTagCommit()
+
+            viewModel.onTagToggle("garden")
+
+            val state = viewModel.state.value
+            assertEquals(listOf("home"), state.draft.tags)
+            assertTrue("garden" in state.tagChoices)
+            assertEquals(listOf("garden", "home"), state.pickerTags)
+            // Typing it again finds the row instead of offering to make it a second time.
+            viewModel.onTagInputChange("garden")
+            assertEquals(listOf("garden"), viewModel.state.value.tagChoices)
+            assertNull(viewModel.state.value.creatableTag)
+        }
+
+    @Test
+    fun aNewNotesOwnTagsStayListedWhenThePickerIsOpenedAgain() =
+        runTest {
+            val viewModel = newNote()
+            viewModel.onTagPickerOpened()
+            viewModel.onTagInputChange("home")
+            viewModel.onTagCommit()
+            viewModel.onTagPickerClosed()
+
+            viewModel.onTagPickerOpened()
+            viewModel.onTagToggle("home")
+
+            assertEquals(emptyList<String>(), viewModel.state.value.draft.tags)
+            assertEquals(listOf("home"), viewModel.state.value.tagChoices)
+        }
+
+    @Test
+    fun tagsOfSavedNotesAreNotKeptByThePicker() =
+        runTest {
+            seed(note(1, tags = listOf("Home")))
+            val viewModel = newNote()
+            advanceUntilIdle()
+            viewModel.onTagToggle("Home")
+
+            viewModel.onTagPickerOpened()
+
+            assertEquals(emptyList<String>(), viewModel.state.value.pickerTags)
+        }
+
+    @Test
+    fun closingThePickerForgetsItsUnsavedTags() =
+        runTest {
+            val viewModel = newNote()
+            viewModel.onTagPickerOpened()
+            viewModel.onTagInputChange("garden")
+            viewModel.onTagCommit()
+            viewModel.onTagToggle("garden")
+
+            viewModel.onTagPickerClosed()
+
+            assertEquals(emptyList<String>(), viewModel.state.value.pickerTags)
+            assertEquals(emptyList<String>(), viewModel.state.value.tagChoices)
+        }
+
+    @Test
     fun closingThePickerDropsItsSearch() =
         runTest {
             val viewModel = newNote()

@@ -8,9 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -25,7 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,12 +53,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.datastore.Theme
+import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
-import com.mowtiie.writa.core.ui.PreferenceCategory
-import com.mowtiie.writa.core.ui.PreferenceMinHeight
-import com.mowtiie.writa.core.ui.PreferenceRow
-import com.mowtiie.writa.core.ui.SwitchPreference
+import com.mowtiie.writa.core.ui.Preference
+import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.setup.SetupSheet
@@ -186,60 +184,75 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            PreferenceCategory(R.string.settings_appearance)
-            PreferenceRow(
-                title = stringResource(R.string.settings_theme),
-                summary = stringResource(themeLabel(state.settings.theme)),
-                onClick = { dialog = SettingsDialog.Theme },
+            PreferenceGroup(
+                R.string.settings_appearance,
+                listOfNotNull(
+                    Preference.Action(
+                        title = stringResource(R.string.settings_theme),
+                        summary = stringResource(themeLabel(state.settings.theme)),
+                        onClick = { dialog = SettingsDialog.Theme },
+                    ),
+                    Preference.Action(
+                        title = stringResource(R.string.settings_contrast),
+                        summary = stringResource(contrastLabel(state.settings.contrast)),
+                        onClick = { dialog = SettingsDialog.Contrast },
+                    ),
+                    if (dynamicColorAvailable) {
+                        Preference.Toggle(
+                            title = stringResource(R.string.settings_dynamic_color),
+                            summary = stringResource(R.string.settings_dynamic_color_summary),
+                            checked = state.settings.dynamicColor,
+                            onCheckedChange = actions.onDynamicColorChange,
+                        )
+                    } else {
+                        null
+                    },
+                ),
             )
-            PreferenceRow(
-                title = stringResource(R.string.settings_contrast),
-                summary = stringResource(contrastLabel(state.settings.contrast)),
-                onClick = { dialog = SettingsDialog.Contrast },
+            PreferenceGroup(
+                R.string.settings_notes,
+                listOf(
+                    Preference.Toggle(
+                        title = stringResource(R.string.settings_render_markdown),
+                        summary = stringResource(R.string.settings_render_markdown_summary),
+                        checked = state.settings.renderMarkdown,
+                        onCheckedChange = actions.onRenderMarkdownChange,
+                    ),
+                ),
             )
-            if (dynamicColorAvailable) {
-                SwitchPreference(
-                    title = stringResource(R.string.settings_dynamic_color),
-                    summary = stringResource(R.string.settings_dynamic_color_summary),
-                    checked = state.settings.dynamicColor,
-                    onCheckedChange = actions.onDynamicColorChange,
-                )
-            }
-
-            PreferenceCategory(R.string.settings_notes)
-            SwitchPreference(
-                title = stringResource(R.string.settings_render_markdown),
-                summary = stringResource(R.string.settings_render_markdown_summary),
-                checked = state.settings.renderMarkdown,
-                onCheckedChange = actions.onRenderMarkdownChange,
+            PreferenceGroup(
+                R.string.settings_security,
+                listOf(
+                    Preference.Toggle(
+                        title = stringResource(R.string.settings_screen_privacy),
+                        summary = stringResource(R.string.settings_screen_privacy_summary),
+                        checked = state.settings.screenPrivacy,
+                        onCheckedChange = actions.onScreenPrivacyChange,
+                    ),
+                ),
             )
-
-            PreferenceCategory(R.string.settings_security)
-            SwitchPreference(
-                title = stringResource(R.string.settings_screen_privacy),
-                summary = stringResource(R.string.settings_screen_privacy_summary),
-                checked = state.settings.screenPrivacy,
-                onCheckedChange = actions.onScreenPrivacyChange,
+            PreferenceGroup(
+                R.string.settings_backup,
+                listOf(
+                    Preference.Action(
+                        title = stringResource(R.string.settings_import),
+                        summary = stringResource(R.string.settings_import_summary),
+                        onClick = actions.onImport,
+                    ),
+                    Preference.Action(
+                        title = stringResource(R.string.settings_export),
+                        summary = stringResource(R.string.settings_export_summary),
+                        onClick = actions.onExport,
+                    ),
+                ),
             )
-
-            PreferenceCategory(R.string.settings_backup)
-            PreferenceRow(
-                title = stringResource(R.string.settings_import),
-                summary = stringResource(R.string.settings_import_summary),
-                onClick = actions.onImport,
-            )
-            PreferenceRow(
-                title = stringResource(R.string.settings_export),
-                summary = stringResource(R.string.settings_export_summary),
-                onClick = actions.onExport,
-            )
-
             SyncSection(
                 state = state,
                 actions = actions,
                 onSignOut = { dialog = SettingsDialog.SignOut },
                 onChangeServer = { dialog = SettingsDialog.ChangeServer },
             )
+            Spacer(Modifier.height(BottomSpace))
         }
     }
 
@@ -310,48 +323,57 @@ private fun SyncSection(
     onSignOut: () -> Unit,
     onChangeServer: () -> Unit,
 ) {
-    PreferenceCategory(R.string.settings_sync)
-    when (state.account) {
-        AuthState.NotConfigured -> {
-            PreferenceRow(
-                title = stringResource(R.string.settings_connect_server),
-                summary = stringResource(R.string.settings_connect_server_summary),
-                onClick = actions.onConnectServer,
-            )
-            return
-        }
+    val changeServer =
+        Preference.Action(
+            title = stringResource(R.string.settings_change_server),
+            summary = stringResource(R.string.settings_change_server_summary),
+            onClick = onChangeServer,
+        )
+    val rows =
+        when (state.account) {
+            AuthState.NotConfigured -> {
+                listOf(
+                    Preference.Action(
+                        title = stringResource(R.string.settings_connect_server),
+                        summary = stringResource(R.string.settings_connect_server_summary),
+                        onClick = actions.onConnectServer,
+                    ),
+                )
+            }
 
-        AuthState.SignedOut -> {
-            PreferenceRow(
-                title = stringResource(R.string.settings_sign_in),
-                summary = stringResource(R.string.settings_sign_in_summary),
-                onClick = actions.onSignIn,
-            )
-        }
+            AuthState.SignedOut -> {
+                listOf(
+                    Preference.Action(
+                        title = stringResource(R.string.settings_sign_in),
+                        summary = stringResource(R.string.settings_sign_in_summary),
+                        onClick = actions.onSignIn,
+                    ),
+                    changeServer,
+                )
+            }
 
-        AuthState.SignedIn -> {
-            PreferenceRow(
-                title = state.email ?: stringResource(R.string.settings_signed_in),
-                summary = state.server?.let { stringResource(R.string.settings_account_summary, it) },
-            )
-            PreferenceRow(
-                title = stringResource(R.string.settings_sync_now),
-                summary = syncSummary(state),
-                // A second tap while a sync runs would only queue another one.
-                onClick = actions.onSyncNow.takeUnless { state.syncing },
-            )
-            PreferenceRow(
-                title = stringResource(R.string.settings_sign_out),
-                summary = stringResource(R.string.settings_sign_out_summary),
-                onClick = onSignOut,
-            )
+            AuthState.SignedIn -> {
+                listOf(
+                    Preference.Action(
+                        title = state.email ?: stringResource(R.string.settings_signed_in),
+                        summary = state.server?.let { stringResource(R.string.settings_account_summary, it) },
+                    ),
+                    Preference.Action(
+                        title = stringResource(R.string.settings_sync_now),
+                        summary = syncSummary(state),
+                        // A second tap while a sync runs would only queue another one.
+                        onClick = actions.onSyncNow.takeUnless { state.syncing },
+                    ),
+                    Preference.Action(
+                        title = stringResource(R.string.settings_sign_out),
+                        summary = stringResource(R.string.settings_sign_out_summary),
+                        onClick = onSignOut,
+                    ),
+                    changeServer,
+                )
+            }
         }
-    }
-    PreferenceRow(
-        title = stringResource(R.string.settings_change_server),
-        summary = stringResource(R.string.settings_change_server_summary),
-        onClick = onChangeServer,
-    )
+    PreferenceGroup(R.string.settings_sync, rows)
 }
 
 @Composable
@@ -423,23 +445,14 @@ private fun <T> ChoiceDialog(
         text = {
             DialogContent(Modifier.selectableGroup()) {
                 for ((value, label) in options) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = value == selected,
-                                    role = Role.RadioButton,
-                                    onClick = {
-                                        onSelect(value)
-                                        onDismiss()
-                                    },
-                                ).heightIn(min = PreferenceMinHeight),
-                    ) {
-                        RadioButton(selected = value == selected, onClick = null)
-                        Text(label, modifier = Modifier.padding(start = 16.dp))
-                    }
+                    ChoiceRow(
+                        label = label,
+                        selected = value == selected,
+                        onClick = {
+                            onSelect(value)
+                            onDismiss()
+                        },
+                    )
                 }
             }
         },
@@ -550,3 +563,6 @@ private fun messageText(message: SettingsMessage): String =
     }
 
 private const val BACKUP_MIME_TYPE = "application/json"
+
+/** Room below the last group, so it does not end against the screen's edge. */
+private val BottomSpace = 24.dp

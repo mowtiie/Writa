@@ -1,35 +1,75 @@
 package com.mowtiie.writa.core.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 
-/** The smallest height of a settings row: 56 dp keeps it comfortably above the 48 dp touch target. */
-val PreferenceMinHeight = 56.dp
+/** One row of a [PreferenceGroup]. */
+sealed interface Preference {
+    /** A title and a summary, optionally led by an icon. Opens something when [onClick] is set; otherwise only shows. */
+    data class Action(
+        val title: String,
+        val summary: String?,
+        val onClick: (() -> Unit)? = null,
+        val icon: Int? = null,
+    ) : Preference
 
-private val PreferenceIconSize = 24.dp
+    /** A setting that is on or off, with a switch at the end. The whole row flips it. */
+    data class Toggle(
+        val title: String,
+        val summary: String?,
+        val checked: Boolean,
+        val onCheckedChange: (Boolean) -> Unit,
+    ) : Preference
+}
+
+/**
+ * A titled group of settings, drawn as Material segmented list items: one filled container per row, separated by small
+ * gaps, with the group's outer corners rounded. Rows left out by the caller (for example a setting this device does not
+ * have) simply are not in [items], so the corners always fit the rows that are shown.
+ */
+@Composable
+fun PreferenceGroup(
+    title: Int?,
+    items: List<Preference>,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+    Column(modifier.fillMaxWidth().padding(horizontal = GroupMargin)) {
+        title?.let { PreferenceHeader(it) }
+        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+            items.forEachIndexed { index, item ->
+                val shapes = ListItemDefaults.segmentedShapes(index = index, count = items.size)
+                when (item) {
+                    is Preference.Action -> ActionItem(item, shapes)
+                    is Preference.Toggle -> ToggleItem(item, shapes)
+                }
+            }
+        }
+    }
+}
 
 @Composable
-fun PreferenceCategory(title: Int) {
+private fun PreferenceHeader(title: Int) {
     Text(
         text = stringResource(title),
         style = MaterialTheme.typography.titleSmall,
@@ -37,77 +77,66 @@ fun PreferenceCategory(title: Int) {
         modifier =
             Modifier
                 .fillMaxWidth()
+                // In line with the text inside the rows.
                 .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
                 .semantics { heading() },
     )
 }
 
-/** A row with a title and a summary line, optionally led by an icon. */
 @Composable
-fun PreferenceRow(
-    title: String,
-    summary: String?,
-    onClick: (() -> Unit)? = null,
-    icon: Int? = null,
+private fun ActionItem(
+    item: Preference.Action,
+    shapes: ListItemShapes,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-                .heightIn(min = PreferenceMinHeight)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        icon?.let {
-            Icon(
-                painter = painterResource(it),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(PreferenceIconSize),
-            )
-        }
-        PreferenceText(title, summary, Modifier.weight(1f))
+    val colors = groupColors()
+    val leading: (@Composable () -> Unit)? = item.icon?.let { { Icon(painterResource(it), contentDescription = null) } }
+    val supporting: (@Composable () -> Unit)? = item.summary?.let { { Text(it) } }
+    val onClick = item.onClick
+    if (onClick != null) {
+        SegmentedListItem(
+            onClick = onClick,
+            shapes = shapes,
+            colors = colors,
+            leadingContent = leading,
+            supportingContent = supporting,
+        ) { Text(item.title) }
+    } else {
+        SegmentedListItem(
+            shapes = shapes,
+            colors = colors,
+            leadingContent = leading,
+            supportingContent = supporting,
+        ) { Text(item.title) }
     }
 }
 
+/**
+ * A switch row. It uses the clickable list item rather than the checked one: that one is read out as a checkbox and
+ * fills the row as selected while it is on, which suits a checklist, not a setting.
+ */
 @Composable
-fun SwitchPreference(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+private fun ToggleItem(
+    item: Preference.Toggle,
+    shapes: ListItemShapes,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    SegmentedListItem(
+        onClick = { item.onCheckedChange(!item.checked) },
+        shapes = shapes,
+        colors = groupColors(),
+        supportingContent = item.summary?.let { { Text(it) } },
+        trailingContent = { Switch(checked = item.checked, onCheckedChange = null) },
         modifier =
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
-                .heightIn(min = PreferenceMinHeight)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        PreferenceText(title, summary, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
-    }
+            Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(item.checked)
+            },
+    ) { Text(item.title) }
 }
 
+/** Filled rows that stand out from the screen's background, as the segmented list samples have them. */
 @Composable
-private fun PreferenceText(
-    title: String,
-    summary: String?,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        summary?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
+private fun groupColors() =
+    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+
+/** The space between the screen's edges and a group. */
+private val GroupMargin = 16.dp

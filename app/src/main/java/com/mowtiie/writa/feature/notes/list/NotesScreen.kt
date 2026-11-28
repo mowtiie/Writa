@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -38,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -72,7 +72,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -92,6 +91,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
@@ -407,25 +407,16 @@ private fun SortDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.notes_sort_title)) },
         text = {
-            DialogContent {
+            DialogContent(Modifier.selectableGroup()) {
                 for (sort in Sort.entries) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = sort == current,
-                                    role = Role.RadioButton,
-                                    onClick = {
-                                        onSelected(sort)
-                                        onDismiss()
-                                    },
-                                ).padding(vertical = 8.dp),
-                    ) {
-                        RadioButton(selected = sort == current, onClick = null)
-                        Text(stringResource(sortLabel(sort)), modifier = Modifier.padding(start = 12.dp))
-                    }
+                    ChoiceRow(
+                        label = stringResource(sortLabel(sort)),
+                        selected = sort == current,
+                        onClick = {
+                            onSelected(sort)
+                            onDismiss()
+                        },
+                    )
                 }
             }
         },

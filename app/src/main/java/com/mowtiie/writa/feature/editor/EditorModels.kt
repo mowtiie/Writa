@@ -100,6 +100,12 @@ data class EditorUiState(
     val original: NoteDraft = NoteDraft(),
     /** What is typed in the tag picker's search. */
     val tagInput: String = "",
+    /**
+     * Tags the open tag picker keeps listing although no saved note has them: the note's own unsaved tags when it
+     * opened, then the ones made in it, in that order. They stay listed, ticked or not, until the picker closes, so
+     * unticking one does not make it vanish.
+     */
+    val pickerTags: List<String> = emptyList(),
     val archived: Boolean = false,
     val knownTags: List<String> = emptyList(),
     val titleMissing: Boolean = false,
@@ -113,8 +119,8 @@ data class EditorUiState(
     val hasUnsavedChanges: Boolean get() = !draft.sameAs(original)
 
     /** The tags the picker offers for what is typed in its search. */
-    val tagChoices: List<String> get() = TagEntry.choices(knownTags, draft.tags, tagInput)
+    val tagChoices: List<String> get() = TagEntry.choices(pickerTags + knownTags, draft.tags, tagInput)
 
     /** The new tag the picker offers to create from what is typed in its search. */
-    val creatableTag: String? get() = TagEntry.creatable(knownTags, draft.tags, tagInput)
+    val creatableTag: String? get() = TagEntry.creatable(pickerTags + knownTags, draft.tags, tagInput)
 }

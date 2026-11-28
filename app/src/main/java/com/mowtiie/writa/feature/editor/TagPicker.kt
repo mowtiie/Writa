@@ -1,6 +1,5 @@
 package com.mowtiie.writa.feature.editor
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -8,12 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -25,12 +22,15 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -78,7 +79,10 @@ internal fun TagRow(
             )
         }
         AssistChip(
-            onClick = { pickerOpen = true },
+            onClick = {
+                actions.onTagPickerOpened()
+                pickerOpen = true
+            },
             label = { Text(stringResource(R.string.editor_add_tag)) },
             leadingIcon = {
                 Icon(
@@ -112,7 +116,11 @@ private fun TagPicker(
     actions: EditorActions,
     onClose: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { sheetState.hide() }.invokeOnCompletion { onClose() } }
     val count = state.draft.tags.size
@@ -126,7 +134,9 @@ private fun TagPicker(
     val countColor = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     val creatable = state.creatableTag
     // The order is fixed when the picker opens, so a row does not jump away from the finger that ticked it.
-    val order = rememberSaveable { ArrayList(TagEntry.choices(state.knownTags, state.draft.tags, "").map(Tags::key)) }
+    val opened = rememberSaveable { ArrayList(TagEntry.choices(state.knownTags, state.draft.tags, "").map(Tags::key)) }
+    // Unsaved tags go first (the note's own, then the ones made here) and keep their place whether ticked or not.
+    val order = (state.pickerTags.map(Tags::key) + opened).distinct()
     val choices = TagEntry.inOrder(state.tagChoices, order)
 
     // A fixed height: the sheet does not grow and shrink as tags are typed, created or filtered away. It also keeps
@@ -165,7 +175,11 @@ private fun TagPicker(
                             .semantics { limitError?.let { error(it) } },
                 )
             }
-            LazyColumn(Modifier.weight(1f).padding(top = 8.dp).testTag(TAG_CHOICES)) {
+            LazyColumn(
+                Modifier.weight(1f).padding(top = 8.dp).testTag(TAG_CHOICES),
+                // Ticked rows are filled: a small gap keeps them apart, as in a segmented list.
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
                 if (creatable != null) {
                     item(key = "create") {
                         CreateTagRow(creatable, enabled = !full, onClick = actions.onTagCommit)
@@ -194,25 +208,27 @@ private fun TagPicker(
     }
 }
 
+/** Adds the typed text as a new tag: a single-action list item. */
 @Composable
 private fun CreateTagRow(
     tag: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    PickerRow(
-        modifier =
-            Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-    ) {
-        Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(
-            text = stringResource(R.string.editor_tags_create, tag),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodyLarge,
-        )
-    }
+    val primary = MaterialTheme.colorScheme.primary
+    ListItem(
+        onClick = onClick,
+        enabled = enabled,
+        colors = pickerColors().copy(contentColor = primary, leadingContentColor = primary),
+        leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
+        modifier = Modifier.padding(horizontal = RowMargin),
+    ) { Text(stringResource(R.string.editor_tags_create, tag)) }
 }
 
+/**
+ * A tag to tick on or off: a multi-select list item. It is read out as a checkbox, and a ticked tag shows it twice,
+ * with its checkbox and a filled row, so the choice never depends on colour alone.
+ */
 @Composable
 private fun TagChoiceRow(
     tag: String,
@@ -220,42 +236,22 @@ private fun TagChoiceRow(
     enabled: Boolean,
     onToggle: () -> Unit,
 ) {
-    PickerRow(
-        modifier =
-            Modifier.toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Checkbox,
-                onValueChange = { onToggle() },
-            ),
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
-        Text(
-            text = tag,
-            style = MaterialTheme.typography.bodyLarge,
-            color =
-                if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    ListItem(
+        checked = checked,
+        onCheckedChange = { onToggle() },
+        enabled = enabled,
+        colors = pickerColors(),
+        leadingContent = { Checkbox(checked = checked, onCheckedChange = null, enabled = enabled) },
+        modifier = Modifier.padding(horizontal = RowMargin),
+    ) { Text(tag) }
 }
 
+/** The sheet's own colour behind the rows; a ticked row is filled as selected. */
 @Composable
-private fun PickerRow(
-    modifier: Modifier,
-    content: @Composable () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 16.dp),
-    ) {
-        content()
-    }
-}
+private fun pickerColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** Lines a ticked row's rounded fill up with the search field above it. */
+private val RowMargin = 16.dp
 
 /** How much of the screen the tag picker takes, whatever it lists. */
 private const val SHEET_HEIGHT_FRACTION = 0.7f
