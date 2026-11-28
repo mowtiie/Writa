@@ -7,9 +7,6 @@ import androidx.lifecycle.ViewModelStore
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.datastore.testPreferences
-import com.mowtiie.writa.core.network.HttpClients
-import com.mowtiie.writa.core.network.apiJson
-import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
@@ -94,16 +91,7 @@ class NoteListViewModelTest {
                     testPreferences(backgroundScope, File(folder.root, "settings.preferences_pb")),
                 )
         }
-        val auth =
-            AuthRepository(
-                fixture.backend.connectionStore,
-                fixture.backend.sessionStore,
-                HttpClients.plain(),
-                apiJson,
-                Dispatchers.IO,
-                fixture.scope,
-            )
-        val viewModel = NoteListViewModel(saved, repository, auth, settings, fixture.scope, dispatcher)
+        val viewModel = NoteListViewModel(saved, repository, settings, fixture.scope, dispatcher)
         backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.state.collect {} }
         return viewModel
     }
@@ -127,25 +115,6 @@ class NoteListViewModelTest {
         "2026-11-01T10:00:00+00:00",
         deletedAt,
     )
-
-    @Test
-    fun signingOutEndsTheSessionAndKeepsTheNotes() =
-        runTest {
-            seed(note(1))
-            val viewModel = viewModel()
-            viewModel.loaded()
-
-            viewModel.signOut()
-
-            withContext(Dispatchers.Default) {
-                withTimeout(WAIT_MS) { while (fixture.backend.sessionStore.current() != null) delay(POLL_MS) }
-            }
-            assertEquals(
-                listOf(1L),
-                viewModel.state.value.items
-                    .map { it.note.id },
-            )
-        }
 
     /** The refresh answers on a real IO thread; seeding before it ends would be overwritten by its result. */
     private suspend fun awaitRefreshed() {

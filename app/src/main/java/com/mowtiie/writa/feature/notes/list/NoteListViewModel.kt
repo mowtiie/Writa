@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.di.ApplicationScope
 import com.mowtiie.writa.core.di.DefaultDispatcher
-import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.notes.NoteListQuery
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.RefreshFailure
@@ -58,7 +57,7 @@ data class NoteListUiState(
     val schemaOutdated: Boolean = false,
     val pendingDelete: PendingDelete? = null,
     val message: NoteListMessage? = null,
-    /** Someone is signed in, so there is something to refresh and an account to sign out of. */
+    /** Someone is signed in, so there is something to refresh. */
     val isSyncing: Boolean = false,
 )
 
@@ -75,7 +74,6 @@ class NoteListViewModel
     constructor(
         private val savedState: SavedStateHandle,
         private val repository: NoteRepository,
-        private val auth: AuthRepository,
         private val settingsStore: SettingsStore,
         @ApplicationScope private val applicationScope: CoroutineScope,
         @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -252,13 +250,6 @@ class NoteListViewModel
 
         /** The screen is no longer in front: a note waiting out its undo period goes to the trash now. */
         fun onScreenStopped() = commitPendingDelete()
-
-        /** Ends the session and wipes the saved notes; a note still waiting out its undo period is not trashed. */
-        fun signOut() {
-            onUndo()
-            // The notes stay on this device; see NoteCache.verify.
-            applicationScope.launch { auth.signOut() }
-        }
 
         private fun commitPendingDelete() {
             val pending = pendingDelete.value ?: return

@@ -4,7 +4,7 @@
     <string name="note_conflict_copy_title">%1$s (conflict copy)</string>
 
     <string name="setup_title">Server Setup</string>
-    <string name="setup_description">Create a free Supabase project, run the setup SQL from the README, then paste your Project URL and publishable (anon) key below.</string>
+    <string name="setup_description">Back up your notes and sync them between devices with your own free Supabase project. Run the setup SQL from the README in it, then paste its Project URL and publishable (anon) key below. Your notes stay on this device either way.</string>
     <string name="setup_url_label">Server URL</string>
     <string name="setup_key_label">Publishable key</string>
     <string name="setup_url_helper">e.g. https://yourproject.supabase.co</string>
@@ -75,13 +75,6 @@
     <string name="notes_banner_secure">Showing saved notes. Couldn\'t make a secure connection. Tap to try again.</string>
     <string name="notes_banner_unavailable">Showing saved notes. Your connection isn\'t set up. Tap to try again.</string>
     <string name="notes_banner_other">Showing saved notes. Something went wrong. Tap to try again.</string>
-    <string name="notes_menu_sign_out">Sign out</string>
-    <string name="notes_sign_out_title">Sign out?</string>
-    <string name="notes_sign_out_message">Your notes stay on this device. They are not backed up or synced until you sign in again.</string>
-    <plurals name="notes_sign_out_unsent">
-        <item quantity="one">%1$d change has not been uploaded yet. It uploads when you sign in to this account again.</item>
-        <item quantity="other">%1$d changes have not been uploaded yet. They upload when you sign in to this account again.</item>
-    </plurals>
     <string name="notes_more_tags">+%1$d</string>
     <string name="notes_empty_offline">Couldn\'t load your notes. Check your connection and try again.</string>
     <string name="notes_retry">Try again</string>
@@ -148,7 +141,30 @@
     <string name="settings_import_summary">Add notes from a Writa JSON backup file</string>
     <string name="settings_export">Export</string>
     <string name="settings_export_summary">Save your notes to a JSON backup file (not encrypted)</string>
-    <string name="settings_configuration">Configuration</string>
+    <string name="settings_sync">Sync</string>
+    <string name="settings_signed_in">Signed in</string>
+    <string name="settings_account_summary">On %1$s</string>
+    <string name="settings_sync_now">Sync now</string>
+    <string name="settings_syncing">Syncing…</string>
+    <string name="settings_sync_up_to_date">Up to date</string>
+    <plurals name="settings_sync_pending">
+        <item quantity="one">%1$d change waiting to upload</item>
+        <item quantity="other">%1$d changes waiting to upload</item>
+    </plurals>
+    <string name="settings_sync_failed_offline">Couldn\'t reach the server</string>
+    <string name="settings_sync_failed_secure">Couldn\'t make a secure connection</string>
+    <string name="settings_sync_failed_server">The server had a problem</string>
+    <string name="settings_sync_failed_unavailable">Your connection isn\'t set up</string>
+    <string name="settings_sync_failed_schema">Your database needs updating</string>
+    <string name="settings_sync_failed_other">Something went wrong</string>
+    <string name="settings_sign_out_summary">Your notes stay on this device</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_title">Sign out?</string>
+    <string name="settings_sign_out_message">Your notes stay on this device. They are not backed up or synced until you sign in again.</string>
+    <plurals name="settings_unsent_changes">
+        <item quantity="one">%1$d change has not been uploaded yet. It uploads when you sign in to this account again.</item>
+        <item quantity="other">%1$d changes have not been uploaded yet. They upload when you sign in to this account again.</item>
+    </plurals>
     <string name="settings_connect_server">Connect a server</string>
     <string name="settings_connect_server_summary">Back up and sync your notes with your own Supabase project</string>
     <string name="settings_sign_in">Sign in</string>
@@ -160,8 +176,8 @@
     <string name="settings_continue">Continue</string>
     <string name="settings_import_title">Import notes?</string>
     <plurals name="settings_import_message">
-        <item quantity="one">Add %1$d note from this file to your account? Importing the same file again adds it again.</item>
-        <item quantity="other">Add %1$d notes from this file to your account? Importing the same file again adds them again.</item>
+        <item quantity="one">Add %1$d note from this file to your notes? Importing the same file again adds it again.</item>
+        <item quantity="other">Add %1$d notes from this file to your notes? Importing the same file again adds them again.</item>
     </plurals>
     <string name="settings_exporting">Exporting notes…</string>
     <string name="settings_importing">Importing notes…</string>

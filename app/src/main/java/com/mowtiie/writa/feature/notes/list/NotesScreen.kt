@@ -127,7 +127,6 @@ class NotesActions(
     val onMoveToTrash: (Long) -> Unit = {},
     val onRetryFailed: (Long) -> Unit = {},
     val onDiscardFailed: (Long) -> Unit = {},
-    val onSignOut: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
 )
 
@@ -154,7 +153,6 @@ fun NotesDestination(
                 onMoveToTrash = viewModel::moveToTrash,
                 onRetryFailed = viewModel::retryFailed,
                 onDiscardFailed = viewModel::discardFailed,
-                onSignOut = viewModel::signOut,
                 onMessageShown = viewModel::onMessageShown,
             )
         }
@@ -177,7 +175,6 @@ fun NotesScreen(
     MessageSnackbar(snackbarHost, state.message, actions.onMessageShown)
 
     var showSort by rememberSaveable { mutableStateOf(false) }
-    var showSignOut by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -189,7 +186,6 @@ fun NotesScreen(
                     NotesTopBar(
                         onSearch = actions.onSearchOpen,
                         onSort = { showSort = true },
-                        onSignOut = { showSignOut = true }.takeIf { state.isSyncing },
                         navigation = navigation,
                         scrollBehavior = scrollBehavior,
                     )
@@ -223,16 +219,6 @@ fun NotesScreen(
     if (showSort) {
         SortDialog(current = state.sort, onSelected = { actions.onSortSelected(it) }, onDismiss = { showSort = false })
     }
-    if (showSignOut) {
-        SignOutDialog(
-            unsentChanges = state.pendingChanges,
-            onConfirm = {
-                showSignOut = false
-                actions.onSignOut()
-            },
-            onDismiss = { showSignOut = false },
-        )
-    }
 }
 
 // ---------------------------- the bars ----------------------------
@@ -242,8 +228,6 @@ fun NotesScreen(
 private fun NotesTopBar(
     onSearch: () -> Unit,
     onSort: () -> Unit,
-    /** Null when nobody is signed in, so there is no account to sign out of. */
-    onSignOut: (() -> Unit)?,
     navigation: NotesNavigation,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
@@ -267,12 +251,11 @@ private fun NotesTopBar(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     val entries =
-                        listOfNotNull(
+                        listOf(
                             R.string.notes_menu_archive to navigation.onOpenArchive,
                             R.string.notes_menu_trash to navigation.onOpenTrash,
                             R.string.notes_menu_settings to navigation.onOpenSettings,
                             R.string.notes_menu_about to navigation.onOpenAbout,
-                            onSignOut?.let { R.string.notes_menu_sign_out to it },
                         )
                     for ((label, action) in entries) {
                         DropdownMenuItem(
@@ -412,27 +395,6 @@ private fun TagBar(
             )
         }
     }
-}
-
-@Composable
-private fun SignOutDialog(
-    unsentChanges: Int,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val unsent =
-        if (unsentChanges > 0) {
-            "\n\n" + pluralStringResource(R.plurals.notes_sign_out_unsent, unsentChanges, unsentChanges)
-        } else {
-            ""
-        }
-    ConfirmDialog(
-        title = stringResource(R.string.notes_sign_out_title),
-        message = stringResource(R.string.notes_sign_out_message) + unsent,
-        confirmLabel = stringResource(R.string.notes_menu_sign_out),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-    )
 }
 
 @Composable

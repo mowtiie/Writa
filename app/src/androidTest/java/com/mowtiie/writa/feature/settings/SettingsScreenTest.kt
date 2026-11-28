@@ -9,6 +9,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,6 +25,7 @@ import com.mowtiie.writa.core.datastore.AppSettings
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.navigation.AuthState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,6 +39,9 @@ class SettingsScreenTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun text(id: Int) = context.getString(id)
+
+    private fun unsent(count: Int) =
+        context.resources.getQuantityString(R.plurals.settings_unsent_changes, count, count)
 
     private var state by mutableStateOf(SettingsUiState())
     private val calls = mutableListOf<String>()
@@ -53,6 +58,8 @@ class SettingsScreenTest {
             onImportConfirm = { calls += "importConfirm" },
             onImportDismiss = { calls += "importDismiss" },
             onChangeServer = { calls += "changeServer" },
+            onSyncNow = { calls += "syncNow" },
+            onSignOut = { calls += "signOut" },
             onConnectServer = { calls += "connect" },
             onSignIn = { calls += "signIn" },
             onMessageShown = {
@@ -95,7 +102,9 @@ class SettingsScreenTest {
             R.string.settings_backup,
             R.string.settings_import,
             R.string.settings_export,
-            R.string.settings_configuration,
+            R.string.settings_sync,
+            R.string.settings_sync_now,
+            R.string.settings_sign_out,
             R.string.settings_change_server,
         )
         ) {
@@ -284,6 +293,82 @@ class SettingsScreenTest {
         rule.onAllNodesWithText(text(R.string.settings_connect_server)).assertCountEquals(0)
     }
 
+    // ---------------------------- signed in ----------------------------
+
+    @Test
+    fun signedInTheSettingsShowTheAccountAndItsServer() {
+        show(SettingsUiState(account = AuthState.SignedIn, email = "me@example.com", server = "demo.supabase.co"))
+
+        rule.onNodeWithText("me@example.com").performScrollTo().assertIsDisplayed()
+        rule
+            .onNodeWithText(
+                context.getString(R.string.settings_account_summary, "demo.supabase.co"),
+            ).performScrollTo()
+            .assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.settings_sign_in)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.settings_connect_server)).assertCountEquals(0)
+    }
+
+    @Test
+    fun syncNowShowsTheSyncStatus() {
+        show(SettingsUiState(account = AuthState.SignedIn))
+        rule.onNodeWithText(text(R.string.settings_sync_up_to_date)).performScrollTo().assertIsDisplayed()
+
+        state = SettingsUiState(account = AuthState.SignedIn, pendingChanges = 2)
+        val pending = context.resources.getQuantityString(R.plurals.settings_sync_pending, 2, 2)
+        rule.onNodeWithText(pending).performScrollTo().assertIsDisplayed()
+
+        state = SettingsUiState(account = AuthState.SignedIn, pendingChanges = 2, syncFailure = RefreshFailure.Offline)
+        rule.onNodeWithText(text(R.string.settings_sync_failed_offline)).performScrollTo().assertIsDisplayed()
+
+        state = SettingsUiState(account = AuthState.SignedIn, syncing = true)
+        rule.onNodeWithText(text(R.string.settings_syncing)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun syncNowStartsASyncButNotASecondOne() {
+        show(SettingsUiState(account = AuthState.SignedIn))
+
+        rule.onNodeWithText(text(R.string.settings_sync_now)).performScrollTo().performClick()
+        assertEquals(listOf("syncNow"), calls)
+
+        state = SettingsUiState(account = AuthState.SignedIn, syncing = true)
+        rule.onNodeWithText(text(R.string.settings_sync_now)).performScrollTo().assertHasNoClickAction()
+    }
+
+    @Test
+    fun signingOutAsksFirstAndWarnsAboutUnsentChanges() {
+        show(SettingsUiState(account = AuthState.SignedIn, pendingChanges = 3))
+
+        rule.onNodeWithText(text(R.string.settings_sign_out)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.settings_sign_out_title)).assertIsDisplayed()
+        rule.onNodeWithText(unsent(3), substring = true).assertIsDisplayed()
+        assertTrue(calls.isEmpty())
+
+        rule.onAllNodesWithText(text(R.string.settings_sign_out)).onLast().performClick()
+
+        assertEquals(listOf("signOut"), calls)
+    }
+
+    @Test
+    fun cancellingTheSignOutDoesNothing() {
+        show(SettingsUiState(account = AuthState.SignedIn))
+
+        rule.onNodeWithText(text(R.string.settings_sign_out)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+
+        assertTrue(calls.isEmpty())
+        rule.onAllNodesWithText(text(R.string.settings_sign_out_title)).assertCountEquals(0)
+    }
+
+    @Test
+    fun signedOutThereIsNoAccountToSignOutOrSync() {
+        show(SettingsUiState(account = AuthState.SignedOut))
+
+        rule.onAllNodesWithText(text(R.string.settings_sign_out)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.settings_sync_now)).assertCountEquals(0)
+    }
+
     // ---------------------------- change server ----------------------------
 
     @Test
@@ -305,7 +390,7 @@ class SettingsScreenTest {
 
         rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().performClick()
 
-        rule.onNodeWithText("4", substring = true).assertIsDisplayed()
+        rule.onNodeWithText(unsent(4), substring = true).assertIsDisplayed()
     }
 
     @Test
