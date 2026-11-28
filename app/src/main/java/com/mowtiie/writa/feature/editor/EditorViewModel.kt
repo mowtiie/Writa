@@ -42,6 +42,7 @@ class EditorViewModel
                     isNew = noteId == EditorRoute.NEW_NOTE,
                     draft = if (hasDraft) restoredDraft() else NoteDraft(),
                     tagInput = savedState[KEY_TAG_INPUT] ?: "",
+                    pickerTags = savedState.get<ArrayList<String>>(KEY_PICKER_TAGS).orEmpty(),
                     archived = savedState[KEY_ARCHIVED] ?: false,
                     contentSelection =
                         TextRange(
@@ -104,14 +105,25 @@ class EditorViewModel
             if (',' in text) onTagCommit()
         }
 
+        /** The tag picker opens: the note's tags that no saved note has yet must stay listed even when unticked. */
+        fun onTagPickerOpened() =
+            edit { state ->
+                state.copy(pickerTags = state.draft.tags.filterNot { Tags.contains(state.knownTags, it) })
+            }
+
         /** Adds what was typed in the tag picker's search as new tags. */
         fun onTagCommit() =
             edit {
                 val commit = TagEntry.commit(it.draft.tags, it.tagInput)
+                val made =
+                    commit.tags.filterNot { tag ->
+                        Tags.contains(it.draft.tags, tag) || Tags.contains(it.knownTags + it.pickerTags, tag)
+                    }
                 it.copy(
                     draft = it.draft.copy(tags = commit.tags),
                     tagInput = commit.rejected.orEmpty(),
                     tagLimitReached = commit.rejected != null,
+                    pickerTags = it.pickerTags + made,
                 )
             }
 
@@ -143,7 +155,7 @@ class EditorViewModel
             }
 
         /** The picker is closed: what was typed in its search is a search, not a tag, so it is dropped. */
-        fun onTagPickerClosed() = edit { it.copy(tagInput = "", tagLimitReached = false) }
+        fun onTagPickerClosed() = edit { it.copy(tagInput = "", tagLimitReached = false, pickerTags = emptyList()) }
 
         fun onSave() = save(archived = _state.value.archived)
 
@@ -225,6 +237,7 @@ class EditorViewModel
             savedState[KEY_TAGS] = ArrayList(state.draft.tags)
             savedState[KEY_PINNED] = state.draft.pinned
             savedState[KEY_TAG_INPUT] = state.tagInput
+            savedState[KEY_PICKER_TAGS] = ArrayList(state.pickerTags)
             savedState[KEY_ARCHIVED] = state.archived
         }
 
@@ -245,6 +258,7 @@ class EditorViewModel
             const val KEY_TAGS = "tags"
             const val KEY_PINNED = "pinned"
             const val KEY_TAG_INPUT = "tag_input"
+            const val KEY_PICKER_TAGS = "picker_tags"
             const val KEY_ARCHIVED = "archived"
             const val KEY_SELECTION_START = "selection_start"
             const val KEY_SELECTION_END = "selection_end"

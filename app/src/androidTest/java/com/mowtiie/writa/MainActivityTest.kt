@@ -2,9 +2,12 @@ package com.mowtiie.writa
 
 import android.content.Context
 import android.view.WindowManager
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -17,28 +20,28 @@ class MainActivityTest {
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    /** Offline first: no server and no account needed, so the notes are the first thing shown. */
     @Test
-    fun aFreshInstallStartsOnTheServerSetup() {
-        rule.waitUntil(WAIT_MS) { rule.onAllNodesWithTextCount(context.getString(R.string.setup_title)) > 0 }
+    fun aFreshInstallStartsOnTheNotes() {
+        waitForTheNotes()
 
-        rule.onNodeWithText(context.getString(R.string.setup_title)).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.setup_connect)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(context.getString(R.string.notes_add_note)).assertIsDisplayed()
+        rule.onAllNodes(hasText(context.getString(R.string.setup_title))).assertCountEquals(0)
     }
 
     @Test
     fun screenCaptureIsAllowedUntilTheUserTurnsPrivacyOn() {
-        rule.waitUntil(WAIT_MS) { rule.onAllNodesWithTextCount(context.getString(R.string.setup_title)) > 0 }
+        waitForTheNotes()
 
         val secure = rule.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
 
         assertFalse(secure)
     }
 
-    private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextCount(text: String) =
-        onAllNodes(
-            androidx.compose.ui.test
-                .hasText(text),
-        ).fetchSemanticsNodes().size
+    private fun waitForTheNotes() {
+        val addNote = context.getString(R.string.notes_add_note)
+        rule.waitUntil(WAIT_MS) { rule.onAllNodes(hasContentDescription(addNote)).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     private companion object {
         const val WAIT_MS = 10_000L

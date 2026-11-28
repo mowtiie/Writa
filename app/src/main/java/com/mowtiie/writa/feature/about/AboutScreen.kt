@@ -35,7 +35,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.BuildConfig
 import com.mowtiie.writa.R
-import com.mowtiie.writa.core.ui.PreferenceRow
+import com.mowtiie.writa.core.ui.Preference
+import com.mowtiie.writa.core.ui.PreferenceGroup
 
 /** What the user can do on the About screen, apart from going back. */
 class AboutActions(
@@ -113,35 +114,41 @@ fun AboutScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(top = 8.dp),
         ) {
-            PreferenceRow(
-                title = stringResource(R.string.about_license),
-                summary = stringResource(R.string.about_license_name),
-                onClick = actions.onLicenseOpen,
-                icon = R.drawable.ic_license,
-            )
-            PreferenceRow(
-                title = stringResource(R.string.about_source_code),
-                summary = stringResource(R.string.about_source_code_summary),
-                onClick = { actions.onOpenLink(sourceCode) },
-                icon = R.drawable.ic_source_code,
-            )
-            PreferenceRow(
-                title = stringResource(R.string.about_support),
-                summary = stringResource(R.string.about_support_summary),
-                onClick = { actions.onOpenLink(support) },
-                icon = R.drawable.ic_donate,
-            )
-            PreferenceRow(
-                title = stringResource(R.string.about_author),
-                summary = stringResource(R.string.about_author_name),
-                onClick = { actions.onOpenLink(author) },
-                icon = R.drawable.ic_author,
-            )
-            PreferenceRow(
-                title = stringResource(R.string.about_version),
-                summary = versionName,
-                onClick = actions.onVersionTap,
-                icon = R.drawable.ic_info,
+            PreferenceGroup(
+                title = null,
+                items =
+                    listOf(
+                        Preference.Action(
+                            title = stringResource(R.string.about_license),
+                            summary = stringResource(R.string.about_license_name),
+                            onClick = actions.onLicenseOpen,
+                            icon = R.drawable.ic_license,
+                        ),
+                        Preference.Action(
+                            title = stringResource(R.string.about_source_code),
+                            summary = stringResource(R.string.about_source_code_summary),
+                            onClick = { actions.onOpenLink(sourceCode) },
+                            icon = R.drawable.ic_source_code,
+                        ),
+                        Preference.Action(
+                            title = stringResource(R.string.about_support),
+                            summary = stringResource(R.string.about_support_summary),
+                            onClick = { actions.onOpenLink(support) },
+                            icon = R.drawable.ic_donate,
+                        ),
+                        Preference.Action(
+                            title = stringResource(R.string.about_author),
+                            summary = stringResource(R.string.about_author_name),
+                            onClick = { actions.onOpenLink(author) },
+                            icon = R.drawable.ic_author,
+                        ),
+                        Preference.Action(
+                            title = stringResource(R.string.about_version),
+                            summary = versionName,
+                            onClick = actions.onVersionTap,
+                            icon = R.drawable.ic_info,
+                        ),
+                    ),
             )
         }
     }
