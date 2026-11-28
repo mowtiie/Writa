@@ -203,6 +203,38 @@ class SetupViewModelTest {
         }
 
     @Test
+    fun reopeningTheSheetKeepsWhatWasTypedButNotTheEarlierProblems() =
+        runTest {
+            val viewModel = viewModel()
+            probe.result = ProbeResult.KeyRejected(401)
+            viewModel.fill()
+            viewModel.submit()
+            viewModel.onKeyChange("")
+            viewModel.submit()
+
+            viewModel.onOpened()
+
+            val state = viewModel.state.value
+            assertNull(state.urlProblem)
+            assertNull(state.keyProblem)
+            assertEquals("https://abc.supabase.co", state.url)
+        }
+
+    @Test
+    fun reopeningWhileTheServerIsBeingCheckedLeavesTheCheckAlone() =
+        runTest {
+            val viewModel = viewModel()
+            probe.gate = CompletableDeferred()
+            viewModel.fill()
+            viewModel.submit()
+
+            viewModel.onOpened()
+
+            assertTrue(viewModel.state.value.isLoading)
+            probe.gate?.complete(Unit)
+        }
+
+    @Test
     fun aServerThatCannotBeReachedIsReportedOnTheUrl() =
         runTest {
             val store = connectionStore()

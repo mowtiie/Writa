@@ -31,12 +31,6 @@ class WritaNavHostTest {
         rule.setContent {
             WritaNavHost(
                 authState = authState,
-                setup = { onBack ->
-                    Column {
-                        Text("setup", Modifier.testTag(SETUP))
-                        Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
-                    }
-                },
                 login = { onBack ->
                     Column {
                         Text("login", Modifier.testTag(LOGIN))
@@ -87,11 +81,13 @@ class WritaNavHostTest {
                     Column {
                         Text("settings", Modifier.testTag(SETTINGS))
                         Button(onClick = navigation.onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
-                        Button(
-                            onClick = navigation.onConnectServer,
-                            modifier = Modifier.testTag(CONNECT),
-                        ) { Text("connect") }
                         Button(onClick = navigation.onSignIn, modifier = Modifier.testTag(SIGN_IN)) { Text("sign in") }
+                        if (navigation.setupRequested) {
+                            Button(
+                                onClick = navigation.onSetupRequestHandled,
+                                modifier = Modifier.testTag(SETUP_REQUESTED),
+                            ) { Text("setup requested") }
+                        }
                     }
                 },
                 trash = { onBack ->
@@ -117,7 +113,6 @@ class WritaNavHostTest {
 
     private fun assertOnly(tag: String) {
         for (other in listOf(
-            SETUP,
             LOGIN,
             NOTES,
             EDITOR,
@@ -156,7 +151,6 @@ class WritaNavHostTest {
         show(null)
 
         for (tag in listOf(
-            SETUP,
             LOGIN,
             NOTES,
             EDITOR,
@@ -182,41 +176,15 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun connectingAServerFromTheSettingsMovesOnToSigningInAndThenBack() {
-        show(AuthState.NotConfigured)
+    fun backFromSigningInReturnsToTheSettings() {
+        show(AuthState.SignedOut)
         openSettings()
-
-        rule.onNodeWithTag(CONNECT).performClick()
-        assertOnly(SETUP)
-
-        change(AuthState.SignedOut)
-        assertOnly(LOGIN)
-
-        change(AuthState.SignedIn)
-        assertOnly(SETTINGS)
-    }
-
-    @Test
-    fun backFromTheSetupReturnsToTheSettings() {
-        show(AuthState.NotConfigured)
-        openSettings()
-        rule.onNodeWithTag(CONNECT).performClick()
+        rule.onNodeWithTag(SIGN_IN).performClick()
 
         rule.onNodeWithTag(BACK).performClick()
 
         assertOnly(SETTINGS)
-    }
-
-    @Test
-    fun backFromSigningInSkipsTheFinishedSetup() {
-        show(AuthState.NotConfigured)
-        openSettings()
-        rule.onNodeWithTag(CONNECT).performClick()
-        change(AuthState.SignedOut)
-
-        rule.onNodeWithTag(BACK).performClick()
-
-        assertOnly(SETTINGS)
+        rule.onAllNodesWithTag(SETUP_REQUESTED).assertCountEquals(0)
     }
 
     @Test
@@ -232,14 +200,16 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun changingTheServerWhileSigningInGoesBackToTheSetup() {
+    fun changingTheServerWhileSigningInReturnsToTheSettingsAndAsksForTheSetupOnce() {
         show(AuthState.SignedOut)
         openSettings()
         rule.onNodeWithTag(SIGN_IN).performClick()
 
         change(AuthState.NotConfigured)
 
-        assertOnly(SETUP)
+        assertOnly(SETTINGS)
+        rule.onNodeWithTag(SETUP_REQUESTED).performClick()
+        rule.onAllNodesWithTag(SETUP_REQUESTED).assertCountEquals(0)
     }
 
     @Test
@@ -359,14 +329,13 @@ class WritaNavHostTest {
     }
 
     private companion object {
-        const val SETUP = "setup"
+        const val SETUP_REQUESTED = "setup-requested"
         const val LOGIN = "login"
         const val NOTES = "notes"
         const val EDITOR = "editor"
         const val ARCHIVE = "archive"
         const val TRASH = "trash"
         const val SETTINGS = "settings"
-        const val CONNECT = "connect"
         const val SIGN_IN = "sign_in"
         const val ABOUT = "about"
         const val OPEN_ABOUT = "open-about"

@@ -31,7 +31,7 @@ import com.mowtiie.writa.feature.notes.list.TagCount
 import com.mowtiie.writa.feature.settings.SettingsActions
 import com.mowtiie.writa.feature.settings.SettingsScreen
 import com.mowtiie.writa.feature.settings.SettingsUiState
-import com.mowtiie.writa.feature.setup.SetupScreen
+import com.mowtiie.writa.feature.setup.SetupForm
 import com.mowtiie.writa.feature.setup.SetupUiState
 import com.mowtiie.writa.feature.setup.UrlProblem
 import com.mowtiie.writa.feature.trash.TrashActions
@@ -63,7 +63,7 @@ object SampleScreens {
     val all: List<Pair<String, @Composable () -> Unit>> =
         listOf(
             "setup" to {
-                SetupScreen(
+                SetupForm(
                     SetupUiState(url = "https://abc.supabase.co", urlProblem = UrlProblem.NotReached),
                     {},
                     {},

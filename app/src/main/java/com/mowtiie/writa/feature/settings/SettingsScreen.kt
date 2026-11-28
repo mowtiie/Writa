@@ -62,6 +62,7 @@ import com.mowtiie.writa.core.ui.PreferenceRow
 import com.mowtiie.writa.core.ui.SwitchPreference
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.RefreshFailure
+import com.mowtiie.writa.feature.setup.SetupSheet
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
 
@@ -103,6 +104,20 @@ fun SettingsDestination(
             is SettingsEvent.ChooseExportFile -> exportFile.launch(event.fileName)
         }
     }
+    // Connecting a server is a sheet over the settings. Once the server is saved, signing in is next.
+    var setupOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(navigation.setupRequested) {
+        if (navigation.setupRequested) {
+            setupOpen = true
+            navigation.onSetupRequestHandled()
+        }
+    }
+    LaunchedEffect(setupOpen, state.account) {
+        if (setupOpen && state.account != AuthState.NotConfigured) {
+            setupOpen = false
+            navigation.onSignIn()
+        }
+    }
     val actions =
         remember(viewModel, importFile, navigation) {
             SettingsActions(
@@ -118,7 +133,7 @@ fun SettingsDestination(
                 onChangeServer = viewModel::onChangeServer,
                 onSyncNow = viewModel::onSyncNow,
                 onSignOut = viewModel::onSignOut,
-                onConnectServer = navigation.onConnectServer,
+                onConnectServer = { setupOpen = true },
                 onSignIn = navigation.onSignIn,
                 onMessageShown = viewModel::onMessageShown,
             )
@@ -129,6 +144,7 @@ fun SettingsDestination(
         dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
         onBack = navigation.onBack,
     )
+    if (setupOpen) SetupSheet(onDismiss = { setupOpen = false })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
