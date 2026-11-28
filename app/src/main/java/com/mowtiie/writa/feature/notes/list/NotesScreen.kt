@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,6 +38,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
@@ -63,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -100,7 +104,8 @@ import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
-import com.mowtiie.writa.feature.notes.ui.NoteCard
+import com.mowtiie.writa.feature.notes.ui.NoteListItem
+import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 
 /** Where the list can take the user. */
 class NotesNavigation(
@@ -498,12 +503,15 @@ private fun NoteList(
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 88.dp),
+        // One segmented group: small gaps between the notes, rounded corners at the top and the bottom.
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(state.items, key = { it.key }) { item ->
-            SwipeableNote(item.note, dates, actions, navigation)
+        val count = state.items.size
+        itemsIndexed(state.items, key = { _, item -> item.key }) { index, item ->
+            val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+            SwipeableNote(item.note, dates, shapes, actions, navigation)
         }
     }
     when {
@@ -579,6 +587,7 @@ private enum class Confirm { Trash, Discard }
 private fun SwipeableNote(
     note: Note,
     dates: NoteDates,
+    shapes: ListItemShapes,
     actions: NotesActions,
     navigation: NotesNavigation,
 ) {
@@ -603,6 +612,7 @@ private fun SwipeableNote(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .clip(shapes.shape)
                         .background(MaterialTheme.colorScheme.errorContainer)
                         .padding(horizontal = 24.dp)
                         .clearAndSetSemantics {},
@@ -614,15 +624,15 @@ private fun SwipeableNote(
         },
     ) {
         Box {
-            NoteCard(
+            NoteListItem(
                 note = note,
                 dates = dates,
+                shapes = shapes,
+                onClick = { navigation.onOpenNote(note.id) },
+                onLongClick = { menuOpen = true },
                 modifier =
                     Modifier
-                        .combinedClickable(
-                            onClick = { navigation.onOpenNote(note.id) },
-                            onLongClick = { menuOpen = true },
-                        ).semantics {
+                        .semantics {
                             customActions =
                                 buildList {
                                     add(
