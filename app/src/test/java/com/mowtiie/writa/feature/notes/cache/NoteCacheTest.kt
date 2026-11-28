@@ -234,6 +234,66 @@ class NoteCacheTest {
             }
         }
 
+    @Test
+    fun aSignInCountsTheNotesFromThisDeviceOnce() =
+        runTest {
+            dao.putMeta(CacheMeta("owner", local))
+            dao.putMeta(CacheMeta("last_account", "someone-else"))
+            seed(note(1))
+            seed(note(2)) { it.copy(pendingDelete = true) }
+            seedLocal(-2)
+
+            val cache = cache()
+
+            // The other account's note becomes a new one; the one being deleted from it is not sent.
+            assertEquals(2, cache.takeAddedToAccount())
+            assertNull(cache.takeAddedToAccount())
+        }
+
+    @Test
+    fun signingBackInToTheSameAccountCountsOnlyTheNotesItHasNotSeen() =
+        runTest {
+            dao.putMeta(CacheMeta("owner", local))
+            dao.putMeta(CacheMeta("last_account", OWNER))
+            seed(note(1))
+            seedLocal(-2)
+
+            assertEquals(1, cache().takeAddedToAccount())
+        }
+
+    @Test
+    fun aSignInWithNothingNewHasNothingToTell() =
+        runTest {
+            dao.putMeta(CacheMeta("owner", local))
+            dao.putMeta(CacheMeta("last_account", OWNER))
+            seed(note(1))
+
+            assertNull(cache().takeAddedToAccount())
+        }
+
+    @Test
+    fun signingOutBeforeTheCountIsShownForgetsIt() =
+        runTest {
+            dao.putMeta(CacheMeta("owner", local))
+            seedLocal(-2)
+            val cache = cache()
+            cache.observeActive().first() // signs in: the count is kept
+            assertEquals("1", dao.metaValues["added_to_account"])
+
+            owner.value = local
+
+            assertNull(cache.takeAddedToAccount())
+            assertNull(dao.metaValues["added_to_account"])
+        }
+
+    @Test
+    fun stayingSignedInCountsNothing() =
+        runTest {
+            seedLocal(-2)
+
+            assertNull(cache().takeAddedToAccount())
+        }
+
     // ---------------------------- reading ----------------------------
 
     @Test

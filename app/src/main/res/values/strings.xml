@@ -78,6 +78,10 @@
     <string name="notes_more_tags">+%1$d</string>
     <string name="notes_empty_offline">Couldn\'t load your notes. Check your connection and try again.</string>
     <string name="notes_retry">Try again</string>
+    <plurals name="notes_added_to_account">
+        <item quantity="one">%1$d note from this device was added to your account</item>
+        <item quantity="other">%1$d notes from this device were added to your account</item>
+    </plurals>
     <plurals name="notes_banner_unsent">
         <item quantity="one">Offline. %1$d change will upload when you are back online. Tap to try again.</item>
         <item quantity="other">Offline. %1$d changes will upload when you are back online. Tap to try again.</item>

@@ -45,6 +45,18 @@ class NoteRepository
 
         val refreshState: StateFlow<RefreshState> = _refreshState.asStateFlow()
 
+        private val _addedToAccount = MutableStateFlow<Int?>(null)
+
+        /**
+         * How many notes from this device a sign-in added to the account, known once a refresh has uploaded them and
+         * kept until [onAddedToAccountShown].
+         */
+        val addedToAccount: StateFlow<Int?> = _addedToAccount.asStateFlow()
+
+        fun onAddedToAccountShown() {
+            _addedToAccount.value = null
+        }
+
         // ---------------------------- reading ----------------------------
 
         fun observeActive(): Flow<List<Note>> = cache.observeActive()
@@ -85,6 +97,7 @@ class NoteRepository
                 _refreshState.value = RefreshState.Loading
                 syncEngine.sync()
                 syncEngine.withPassesPaused { cache.mergeServerNotes(remote.fetchAll().map { it.toNote() }) }
+                cache.takeAddedToAccount()?.let { _addedToAccount.value = it }
                 _refreshState.value = RefreshState.Idle
             } catch (e: CancellationException) {
                 _refreshState.value = RefreshState.Idle
