@@ -1,5 +1,8 @@
 package com.mowtiie.writa.feature.notes
 
+import com.mowtiie.writa.core.ui.markdown.MarkdownLimits
+import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
+
 /** What the user asked of the notes list. Filtering and sorting happen on the device, never on the server. */
 data class NoteListQuery(
     val search: String = "",
@@ -39,5 +42,22 @@ class SearchableNotes(
         }
 
     private fun haystackOf(note: Note): String =
-        listOfNotNull(note.title, note.content, note.tags.joinToString(" ")).joinToString("\n").lowercase()
+        listOfNotNull(note.title, note.content, note.content?.let(::plainContent), note.tags.joinToString(" "))
+            .joinToString("\n")
+            .lowercase()
+
+    /**
+     * The content without Markdown syntax, searched next to the content as written: a phrase split by syntax
+     * (`**bold** text`, `[the docs](url)`) still matches, and so does a search for the syntax itself (`- [ ]`). Null
+     * when stripping would change nothing or the note is too long to parse.
+     */
+    private fun plainContent(content: String): String? {
+        if (content.none { it in SYNTAX } || !MarkdownLimits.mayFormat(content)) return null
+        return MarkdownPlain.strip(content)
+    }
+
+    private companion object {
+        /** Characters that can start Markdown syntax; a note without any of them is already plain text. */
+        const val SYNTAX = "*_`#[]>~|!<\\="
+    }
 }

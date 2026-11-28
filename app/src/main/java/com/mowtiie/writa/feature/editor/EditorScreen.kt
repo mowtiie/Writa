@@ -88,6 +88,7 @@ import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
+import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.toggleTask
@@ -318,6 +319,11 @@ private fun EditorPages(
     actions: EditorActions,
 ) {
     val content = rememberContentField(state, actions)
+    if (!LocalRenderMarkdown.current) {
+        // Plain text: just the fields, as before Markdown support.
+        WithoutPersonalizedLearning { WritePage(state, actions, content, markdown = false) }
+        return
+    }
     val pager = rememberPagerState(initialPage = state.mode.ordinal) { EditorMode.entries.size }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -386,6 +392,7 @@ private fun WritePage(
     state: EditorUiState,
     actions: EditorActions,
     content: TextFieldState,
+    markdown: Boolean = true,
 ) {
     val titleFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
@@ -414,18 +421,20 @@ private fun WritePage(
             OutlinedTextField(
                 state = content,
                 label = { Text(stringResource(R.string.editor_hint_content)) },
-                inputTransformation = ListContinuationInput,
+                inputTransformation = if (markdown) ListContinuationInput else null,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.padding(top = 16.dp).fillMaxWidth().focusRequester(contentFocus),
             )
         }
-        FormatToolbar(
-            onAction = { action ->
-                content.format(action)
-                contentFocus.requestFocus()
-            },
-        )
+        if (markdown) {
+            FormatToolbar(
+                onAction = { action ->
+                    content.format(action)
+                    contentFocus.requestFocus()
+                },
+            )
+        }
     }
 }
 

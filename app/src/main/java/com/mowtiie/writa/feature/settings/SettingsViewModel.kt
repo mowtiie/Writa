@@ -110,6 +110,8 @@ class SettingsViewModel
 
         fun onScreenPrivacyChange(enabled: Boolean) = write { settingsStore.setScreenPrivacy(enabled) }
 
+        fun onRenderMarkdownChange(enabled: Boolean) = write { settingsStore.setRenderMarkdown(enabled) }
+
         fun onExport() {
             viewModelScope.launch {
                 if (backup.exportableCount() == 0) {

@@ -112,4 +112,36 @@ class NoteListingTest {
     fun anEmptyListStaysEmpty() {
         assertEquals(emptyList<Long>(), ids(emptyList(), NoteListQuery(search = "a", sort = Sort.TITLE_AZ)))
     }
+
+    @Test
+    fun searchLooksThroughMarkdownSyntax() {
+        val notes =
+            listOf(
+                note(1, content = "Some **bold** text"),
+                note(2, content = "Read [the docs](https://example.com/guide) first"),
+                note(3, content = "- [ ] buy milk"),
+                note(4, content = "Nothing to see"),
+            )
+
+        assertEquals(listOf(1L), ids(notes, NoteListQuery(search = "bold text")))
+        assertEquals(listOf(2L), ids(notes, NoteListQuery(search = "the docs first")))
+        assertEquals(listOf(3L), ids(notes, NoteListQuery(search = "buy milk")))
+    }
+
+    @Test
+    fun searchStillFindsTheSyntaxAsWritten() {
+        val notes =
+            listOf(note(1, content = "- [ ] open task"), note(2, content = "plain note"), note(3, content = "a **b**"))
+
+        assertEquals(listOf(1L), ids(notes, NoteListQuery(search = "- [ ]")))
+        assertEquals(listOf(3L), ids(notes, NoteListQuery(search = "**b**")))
+        assertEquals(listOf(2L), ids(notes, NoteListQuery(search = "plain")))
+    }
+
+    @Test
+    fun hiddenSyntaxDoesNotMakeAPhraseMatchAcrossLines() {
+        val notes = listOf(note(1, content = "# Title\nbody"))
+
+        assertEquals(emptyList<Long>(), ids(notes, NoteListQuery(search = "title body")))
+    }
 }

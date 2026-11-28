@@ -68,6 +68,7 @@ class SettingsActions(
     val onContrastChange: (Contrast) -> Unit = {},
     val onDynamicColorChange: (Boolean) -> Unit = {},
     val onScreenPrivacyChange: (Boolean) -> Unit = {},
+    val onRenderMarkdownChange: (Boolean) -> Unit = {},
     val onExport: () -> Unit = {},
     val onImport: () -> Unit = {},
     val onImportConfirm: () -> Unit = {},
@@ -102,6 +103,7 @@ fun SettingsDestination(
                 onContrastChange = viewModel::onContrastChange,
                 onDynamicColorChange = viewModel::onDynamicColorChange,
                 onScreenPrivacyChange = viewModel::onScreenPrivacyChange,
+                onRenderMarkdownChange = viewModel::onRenderMarkdownChange,
                 onExport = viewModel::onExport,
                 onImport = { importFile.launch(arrayOf(BACKUP_MIME_TYPE)) },
                 onImportConfirm = viewModel::onImportConfirm,
@@ -176,6 +178,14 @@ fun SettingsScreen(
                     onCheckedChange = actions.onDynamicColorChange,
                 )
             }
+
+            PreferenceCategory(R.string.settings_notes)
+            SwitchPreference(
+                title = stringResource(R.string.settings_render_markdown),
+                summary = stringResource(R.string.settings_render_markdown_summary),
+                checked = state.settings.renderMarkdown,
+                onCheckedChange = actions.onRenderMarkdownChange,
+            )
 
             PreferenceCategory(R.string.settings_security)
             SwitchPreference(

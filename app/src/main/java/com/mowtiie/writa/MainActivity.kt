@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
@@ -16,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.mowtiie.writa.core.ui.applyScreenPrivacy
+import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.rememberBatterySaver
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.crash.CrashReportHost
@@ -45,7 +47,9 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
-                WritaNavHost(authState)
+                CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
+                    WritaNavHost(authState)
+                }
                 CrashReportHost()
             }
         }

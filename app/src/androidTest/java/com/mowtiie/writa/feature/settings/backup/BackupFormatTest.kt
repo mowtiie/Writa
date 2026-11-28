@@ -123,6 +123,16 @@ class BackupFormatTest {
     }
 
     @Test
+    fun markdownComesBackExactly() {
+        val markdown =
+            "# Plan\n\n- [ ] milk  \n    * [X] eggs\n1) one\n\n> quote with `code` and **bold**\n\n" +
+                "```kotlin\nval x = \"y\" \\ z\n```\n\n| a | b |\n|---|---|\n[link](https://example.com \"t\") <b>html</b> \\*esc\\*"
+        val notes = listOf(note("Markdown", markdown), note("Literal", "2 * 3 # not a heading _x_"))
+
+        assertEquals(notes, read(write(*notes.toTypedArray())))
+    }
+
+    @Test
     fun aHugeBackupStreamsThrough() {
         val big = "x".repeat(5_000_000)
         val notes = List(2_000) { note("Note $it", "body $it") } + note("Big", big)

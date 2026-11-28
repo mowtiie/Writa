@@ -137,6 +137,9 @@
     <string name="settings_contrast_high">High</string>
     <string name="settings_dynamic_color">Dynamic colors</string>
     <string name="settings_dynamic_color_summary">Apply colors from your wallpaper to the app theme</string>
+    <string name="settings_notes">Notes</string>
+    <string name="settings_render_markdown">Render Markdown</string>
+    <string name="settings_render_markdown_summary">Format headings, lists, checkboxes and bold text. Turn off to keep notes as plain text.</string>
     <string name="settings_security">Security &amp; privacy</string>
     <string name="settings_screen_privacy">Screen privacy</string>
     <string name="settings_screen_privacy_summary">Prevents screenshots and screen recordings in the app</string>
