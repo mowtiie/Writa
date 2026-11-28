@@ -1,10 +1,10 @@
 package com.mowtiie.writa.feature.settings.backup
 
+import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.network.ApiException
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
-import com.mowtiie.writa.feature.notes.remote.PartialImportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -76,8 +76,8 @@ class BackupServiceTest {
     fun setUp() {
         fixture = NotesFixture(folder.root, clock).also { it.start() }
         (server.dispatcher as QueueDispatcher).setFailFast(MockResponse().setResponseCode(503))
-        notes = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock)
-        service = BackupService(notes, fixture.backend.remote, codec, clock, Dispatchers.IO)
+        notes = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock, fixture.ownerSource)
+        service = BackupService(notes, codec, clock, Dispatchers.IO)
     }
 
     @After
@@ -189,21 +189,15 @@ class BackupServiceTest {
     // ---------------------------- import ----------------------------
 
     @Test
-    fun importInsertsNewNotesWithoutTheCreationTimeThenRefreshes() {
-        server.enqueue(MockResponse().setResponseCode(201))
-        server.enqueue(MockResponse().setBody("[${row(81)}]"))
-
+    fun importAddsTheNotesToThisDeviceDatedWhenImported() {
         val imported = import(listOf(backupNote("Imported", pinned = true)))
 
         assertEquals(1, imported)
-        val insert = server.takeRequest()
-        assertEquals("POST", insert.method)
-        assertEquals("return=minimal", insert.getHeader("Prefer"))
-        val sent = body(insert).jsonArray.single().jsonObject
-        assertEquals("Imported", sent.getValue("title").jsonPrimitive.content)
-        assertFalse("created_at" in sent || "createdAt" in sent)
-        assertEquals("GET", server.takeRequest().method)
-        assertEquals(listOf("imported 81"), runBlocking { notes.observeActive().first() }.map { it.title })
+        val note = runBlocking { notes.observeActive().first() }.single()
+        assertEquals("Imported", note.title)
+        assertTrue(note.pinned)
+        assertTrue(note.isLocalOnly)
+        assertEquals(clock.instant().toString(), note.createdAt)
     }
 
     @Test
@@ -211,58 +205,33 @@ class BackupServiceTest {
         assertEquals(0, import(emptyList()))
 
         assertEquals(0, server.requestCount)
+        assertTrue(fixture.dao.rows.isEmpty())
     }
 
     @Test
-    fun importGoesOutInBatchesOf200ThenRefreshes() {
-        repeat(3) { server.enqueue(MockResponse().setResponseCode(201)) }
-        server.enqueue(MockResponse().setBody("[]"))
-
-        assertEquals(450, import(List(450) { backupNote("n$it") }))
-
-        val sizes = List(3) { body(server.takeRequest()).jsonArray.size }
-        assertEquals(listOf(200, 200, 50), sizes)
-        assertEquals("GET", server.takeRequest().method)
-    }
-
-    @Test
-    fun aFailureAfterSomeBatchesIsPartialAndStillRefreshesSoTheNewNotesShow() {
-        server.enqueue(MockResponse().setResponseCode(201))
-        server.enqueue(MockResponse().setResponseCode(500).setBody("""{"message":"boom"}"""))
-        server.enqueue(MockResponse().setBody("[${row(81)}]"))
-
-        val error = assertThrows(PartialImportException::class.java) { import(List(450) { backupNote("n$it") }) }
-
-        assertEquals(200, error.imported)
-        assertEquals(450, error.total)
-        assertEquals(listOf("POST", "POST", "GET"), methods())
-    }
-
-    @Test
-    fun aFailureOfTheFirstBatchIsPlainAndDoesNotRefresh() {
-        server.enqueue(MockResponse().setResponseCode(500).setBody("""{"message":"boom"}"""))
-
-        val error = assertThrows(ApiException::class.java) { import(listOf(backupNote("a"))) }
-
-        assertEquals(500, error.code)
-        assertEquals(listOf("POST"), methods())
-    }
-
-    @Test
-    fun anUnreachableServerFailsTheImportWithoutTouchingTheDevice() {
+    fun importedNotesKeepTheBackupsOrderAboveTheExistingOnes() {
         seed(1)
+
+        import(listOf(backupNote("a"), backupNote("b")))
+
+        assertEquals(listOf("a", "b", "t1"), runBlocking { notes.observeActive().first() }.map { it.title })
+    }
+
+    @Test
+    fun anUnreachableServerDoesNotStopTheImport() {
         server.shutdown()
 
-        assertThrows(IOException::class.java) { import(listOf(backupNote("a"))) }
+        assertEquals(1, import(listOf(backupNote("a"))))
 
         assertEquals(1, fixture.dao.rows.size)
     }
 
     @Test
-    fun signedOutThereIsNoSessionToImportWith() {
+    fun withoutAnAccountTheImportWorksOffline() {
+        fixture.owner.value = CacheOwner.LOCAL
         runBlocking { fixture.backend.sessionStore.clear() }
 
-        assertThrows(IOException::class.java) { import(listOf(backupNote("a"))) }
+        assertEquals(1, import(listOf(backupNote("a"))))
 
         assertEquals(0, server.requestCount)
     }

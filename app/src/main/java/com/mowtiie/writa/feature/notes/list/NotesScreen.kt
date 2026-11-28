@@ -189,7 +189,7 @@ fun NotesScreen(
                     NotesTopBar(
                         onSearch = actions.onSearchOpen,
                         onSort = { showSort = true },
-                        onSignOut = { showSignOut = true },
+                        onSignOut = { showSignOut = true }.takeIf { state.isSyncing },
                         navigation = navigation,
                         scrollBehavior = scrollBehavior,
                     )
@@ -206,12 +206,17 @@ fun NotesScreen(
         snackbarHost = { SnackbarHost(snackbarHost) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = actions.onRefresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            NoteList(state, actions, navigation)
+        if (state.isSyncing) {
+            PullToRefreshBox(
+                isRefreshing = state.isRefreshing,
+                onRefresh = actions.onRefresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                NoteList(state, actions, navigation)
+            }
+        } else {
+            // Nothing to download without an account.
+            Box(Modifier.fillMaxSize().padding(padding)) { NoteList(state, actions, navigation) }
         }
     }
 
@@ -237,7 +242,8 @@ fun NotesScreen(
 private fun NotesTopBar(
     onSearch: () -> Unit,
     onSort: () -> Unit,
-    onSignOut: () -> Unit,
+    /** Null when nobody is signed in, so there is no account to sign out of. */
+    onSignOut: (() -> Unit)?,
     navigation: NotesNavigation,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
@@ -261,12 +267,12 @@ private fun NotesTopBar(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     val entries =
-                        listOf(
+                        listOfNotNull(
                             R.string.notes_menu_archive to navigation.onOpenArchive,
                             R.string.notes_menu_trash to navigation.onOpenTrash,
                             R.string.notes_menu_settings to navigation.onOpenSettings,
                             R.string.notes_menu_about to navigation.onOpenAbout,
-                            R.string.notes_menu_sign_out to onSignOut,
+                            onSignOut?.let { R.string.notes_menu_sign_out to it },
                         )
                     for ((label, action) in entries) {
                         DropdownMenuItem(

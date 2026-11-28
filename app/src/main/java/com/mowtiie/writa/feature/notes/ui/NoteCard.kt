@@ -204,7 +204,7 @@ private fun footerOf(
     val date = if (note.isEdited) edited else dates.format(note.createdAt).orEmpty()
     val sync =
         when (note.syncState) {
-            SyncState.Synced -> null
+            SyncState.Synced, SyncState.Local -> null
             SyncState.Pending -> stringResource(R.string.notes_sync_pending)
             SyncState.Failed -> stringResource(R.string.notes_sync_failed)
         }

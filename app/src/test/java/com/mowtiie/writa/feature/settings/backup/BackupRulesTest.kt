@@ -2,7 +2,7 @@ package com.mowtiie.writa.feature.settings.backup
 
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
-import com.mowtiie.writa.feature.notes.remote.NoteInsert
+import com.mowtiie.writa.feature.notes.cache.NewNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -168,8 +168,8 @@ class BackupRulesTest {
 
     @Test
     fun importingMakesNewNotesAndIgnoresTheCreationTime() {
-        val insert =
-            BackupRules.toInsert(
+        val new =
+            BackupRules.toNewNote(
                 BackupNote(
                     "T",
                     "C",
@@ -180,9 +180,14 @@ class BackupRulesTest {
                 ),
             )
 
-        assertEquals(NoteInsert("T", "C", listOf("a"), pinned = true, archived = true), insert)
-        assertEquals(null, insert.clientId)
-        assertEquals(null, insert.deletedAt)
+        assertEquals(NewNote("T", "C", listOf("a"), pinned = true, archived = true), new)
+    }
+
+    @Test
+    fun anEmptyBackupNoteHasNoContent() {
+        val new = BackupRules.toNewNote(BackupNote("T", "", null, emptyList(), pinned = false, archived = false))
+
+        assertEquals(null, new.content)
     }
 
     @Test

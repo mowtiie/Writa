@@ -1,5 +1,7 @@
 package com.mowtiie.writa.feature.auth
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
@@ -48,12 +51,16 @@ import com.mowtiie.writa.core.ui.ClearTextButton
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
+import com.mowtiie.writa.core.ui.NavigateUpButton
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
-fun LoginDestination(viewModel: LoginViewModel = hiltViewModel()) {
+fun LoginDestination(
+    onBack: () -> Unit,
+    viewModel: LoginViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LoginScreen(
         state = state,
@@ -64,6 +71,7 @@ fun LoginDestination(viewModel: LoginViewModel = hiltViewModel()) {
         onCreateAccount = viewModel::signUp,
         onChangeServer = viewModel::changeServer,
         onMessageShown = viewModel::onMessageShown,
+        onBack = onBack,
     )
 }
 
@@ -77,6 +85,7 @@ fun LoginScreen(
     onChangeServer: () -> Unit,
     onMessageShown: () -> Unit,
     events: Flow<LoginEvent> = emptyFlow(),
+    onBack: (() -> Unit)? = null,
 ) {
     FilterObscuredTouches()
     val emailFocus = remember { FocusRequester() }
@@ -100,129 +109,130 @@ fun LoginScreen(
     Scaffold(snackbarHost = {
         SnackbarHost(snackbarHost)
     }, containerColor = MaterialTheme.colorScheme.background) { padding ->
-        CenteredForm(Modifier.padding(padding)) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displayMedium,
-                fontFamily = FontFamily.Serif,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = MIN_TITLE_SIZE, maxFontSize = MAX_TITLE_SIZE),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
-            )
-            Text(
-                text = stringResource(R.string.app_slogan),
-                style = MaterialTheme.typography.titleMedium,
-                fontFamily = FontFamily.Serif,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 12.dp, bottom = 24.dp).fillMaxWidth(),
-            )
-
-            val emailError = state.emailProblem?.let { emailMessage(it) }
-            OutlinedTextField(
-                value = state.email,
-                onValueChange = onEmailChange,
-                label = { Text(stringResource(R.string.login_email_label)) },
-                isError = emailError != null,
-                supportingText = emailError?.let { { Text(it) } },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_mail), contentDescription = null) },
-                trailingIcon =
-                    if (state.email.isNotEmpty() && !state.isLoading) {
-                        { ClearTextButton { onEmailChange("") } }
-                    } else {
-                        null
-                    },
-                singleLine = true,
-                enabled = !state.isLoading,
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.Email,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next,
-                    ),
-                keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
-                modifier =
-                    Modifier
-                        .padding(bottom = 16.dp)
-                        .fillMaxWidth()
-                        .focusRequester(emailFocus)
-                        .semantics {
-                            contentType = ContentType.EmailAddress
-                            emailError?.let { error(it) }
-                        },
-            )
-
-            var showPassword by rememberSaveable { mutableStateOf(false) }
-            val passwordError = state.passwordProblem?.let { passwordMessage(it) }
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = onPasswordChange,
-                label = { Text(stringResource(R.string.login_password_label)) },
-                isError = passwordError != null,
-                supportingText = passwordError?.let { { Text(it) } },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
-                singleLine = true,
-                enabled = !state.isLoading,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            painter =
-                                painterResource(
-                                    if (showPassword) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
-                                ),
-                            contentDescription =
-                                stringResource(
-                                    if (showPassword) R.string.login_hide_password else R.string.login_show_password,
-                                ),
-                        )
-                    }
-                },
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Done,
-                    ),
-                keyboardActions = KeyboardActions(onDone = { onSignIn() }),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .focusRequester(passwordFocus)
-                        .submitOnHardwareEnter(onSignIn)
-                        .semantics {
-                            contentType = ContentType.Password
-                            passwordError?.let { error(it) }
-                        },
-            )
-
-            FormProgress(state.isLoading, stringResource(R.string.login_working), Modifier.padding(top = 16.dp))
-            Button(
-                onClick = onSignIn,
-                enabled = !state.isLoading,
-                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.login_sign_in))
-            }
-            TextButton(onClick = onCreateAccount, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.login_create_account))
-            }
-
-            state.serverHost?.let { host ->
+        Box(Modifier.fillMaxSize()) {
+            CenteredForm(Modifier.padding(padding)) {
                 Text(
-                    text = stringResource(R.string.login_server, host),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displayMedium,
+                    fontFamily = FontFamily.Serif,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = MIN_TITLE_SIZE, maxFontSize = MAX_TITLE_SIZE),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 24.dp).fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
+                Text(
+                    text = stringResource(R.string.app_slogan),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = FontFamily.Serif,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 24.dp).fillMaxWidth(),
+                )
+
+                val emailError = state.emailProblem?.let { emailMessage(it) }
+                OutlinedTextField(
+                    value = state.email,
+                    onValueChange = onEmailChange,
+                    label = { Text(stringResource(R.string.login_email_label)) },
+                    isError = emailError != null,
+                    supportingText = emailError?.let { { Text(it) } },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_mail), contentDescription = null) },
+                    trailingIcon =
+                        if (state.email.isNotEmpty() && !state.isLoading) {
+                            { ClearTextButton { onEmailChange("") } }
+                        } else {
+                            null
+                        },
+                    singleLine = true,
+                    enabled = !state.isLoading,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                    keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() }),
+                    modifier =
+                        Modifier
+                            .padding(bottom = 16.dp)
+                            .fillMaxWidth()
+                            .focusRequester(emailFocus)
+                            .semantics {
+                                contentType = ContentType.EmailAddress
+                                emailError?.let { error(it) }
+                            },
+                )
+
+                var showPassword by rememberSaveable { mutableStateOf(false) }
+                val passwordError = state.passwordProblem?.let { passwordMessage(it) }
+                val visibilityIcon = if (showPassword) R.drawable.ic_visibility_off else R.drawable.ic_visibility
+                val visibilityLabel = if (showPassword) R.string.login_hide_password else R.string.login_show_password
+                val passwordTransformation =
+                    if (showPassword) VisualTransformation.None else PasswordVisualTransformation()
+                OutlinedTextField(
+                    value = state.password,
+                    onValueChange = onPasswordChange,
+                    label = { Text(stringResource(R.string.login_password_label)) },
+                    isError = passwordError != null,
+                    supportingText = passwordError?.let { { Text(it) } },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                    singleLine = true,
+                    enabled = !state.isLoading,
+                    visualTransformation = passwordTransformation,
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                painter = painterResource(visibilityIcon),
+                                contentDescription = stringResource(visibilityLabel),
+                            )
+                        }
+                    },
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { onSignIn() }),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(passwordFocus)
+                            .submitOnHardwareEnter(onSignIn)
+                            .semantics {
+                                contentType = ContentType.Password
+                                passwordError?.let { error(it) }
+                            },
+                )
+
+                FormProgress(state.isLoading, stringResource(R.string.login_working), Modifier.padding(top = 16.dp))
+                Button(
+                    onClick = onSignIn,
+                    enabled = !state.isLoading,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.login_sign_in))
+                }
+                TextButton(onClick = onCreateAccount, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.login_create_account))
+                }
+
+                state.serverHost?.let { host ->
+                    Text(
+                        text = stringResource(R.string.login_server, host),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 24.dp).fillMaxWidth(),
+                    )
+                }
+                TextButton(onClick = onChangeServer, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.login_change_server))
+                }
             }
-            TextButton(onClick = onChangeServer, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.login_change_server))
-            }
+            onBack?.let { NavigateUpButton(it, Modifier.align(Alignment.TopStart)) }
         }
     }
 }

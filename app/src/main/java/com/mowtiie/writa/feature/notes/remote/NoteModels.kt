@@ -47,10 +47,3 @@ sealed interface DeletedAtChange {
 
     data object Restore : DeletedAtChange
 }
-
-/** Some of the notes were inserted before a batch failed. */
-class PartialImportException(
-    val imported: Int,
-    val total: Int,
-    cause: Throwable,
-) : IOException(cause.message, cause)

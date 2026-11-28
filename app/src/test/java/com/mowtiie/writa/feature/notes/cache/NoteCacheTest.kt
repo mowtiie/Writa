@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notes.cache
 
 import app.cash.turbine.test
 import com.mowtiie.writa.core.database.CacheMeta
+import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.database.FakeNoteDao
 import com.mowtiie.writa.core.database.IdAlias
@@ -37,7 +38,7 @@ class NoteCacheTest {
     private val dao = FakeNoteDao()
     private val crypto = FakeNoteCrypto()
     private val codec = NoteCodec(crypto, apiJson)
-    private val owner = MutableStateFlow<String?>(OWNER)
+    private val owner = MutableStateFlow(OWNER)
     private val ownerSource =
         object : CacheOwnerSource {
             override val owner = this@NoteCacheTest.owner
@@ -76,98 +77,161 @@ class NoteCacheTest {
 
     // ---------------------------- owner ----------------------------
 
+    private val local = CacheOwner.LOCAL
+
+    /** A note made on this device: a temporary id, waiting to upload. */
+    private suspend fun seedLocal(id: Long = -2) =
+        seed(note(id), position = id) { it.copy(version = 1, clientId = "made-here-$id", updatedAt = null) }
+
     @Test
-    fun aDifferentOwnerWipesTheCacheBeforeAnythingIsRead() =
+    fun signingOutKeepsEveryNoteAndRemembersTheAccount() =
         runTest {
-            dao.putMeta(CacheMeta("owner", "someone-else"))
-            seed(note(1))
-            dao.putAlias(IdAlias(-2, 1))
+            seed(note(1)) { it.copy(dirtyMask = DirtyMask.TEXT) }
+            seedLocal()
+            owner.value = local
 
-            assertNull(cache().get(1))
+            val cache = cache()
 
-            assertTrue(dao.rows.isEmpty())
-            assertTrue(dao.aliases.isEmpty())
+            assertEquals(
+                listOf(-2L, 1L),
+                cache
+                    .observeActive()
+                    .first()
+                    .map { it.id }
+                    .sorted(),
+            )
+            assertEquals(DirtyMask.TEXT, raw(1)?.dirtyMask)
+            assertEquals(local, dao.metaValues["owner"])
+            assertEquals(OWNER, dao.metaValues["last_account"])
+        }
+
+    @Test
+    fun withoutAnAccountNotesShowNoSyncStateAndCanStillBeWritten() =
+        runTest {
+            owner.value = local
+            seed(note(1)) { it.copy(dirtyMask = DirtyMask.TEXT) }
+            val cache = cache()
+
+            val created = cache.createLocal("offline", null, emptyList(), false)
+
+            assertEquals(
+                setOf(SyncState.Local),
+                cache
+                    .observeActive()
+                    .first()
+                    .map { it.syncState }
+                    .toSet(),
+            )
+            assertEquals("offline", cache.get(created.id)?.title)
+        }
+
+    @Test
+    fun signingBackInToTheSameAccountKeepsTheNotesAsTheyAre() =
+        runTest {
+            dao.putMeta(CacheMeta("owner", local))
+            dao.putMeta(CacheMeta("last_account", OWNER))
+            seed(note(1)) { it.copy(dirtyMask = DirtyMask.TEXT, version = 4) }
+            seedLocal()
+            dao.putAlias(IdAlias(-5, 1))
+
+            val cache = cache()
+
+            assertEquals("t1", cache.get(1)?.title)
+            assertEquals(DirtyMask.TEXT, raw(1)?.dirtyMask)
+            assertEquals(4L, raw(1)?.version)
+            assertEquals("made-here--2", raw(-2)?.clientId)
+            assertEquals(1, dao.aliases.size)
+            assertEquals(OWNER, dao.metaValues["owner"])
+            assertNull(dao.metaValues["last_account"])
+        }
+
+    @Test
+    fun aFirstSignInKeepsTheNotesWrittenOnThisDeviceForUpload() =
+        runTest {
+            dao.putMeta(CacheMeta("owner", local))
+            seedLocal(-2)
+            seedLocal(-3)
+
+            val pending = cache().pending()
+
+            assertEquals(listOf(-3L, -2L), pending.map { it.note.id }.sorted())
             assertEquals(OWNER, dao.metaValues["owner"])
         }
 
     @Test
-    fun theSameOwnerKeepsItsNotes() =
+    fun signingInToAnotherAccountTurnsTheOldAccountsNotesIntoNewNotes() =
         runTest {
-            seed(note(1))
+            dao.putMeta(CacheMeta("owner", local))
+            dao.putMeta(CacheMeta("last_account", "someone-else"))
+            seed(note(1, archived = true), position = 0) { it.copy(dirtyMask = DirtyMask.TEXT, version = 3) }
+            seed(note(2, deletedAt = "2026-11-02T10:00:00+00:00"), position = 1)
+            seed(note(3), position = 2) { it.copy(pendingDelete = true) }
+            seedLocal(-2)
+            dao.putAlias(IdAlias(-9, 1))
 
-            assertEquals("t1", cache().get(1)?.title)
+            val cache = cache()
+            cache.observeActive().first() // the owner is checked on the first read
+            val rows = dao.rows.sortedBy { it.position }
+
+            // Nothing keeps an id of the old account; the note being deleted from it is gone.
+            assertTrue(rows.all { it.isLocalOnly })
+            assertEquals(3, rows.size)
+            assertTrue(dao.aliases.isEmpty())
+            val adopted = rows.filter { it.clientId?.startsWith("client-") == true }
+            assertEquals(2, adopted.size)
+            adopted.forEach {
+                assertEquals(1L, it.version)
+                assertEquals(0, it.dirtyMask)
+                assertNull(it.updatedAt)
+            }
+            // The text, flags and trash state come along, and the notes keep their place in the list.
+            val first = cache.get(rows.single { it.position == 0L }.id)!!
+            assertEquals("t1", first.title)
+            assertTrue(first.archived)
+            assertEquals("2026-11-02T10:00:00+00:00", cache.get(rows.single { it.position == 1L }.id)?.deletedAt)
+            assertEquals("made-here--2", raw(-2)?.clientId)
+            assertEquals(OWNER, dao.metaValues["owner"])
+            assertNull(dao.metaValues["last_account"])
         }
 
     @Test
-    fun aNeverUsedCacheIsClaimedByTheFirstOwner() =
+    fun goingStraightFromOneAccountToAnotherAlsoKeepsTheNotesAsNewOnes() =
+        runTest {
+            seed(note(1))
+            owner.value = "owner-b"
+
+            val cache = cache()
+            cache.observeActive().first() // the owner is checked on the first read
+            val row = dao.rows.single()
+
+            assertTrue(row.isLocalOnly)
+            assertEquals("t1", cache.get(row.id)?.title)
+            assertEquals("owner-b", dao.metaValues["owner"])
+        }
+
+    @Test
+    fun aNeverUsedCacheIsClaimedByTheFirstOwnerWithoutDeletingAnything() =
         runTest {
             dao.deleteMeta()
             seed(note(1))
 
-            assertTrue(cache().observeActive().first().isEmpty())
+            assertEquals(listOf(1L), cache().observeActive().first().map { it.id })
             assertEquals(OWNER, dao.metaValues["owner"])
         }
 
     @Test
-    fun observersNeverShowAnotherOwnersNotes() =
-        runTest {
-            dao.putMeta(CacheMeta("owner", "someone-else"))
-            seed(note(1))
-
-            assertTrue(cache().observeActive().first().isEmpty())
-        }
-
-    @Test
-    fun switchingTheOwnerWhileObservingWipesAndRestartsTheFlow() =
+    fun signingOutWhileObservingKeepsTheNotesOnScreen() =
         runTest {
             seed(note(1))
             val cache = cache()
 
             cache.observeActive().test {
-                assertEquals(listOf(1L), awaitItem().map { it.id })
-                owner.value = "owner-b"
-                assertTrue(awaitItem().isEmpty())
-                assertTrue(dao.rows.isEmpty())
+                assertEquals(SyncState.Synced, awaitItem().single().syncState)
+                owner.value = local
+                assertEquals(SyncState.Local, awaitItem().single().syncState)
+                assertEquals(1, dao.rows.size)
                 cancelAndIgnoreRemainingEvents()
             }
-        }
-
-    @Test
-    fun withoutAnOwnerReadsAreEmptyAndWritesFail() =
-        runTest {
-            owner.value = null
-            seed(note(1))
-            val cache = cache()
-
-            assertTrue(cache.observeActive().first().isEmpty())
-            assertTrue(cache.observeArchived().first().isEmpty())
-            assertTrue(cache.observeTrashed().first().isEmpty())
-            assertEquals(0, cache.observePendingCount().first())
-            assertNull(cache.get(1))
-            assertTrue(cache.pending().isEmpty())
-            assertEquals(7L, cache.resolveId(7))
-            assertThrows(
-                CacheUnavailableException::class.java,
-            ) { runBlocking { cache.createLocal("t", null, emptyList(), false) } }
-            assertThrows(CacheUnavailableException::class.java) { runBlocking { cache.mergeServerNotes(emptyList()) } }
-            assertEquals(1, dao.rows.size)
-        }
-
-    @Test
-    fun clearForgetsEverythingIncludingTheOwner() =
-        runTest {
-            seed(note(1))
-            dao.putAlias(IdAlias(-2, 1))
-            val cache = cache()
-            cache.get(1)
-
-            cache.clear()
-
-            assertTrue(dao.rows.isEmpty())
-            assertTrue(dao.aliases.isEmpty())
-            assertTrue(dao.metaValues.isEmpty())
-            assertNull(cache.get(1))
-            assertEquals(OWNER, dao.metaValues["owner"])
         }
 
     // ---------------------------- reading ----------------------------
@@ -759,27 +823,6 @@ class NoteCacheTest {
                 assertEquals(mapOf(100L to created.id), awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
-        }
-
-    @Test
-    fun withoutAnOwnerThereAreNoListKeys() =
-        runTest {
-            owner.value = null
-            dao.putAlias(IdAlias(-2, 100))
-
-            assertEquals(emptyMap<Long, Long>(), cache().observeStableKeys().first())
-        }
-
-    @Test
-    fun clearingForgetsTheListKeys() =
-        runTest {
-            dao.putAlias(IdAlias(-2, 100))
-            val cache = cache()
-            assertEquals(mapOf(100L to -2L), cache.observeStableKeys().first())
-
-            cache.clear()
-
-            assertEquals(emptyMap<Long, Long>(), cache.observeStableKeys().first())
         }
 
     @Test

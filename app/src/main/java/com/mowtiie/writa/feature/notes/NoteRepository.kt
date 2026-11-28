@@ -1,6 +1,9 @@
 package com.mowtiie.writa.feature.notes
 
+import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
+import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
+import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.cache.NoteCache
 import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
 import com.mowtiie.writa.feature.notes.remote.toNote
@@ -32,7 +35,11 @@ class NoteRepository
         private val remote: NoteRemoteDataSource,
         private val syncEngine: SyncEngine,
         private val clock: Clock,
+        private val ownerSource: CacheOwnerSource,
     ) {
+        /** Whether someone is signed in to a server, so notes are backed up and synced. False for a notebook kept only here. */
+        val isSyncing: Flow<Boolean> = ownerSource.owner.map { it != CacheOwner.LOCAL }.distinctUntilChanged()
+
         private val refreshLock = Mutex()
         private val _refreshState = MutableStateFlow<RefreshState>(RefreshState.Idle)
 
@@ -68,9 +75,11 @@ class NoteRepository
         /**
          * Downloads every note and merges it into the cache. Unsent changes are uploaded first, and uploads wait
          * while the merge runs, so a note that was just uploaded is never overwritten by an older server copy.
-         * The outcome is [refreshState]; a refresh that is already running is not started twice.
+         * The outcome is [refreshState]; a refresh that is already running is not started twice. Without an account
+         * there is nothing to download, so it does nothing.
          */
         suspend fun refresh() {
+            if (!isSyncing.first()) return
             if (!refreshLock.tryLock()) return
             try {
                 _refreshState.value = RefreshState.Loading
@@ -98,6 +107,13 @@ class NoteRepository
             val note = cache.createLocal(title, content, tags, pinned)
             syncEngine.trigger()
             return note
+        }
+
+        /** Adds [notes] to this device, for example from a backup, and uploads them when there is an account. */
+        suspend fun createAll(notes: List<NewNote>): Int {
+            val created = cache.createLocalAll(notes)
+            if (created > 0) syncEngine.trigger()
+            return created
         }
 
         /**
@@ -152,7 +168,6 @@ class NoteRepository
         suspend fun discardFailed(id: Long) = cache.syncDropped(id)
 
         /** Deletes the local copy, including unsent changes. For sign out and Change server. */
-        suspend fun clear() = cache.clear()
 
         private suspend fun change(
             id: Long,

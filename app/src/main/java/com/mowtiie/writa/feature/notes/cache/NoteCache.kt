@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.notes.cache
 
 import com.mowtiie.writa.core.database.CacheMeta
+import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.database.IdAlias
 import com.mowtiie.writa.core.database.NoteDao
@@ -11,6 +12,7 @@ import com.mowtiie.writa.core.di.DefaultDispatcher
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteCodec
 import com.mowtiie.writa.feature.notes.PendingChange
+import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,11 +36,10 @@ import javax.inject.Singleton
  * The notes kept on the device: the last copy the server sent plus the changes made offline that it does not have
  * yet. Room is the single source of truth; the observers below are what the UI reads.
  *
- * The cache belongs to one account on one server. If the signed-in owner differs from the stored one, the old
- * contents (unsent changes included) are wiped before anything is read or written.
+ * The notes belong to whoever is signed in, or to the device ([CacheOwner.LOCAL]) when nobody is. Signing in or out
+ * never deletes them: see [verify] for what happens to them when the owner changes.
  *
- * Writes throw [CacheUnavailableException] when nobody is signed in and [GeneralSecurityException] when the text
- * cannot be encrypted; nothing is written in that case. Reads of a signed-out cache are empty.
+ * Writes throw [GeneralSecurityException] when the text cannot be encrypted; nothing is written in that case.
  */
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -67,14 +68,14 @@ class NoteCache
         fun observeTrashed(): Flow<List<Note>> = observe(dao::observeTrashed)
 
         /** How many notes have unsent changes, or failed for good. */
-        fun observePendingCount(): Flow<Int> = observeOwned(0) { dao.observePendingCount().distinctUntilChanged() }
+        fun observePendingCount(): Flow<Int> = observeOwned { dao.observePendingCount().distinctUntilChanged() }
 
         /**
          * For each note that was uploaded under a new id, the id it had before. A list keyed by these keeps a note
          * in place (and its scroll position) when the server gives it its real id.
          */
         fun observeStableKeys(): Flow<Map<Long, Long>> =
-            observeOwned(emptyMap<Long, Long>()) {
+            observeOwned {
                 dao
                     .observeAliases()
                     .map { aliases ->
@@ -93,27 +94,33 @@ class NoteCache
         suspend fun resolveId(id: Long): Long = lockedOrNull { resolve(id) } ?: id
 
         private fun observe(source: () -> Flow<List<NoteEntity>>): Flow<List<Note>> =
-            observeOwned(emptyList()) {
+            observeOwned { owner ->
                 source()
-                    .map { rows -> rows.mapNotNull(codec::decode) }
-                    .distinctUntilChanged()
+                    .map { rows ->
+                        rows.mapNotNull(codec::decode).let {
+                            if (owner ==
+                                CacheOwner.LOCAL
+                            ) {
+                                it.local()
+                            } else {
+                                it
+                            }
+                        }
+                    }.distinctUntilChanged()
                     .flowOn(defaultDispatcher)
             }
 
-        private fun <T> observeOwned(
-            whenSignedOut: T,
-            source: () -> Flow<T>,
-        ): Flow<T> =
+        /** [source], once the contents have been brought in line with the current owner (again whenever it changes). */
+        private fun <T> observeOwned(source: (owner: String) -> Flow<T>): Flow<T> =
             ownerSource.owner.flatMapLatest { owner ->
-                if (owner == null) {
-                    flowOf(whenSignedOut)
-                } else {
-                    flow {
-                        mutex.withLock { verify(owner) }
-                        emitAll(source())
-                    }
+                flow {
+                    mutex.withLock { verify(owner) }
+                    emitAll(source(owner))
                 }
             }
+
+        /** Without an account nothing is waiting to upload, so the notes show no sync state. */
+        private fun List<Note>.local(): List<Note> = map { it.copy(syncState = SyncState.Local) }
 
         // ---------------------------- what the server sent ----------------------------
 
@@ -142,17 +149,6 @@ class NoteCache
                     reordered.forEach { (id, position) -> dao.setPosition(id, position) }
                     gone.forEach { dao.delete(it) }
                     dao.insertAll(fresh)
-                }
-            }
-
-        /** Deletes everything, including unsent changes and which account the cache belongs to. */
-        suspend fun clear() =
-            mutex.withLock {
-                verifiedOwner = null
-                transactions.run {
-                    dao.deleteAll()
-                    dao.deleteAliases()
-                    dao.deleteMeta()
                 }
             }
 
@@ -189,6 +185,44 @@ class NoteCache
                 val row = codec.encode(note, position).copy(version = 1, clientId = clientIds.next())
                 dao.insert(row)
                 decoded(row)
+            }
+
+        /**
+         * Creates [notes] on this device in one go, in the given order above the existing ones, each with a temporary
+         * id and a `client_id`, so they are uploaded like notes written here. Returns how many were created.
+         */
+        suspend fun createLocalAll(notes: List<NewNote>): Int =
+            locked {
+                if (notes.isEmpty()) return@locked 0
+                val lowestUsedId = dao.lowestUsedId()
+                var id =
+                    if (lowestUsedId == null ||
+                        lowestUsedId > NoteIds.NO_NOTE
+                    ) {
+                        NoteIds.FIRST_LOCAL
+                    } else {
+                        lowestUsedId - 1
+                    }
+                val top = (dao.minPosition() ?: 0) - notes.size
+                val now = clock.instant().toString()
+                val rows =
+                    notes.mapIndexed { index, new ->
+                        val note =
+                            Note(
+                                id = id--,
+                                title = new.title,
+                                content = new.content,
+                                tags = Tags.normalize(new.tags),
+                                pinned = new.pinned,
+                                archived = new.archived,
+                                createdAt = now,
+                                updatedAt = null,
+                                deletedAt = null,
+                            )
+                        codec.encode(note, top + index).copy(version = 1, clientId = clientIds.next())
+                    }
+                transactions.run { dao.insertAll(rows) }
+                rows.size
             }
 
         /**
@@ -240,6 +274,8 @@ class NoteCache
         /** Notes with changes to upload: those made offline first, oldest first, then changes to existing notes. */
         suspend fun pending(): List<PendingChange> =
             lockedOrNull {
+                // Without an account there is nowhere to upload to; the changes wait for a sign-in.
+                if (verifiedOwner == CacheOwner.LOCAL) return@lockedOrNull emptyList()
                 dao
                     .pending()
                     .mapNotNull { row ->
@@ -351,31 +387,76 @@ class NoteCache
 
         private suspend fun <T> locked(block: suspend () -> T): T =
             mutex.withLock {
-                verify(ownerSource.owner.first() ?: throw CacheUnavailableException())
+                verify(ownerSource.owner.first())
                 block()
             }
 
-        private suspend fun <T : Any> lockedOrNull(block: suspend () -> T?): T? =
-            mutex.withLock {
-                val owner = ownerSource.owner.first() ?: return@withLock null
-                verify(owner)
-                block()
-            }
+        private suspend fun <T : Any> lockedOrNull(block: suspend () -> T?): T? = locked(block)
 
+        /**
+         * Brings the contents in line with [owner] before anything is read or written. Notes are never deleted here:
+         * - Signing out ([CacheOwner.LOCAL]) keeps every note, unsent changes included, and remembers the account.
+         * - Signing in to that same account again keeps them as they are: their server ids and unsent changes are
+         *   still that account's, so nothing is uploaded twice.
+         * - Signing in to any other account, or for the first time, keeps the notes written on this device (they are
+         *   uploaded as new notes) and turns notes from a different account into new notes too, see [adoptForNewAccount].
+         */
         private suspend fun verify(owner: String) {
             if (owner == verifiedOwner) return
-            if (dao.meta(OWNER_KEY) != owner) {
+            val stored = dao.meta(OWNER_KEY)
+            if (stored != owner) {
                 transactions.run {
-                    dao.deleteAll()
-                    dao.deleteAliases()
+                    when {
+                        stored == null -> {}
+
+                        owner == CacheOwner.LOCAL -> {
+                            dao.putMeta(CacheMeta(LAST_ACCOUNT_KEY, stored))
+                        }
+
+                        else -> {
+                            // Straight from one account to another counts as signing out of the first one.
+                            val previous = if (stored == CacheOwner.LOCAL) dao.meta(LAST_ACCOUNT_KEY) else stored
+                            if (previous != owner) adoptForNewAccount()
+                            dao.putMeta(CacheMeta(LAST_ACCOUNT_KEY, null))
+                        }
+                    }
                     dao.putMeta(CacheMeta(OWNER_KEY, owner))
                 }
             }
             verifiedOwner = owner
         }
 
+        /**
+         * Makes every note uploadable to an account that has never seen them. Notes made on this device already are
+         * (they have temporary ids). Notes that came from another account get a temporary id and a new `client_id`,
+         * and lose that account's version and conflict data, so they are uploaded as new notes instead of being sent
+         * as changes to notes this account does not have. Notes that were being deleted from the other account are
+         * dropped, and so are notes whose text can no longer be read. Runs inside [verify]'s transaction.
+         */
+        private suspend fun adoptForNewAccount() {
+            dao.deleteAliases()
+            val fromOtherAccount = dao.everything().filter { !it.isLocalOnly }
+            if (fromOtherAccount.isEmpty()) return
+            var nextId = (dao.lowestUsedId()?.coerceAtMost(NoteIds.NO_NOTE) ?: NoteIds.NO_NOTE) - 1
+            for (row in fromOtherAccount) {
+                dao.delete(row.id)
+                if (row.pendingDelete) continue
+                val note = codec.decode(row) ?: continue
+                val adopted =
+                    codec.encode(note.copy(id = nextId, updatedAt = null), row.position).copy(
+                        version = 1,
+                        clientId = clientIds.next(),
+                    )
+                dao.insert(adopted)
+                nextId--
+            }
+        }
+
         private companion object {
             const val OWNER_KEY = "owner"
+
+            /** The account the notes came from, kept while nobody is signed in. */
+            const val LAST_ACCOUNT_KEY = "last_account"
             const val MAX_ALIAS_HOPS = 5
         }
     }

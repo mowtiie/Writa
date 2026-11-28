@@ -24,6 +24,7 @@ import com.mowtiie.writa.core.datastore.AppSettings
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.navigation.AuthState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -52,6 +53,8 @@ class SettingsScreenTest {
             onImportConfirm = { calls += "importConfirm" },
             onImportDismiss = { calls += "importDismiss" },
             onChangeServer = { calls += "changeServer" },
+            onConnectServer = { calls += "connect" },
+            onSignIn = { calls += "signIn" },
             onMessageShown = {
                 calls += "shown"
                 state = state.copy(message = null)
@@ -59,7 +62,8 @@ class SettingsScreenTest {
         )
 
     private fun show(
-        initial: SettingsUiState = SettingsUiState(),
+        // A signed-in user, unless a test says otherwise.
+        initial: SettingsUiState = SettingsUiState(account = AuthState.SignedIn),
         dynamicColorAvailable: Boolean = true,
     ) {
         state = initial
@@ -248,12 +252,36 @@ class SettingsScreenTest {
 
     @Test
     fun eachResultIsAnnouncedOnceAndThenCleared() {
-        show(SettingsUiState(message = SettingsMessage.ImportPartial(200, 500)))
+        show(SettingsUiState(message = SettingsMessage.ImportDone(2)))
 
         rule
-            .onNodeWithText(context.getString(R.string.settings_import_partial, 200, 500))
+            .onNodeWithText(context.resources.getQuantityString(R.plurals.settings_import_done, 2, 2))
             .assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("shown") }
+    }
+
+    // ---------------------------- connecting ----------------------------
+
+    @Test
+    fun withoutAServerTheSettingsOfferToConnectOne() {
+        show(SettingsUiState(account = AuthState.NotConfigured))
+
+        rule.onNodeWithText(text(R.string.settings_connect_server)).performScrollTo().performClick()
+
+        assertEquals(listOf("connect"), calls)
+        rule.onAllNodesWithText(text(R.string.settings_change_server)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.settings_sign_in)).assertCountEquals(0)
+    }
+
+    @Test
+    fun signedOutTheSettingsOfferToSignInOrChangeTheServer() {
+        show(SettingsUiState(account = AuthState.SignedOut))
+
+        rule.onNodeWithText(text(R.string.settings_sign_in)).performScrollTo().performClick()
+
+        assertEquals(listOf("signIn"), calls)
+        rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.settings_connect_server)).assertCountEquals(0)
     }
 
     // ---------------------------- change server ----------------------------
@@ -273,7 +301,7 @@ class SettingsScreenTest {
 
     @Test
     fun theWarningCountsTheChangesThatWouldBeLost() {
-        show(SettingsUiState(pendingChanges = 4))
+        show(SettingsUiState(pendingChanges = 4, account = AuthState.SignedIn))
 
         rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().performClick()
 

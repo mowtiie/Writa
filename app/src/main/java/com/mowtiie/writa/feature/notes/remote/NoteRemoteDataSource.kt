@@ -113,23 +113,6 @@ class NoteRemoteDataSource
             call(notesRequest { addQueryParameter("id", "eq.$id") }.delete().build())
         }
 
-        /**
-         * Inserts [notes] in batches of [IMPORT_BATCH_SIZE]; stops at the first failing batch. A failure after some
-         * batches went in is a [PartialImportException]. Returns how many were inserted.
-         */
-        suspend fun insertAll(notes: List<NoteInsert>): Int {
-            var imported = 0
-            for (batch in notes.chunked(IMPORT_BATCH_SIZE)) {
-                try {
-                    call(notesRequest {}.post(batch.toJson().asBody()).header("Prefer", MINIMAL).build())
-                } catch (e: IOException) {
-                    throw if (imported > 0) PartialImportException(imported, notes.size, e) else e
-                }
-                imported += batch.size
-            }
-            return imported
-        }
-
         private suspend fun call(request: Request): String =
             try {
                 client.executeApi(request, ioDispatcher)
@@ -186,14 +169,6 @@ class NoteRemoteDataSource
                 if (forCreate && deletedAt != null) put("deleted_at", deletedAt)
             }
 
-        /** One insert request needs every object to have the same keys, so optional columns are all in or all out. */
-        private fun List<NoteInsert>.toJson(): JsonArray {
-            val withPinned = any { it.pinned }
-            val withArchived = any { it.archived }
-            val withTags = any { it.tags.isNotEmpty() }
-            return JsonArray(map { it.toJson(withPinned, withArchived, withTags) })
-        }
-
         private fun NotePatch.toJson(): JsonObject =
             buildJsonObject {
                 title?.let { put("title", it) }
@@ -210,10 +185,8 @@ class NoteRemoteDataSource
 
         companion object {
             const val PAGE_SIZE = 200
-            const val IMPORT_BATCH_SIZE = 200
             private const val NOTES_PATH = "/rest/v1/notes"
             private const val REPRESENTATION = "return=representation"
-            private const val MINIMAL = "return=minimal"
             private val JSON = "application/json".toMediaType()
         }
     }

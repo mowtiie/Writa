@@ -77,10 +77,10 @@
     <string name="notes_banner_other">Showing saved notes. Something went wrong. Tap to try again.</string>
     <string name="notes_menu_sign_out">Sign out</string>
     <string name="notes_sign_out_title">Sign out?</string>
-    <string name="notes_sign_out_message">You will need to sign in again to see your notes.</string>
+    <string name="notes_sign_out_message">Your notes stay on this device. They are not backed up or synced until you sign in again.</string>
     <plurals name="notes_sign_out_unsent">
-        <item quantity="one">%1$d change has not been uploaded yet. Continuing will discard it.</item>
-        <item quantity="other">%1$d changes have not been uploaded yet. Continuing will discard them.</item>
+        <item quantity="one">%1$d change has not been uploaded yet. It uploads when you sign in to this account again.</item>
+        <item quantity="other">%1$d changes have not been uploaded yet. They upload when you sign in to this account again.</item>
     </plurals>
     <string name="notes_more_tags">+%1$d</string>
     <string name="notes_empty_offline">Couldn\'t load your notes. Check your connection and try again.</string>
@@ -149,10 +149,14 @@
     <string name="settings_export">Export</string>
     <string name="settings_export_summary">Save your notes to a JSON backup file (not encrypted)</string>
     <string name="settings_configuration">Configuration</string>
+    <string name="settings_connect_server">Connect a server</string>
+    <string name="settings_connect_server_summary">Back up and sync your notes with your own Supabase project</string>
+    <string name="settings_sign_in">Sign in</string>
+    <string name="settings_sign_in_summary">Sign in to back up and sync your notes</string>
     <string name="settings_change_server">Change server</string>
     <string name="settings_change_server_summary">Disconnect and connect to a different Supabase project</string>
     <string name="settings_change_server_title">Change server?</string>
-    <string name="settings_change_server_message">You will be signed out and need to connect to a server again. The notes saved on this device are removed.</string>
+    <string name="settings_change_server_message">You will be signed out and need to connect to a server again. Your notes stay on this device.</string>
     <string name="settings_continue">Continue</string>
     <string name="settings_import_title">Import notes?</string>
     <plurals name="settings_import_message">
@@ -166,12 +170,11 @@
     <string name="settings_nothing_to_export">Nothing to export</string>
     <string name="settings_import_invalid">That file isn\'t a Writa backup</string>
     <string name="settings_import_unsupported">That backup was made by a newer version of Writa</string>
-    <string name="settings_import_failed">Couldn\'t import the notes. Check your connection and try again.</string>
+    <string name="settings_import_failed">Couldn\'t import the notes</string>
     <plurals name="settings_import_done">
         <item quantity="one">Imported %1$d note</item>
         <item quantity="other">Imported %1$d notes</item>
     </plurals>
-    <string name="settings_import_partial">Import stopped after %1$d of %2$d notes because of an error</string>
 
     <string name="archive_title">Archive</string>
     <string name="archive_empty">No archived notes</string>

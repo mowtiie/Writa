@@ -3,8 +3,6 @@ package com.mowtiie.writa.feature.settings.backup
 import com.mowtiie.writa.core.di.IoDispatcher
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
-import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
-import com.mowtiie.writa.feature.notes.remote.PartialImportException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -17,15 +15,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Export and import of the notes as a plain-text backup file. Export reads the notes on this device; import
- * inserts new notes on the server (it merges, never deletes) and then refreshes, so it needs the network.
+ * Export and import of the notes as a plain-text backup file. Both work on the notes on this device: import adds
+ * new notes (it merges, never deletes), which are uploaded like any other when there is an account.
  */
 @Singleton
 class BackupService
     @Inject
     constructor(
         private val notes: NoteRepository,
-        private val remote: NoteRemoteDataSource,
         private val codec: BackupCodec,
         private val clock: Clock,
         @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -43,21 +40,10 @@ class BackupService
         suspend fun read(input: InputStream): List<BackupNote> = withContext(ioDispatcher) { codec.read(input) }
 
         /**
-         * Inserts [backup] on the server in batches and refreshes, so the new notes show. Returns how many went in.
-         * A failure after some batches throws [PartialImportException]; the notes that did go in are shown anyway.
+         * Adds [backup] to the notes on this device, in its order above the existing ones. They are uploaded like any
+         * new note when there is an account, so importing works offline. Returns how many went in.
          */
-        suspend fun import(backup: List<BackupNote>): Int {
-            if (backup.isEmpty()) return 0
-            val imported =
-                try {
-                    remote.insertAll(backup.map(BackupRules::toInsert))
-                } catch (e: PartialImportException) {
-                    notes.refresh()
-                    throw e
-                }
-            notes.refresh()
-            return imported
-        }
+        suspend fun import(backup: List<BackupNote>): Int = notes.createAll(backup.map(BackupRules::toNewNote))
 
         private suspend fun exportable(): List<Note> =
             BackupRules.selectForExport(notes.observeActive().first() + notes.observeArchived().first())

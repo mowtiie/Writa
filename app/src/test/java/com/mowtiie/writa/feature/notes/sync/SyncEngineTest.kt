@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.notes.sync
 
 import com.mowtiie.writa.core.database.CacheMeta
+import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.database.FakeNoteDao
 import com.mowtiie.writa.core.database.PassThroughTransactionRunner
@@ -509,9 +510,9 @@ class SyncEngineTest {
     }
 
     @Test
-    fun aSignedOutCacheHasNothingToUpload() {
+    fun withoutAnAccountThereIsNothingToUpload() {
         createOffline()
-        owner.value = null
+        owner.value = CacheOwner.LOCAL
 
         assertTrue(pass())
 

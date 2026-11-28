@@ -31,6 +31,7 @@ import com.mowtiie.writa.feature.settings.SettingsUiState
 import com.mowtiie.writa.feature.trash.TrashActions
 import com.mowtiie.writa.feature.trash.TrashScreen
 import com.mowtiie.writa.feature.trash.TrashUiState
+import com.mowtiie.writa.navigation.AuthState
 import org.junit.Rule
 import org.junit.Test
 
@@ -92,7 +93,17 @@ class StateRestorationTest {
 
     @Test
     fun theChangeServerQuestionIsStillAsked() {
-        show { SettingsScreen(SettingsUiState(), SettingsActions(), dynamicColorAvailable = true, onBack = {}) }
+        show {
+            SettingsScreen(
+                SettingsUiState(
+                    account = AuthState.SignedIn,
+                ),
+                SettingsActions(),
+                dynamicColorAvailable = true,
+                onBack = {
+                },
+            )
+        }
         rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().performClick()
 
         tester.emulateSavedInstanceStateRestore()
@@ -125,7 +136,7 @@ class StateRestorationTest {
 
     @Test
     fun theSignOutQuestionIsStillAsked() {
-        show { NotesScreen(NoteListUiState(isLoaded = true), NotesActions(), NotesNavigation()) }
+        show { NotesScreen(NoteListUiState(isLoaded = true, isSyncing = true), NotesActions(), NotesNavigation()) }
         rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
         rule.onNodeWithText(text(R.string.notes_menu_sign_out)).performClick()
 

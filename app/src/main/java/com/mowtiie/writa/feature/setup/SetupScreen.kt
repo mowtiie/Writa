@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.setup
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,12 +44,16 @@ import com.mowtiie.writa.core.ui.ClearTextButton
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
+import com.mowtiie.writa.core.ui.NavigateUpButton
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
-fun SetupDestination(viewModel: SetupViewModel = hiltViewModel()) {
+fun SetupDestination(
+    onBack: () -> Unit,
+    viewModel: SetupViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     SetupScreen(
         state = state,
@@ -56,6 +61,7 @@ fun SetupDestination(viewModel: SetupViewModel = hiltViewModel()) {
         onUrlChange = viewModel::onUrlChange,
         onKeyChange = viewModel::onKeyChange,
         onSubmit = viewModel::submit,
+        onBack = onBack,
     )
 }
 
@@ -66,6 +72,7 @@ fun SetupScreen(
     onKeyChange: (String) -> Unit,
     onSubmit: () -> Unit,
     events: Flow<SetupEvent> = emptyFlow(),
+    onBack: (() -> Unit)? = null,
 ) {
     FilterObscuredTouches()
     val urlFocus = remember { FocusRequester() }
@@ -78,81 +85,84 @@ fun SetupScreen(
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        CenteredForm(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Icon(
-                painter = painterResource(R.drawable.ic_database),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(HEADER_ICON_SIZE).align(Alignment.CenterHorizontally),
-            )
-            Text(
-                text = stringResource(R.string.setup_title),
-                style = MaterialTheme.typography.displaySmall,
-                fontFamily = FontFamily.Serif,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().semantics { heading() },
-            )
-            DescriptionCard(Modifier.padding(top = 16.dp, bottom = 24.dp))
+        Box(Modifier.fillMaxSize()) {
+            CenteredForm(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_database),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(HEADER_ICON_SIZE).align(Alignment.CenterHorizontally),
+                )
+                Text(
+                    text = stringResource(R.string.setup_title),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontFamily = FontFamily.Serif,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
+                )
+                DescriptionCard(Modifier.padding(top = 16.dp, bottom = 24.dp))
 
-            val urlError = state.urlProblem?.let { urlMessage(it) }
-            OutlinedTextField(
-                value = state.url,
-                onValueChange = onUrlChange,
-                label = { Text(stringResource(R.string.setup_url_label)) },
-                isError = urlError != null,
-                supportingText = { Text(urlError ?: stringResource(R.string.setup_url_helper)) },
-                trailingIcon = clearButtonFor(state.url, state.isLoading) { onUrlChange("") },
-                singleLine = true,
-                enabled = !state.isLoading,
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Next,
-                    ),
-                keyboardActions = KeyboardActions(onNext = { keyFocus.requestFocus() }),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .focusRequester(urlFocus)
-                        .semantics { urlError?.let { error(it) } },
-            )
+                val urlError = state.urlProblem?.let { urlMessage(it) }
+                OutlinedTextField(
+                    value = state.url,
+                    onValueChange = onUrlChange,
+                    label = { Text(stringResource(R.string.setup_url_label)) },
+                    isError = urlError != null,
+                    supportingText = { Text(urlError ?: stringResource(R.string.setup_url_helper)) },
+                    trailingIcon = clearButtonFor(state.url, state.isLoading) { onUrlChange("") },
+                    singleLine = true,
+                    enabled = !state.isLoading,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Next,
+                        ),
+                    keyboardActions = KeyboardActions(onNext = { keyFocus.requestFocus() }),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(urlFocus)
+                            .semantics { urlError?.let { error(it) } },
+                )
 
-            val keyError = state.keyProblem?.let { keyMessage(it) }
-            OutlinedTextField(
-                value = state.key,
-                onValueChange = onKeyChange,
-                label = { Text(stringResource(R.string.setup_key_label)) },
-                isError = keyError != null,
-                supportingText = keyError?.let { { Text(it) } },
-                trailingIcon = clearButtonFor(state.key, state.isLoading) { onKeyChange("") },
-                singleLine = true,
-                enabled = !state.isLoading,
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        autoCorrectEnabled = false,
-                        imeAction = ImeAction.Done,
-                    ),
-                keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                modifier =
-                    Modifier
-                        .padding(top = 16.dp)
-                        .fillMaxWidth()
-                        .focusRequester(keyFocus)
-                        .submitOnHardwareEnter(onSubmit)
-                        .semantics { keyError?.let { error(it) } },
-            )
+                val keyError = state.keyProblem?.let { keyMessage(it) }
+                OutlinedTextField(
+                    value = state.key,
+                    onValueChange = onKeyChange,
+                    label = { Text(stringResource(R.string.setup_key_label)) },
+                    isError = keyError != null,
+                    supportingText = keyError?.let { { Text(it) } },
+                    trailingIcon = clearButtonFor(state.key, state.isLoading) { onKeyChange("") },
+                    singleLine = true,
+                    enabled = !state.isLoading,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            autoCorrectEnabled = false,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                    modifier =
+                        Modifier
+                            .padding(top = 16.dp)
+                            .fillMaxWidth()
+                            .focusRequester(keyFocus)
+                            .submitOnHardwareEnter(onSubmit)
+                            .semantics { keyError?.let { error(it) } },
+                )
 
-            FormProgress(state.isLoading, stringResource(R.string.setup_connecting), Modifier.padding(top = 16.dp))
-            Button(
-                onClick = onSubmit,
-                enabled = !state.isLoading,
-                modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.setup_connect))
+                FormProgress(state.isLoading, stringResource(R.string.setup_connecting), Modifier.padding(top = 16.dp))
+                Button(
+                    onClick = onSubmit,
+                    enabled = !state.isLoading,
+                    modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.setup_connect))
+                }
             }
+            onBack?.let { NavigateUpButton(it, Modifier.align(Alignment.TopStart)) }
         }
     }
 }

@@ -31,7 +31,7 @@ import java.util.UUID
 
 class NoteCacheRoomTest {
     private val keyAlias = "test_cache_key_${UUID.randomUUID()}"
-    private val owner = MutableStateFlow<String?>("owner-a")
+    private val owner = MutableStateFlow("owner-a")
     private lateinit var database: AppDatabase
     private lateinit var dao: NoteDao
     private lateinit var transactions: RoomTransactionRunner
@@ -125,15 +125,18 @@ class NoteCacheRoomTest {
         }
 
     @Test
-    fun aNewOwnerFindsAnEmptyCacheEvenWithTheSameDatabase() =
+    fun aNewOwnerKeepsTheNotesAsNewOnesInTheSameDatabase() =
         runTest {
             newCache().mergeServerNotes(listOf(serverNote(1)))
             assertEquals(1, dao.everything().size)
 
             owner.value = "owner-b"
+            val notes = newCache().observeActive().first()
 
-            assertNull(newCache().get(1))
-            assertTrue(dao.everything().isEmpty())
+            // Re-encrypted under a temporary id, so the note is uploaded to the new account as a new one.
+            assertEquals(listOf("server 1"), notes.map { it.title })
+            assertTrue(notes.single().isLocalOnly)
+            assertNull(dao.get(1))
         }
 
     @Test

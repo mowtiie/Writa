@@ -31,8 +31,18 @@ class WritaNavHostTest {
         rule.setContent {
             WritaNavHost(
                 authState = authState,
-                setup = { Text("setup", Modifier.testTag(SETUP)) },
-                login = { Text("login", Modifier.testTag(LOGIN)) },
+                setup = { onBack ->
+                    Column {
+                        Text("setup", Modifier.testTag(SETUP))
+                        Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                    }
+                },
+                login = { onBack ->
+                    Column {
+                        Text("login", Modifier.testTag(LOGIN))
+                        Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                    }
+                },
                 notes = { navigation ->
                     FlowRow {
                         Text("notes", Modifier.testTag(NOTES))
@@ -73,10 +83,15 @@ class WritaNavHostTest {
                         Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
                     }
                 },
-                settings = { onBack ->
+                settings = { navigation ->
                     Column {
                         Text("settings", Modifier.testTag(SETTINGS))
-                        Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                        Button(onClick = navigation.onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                        Button(
+                            onClick = navigation.onConnectServer,
+                            modifier = Modifier.testTag(CONNECT),
+                        ) { Text("connect") }
+                        Button(onClick = navigation.onSignIn, modifier = Modifier.testTag(SIGN_IN)) { Text("sign in") }
                     }
                 },
                 trash = { onBack ->
@@ -108,6 +123,7 @@ class WritaNavHostTest {
             EDITOR,
             ARCHIVE,
             TRASH,
+            SETTINGS,
         ) - tag) {
             rule.onAllNodesWithTag(other).assertCountEquals(0)
         }
@@ -115,21 +131,21 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun withoutAServerTheAppStartsOnSetup() {
+    fun withoutAServerTheAppStartsOnTheNotes() {
         show(AuthState.NotConfigured)
 
-        assertOnly(SETUP)
+        assertOnly(NOTES)
     }
 
     @Test
-    fun withAServerButNoSessionTheAppStartsOnLogin() {
+    fun signedOutTheAppStartsOnTheNotes() {
         show(AuthState.SignedOut)
 
-        assertOnly(LOGIN)
+        assertOnly(NOTES)
     }
 
     @Test
-    fun withASessionTheAppStartsOnTheNotes() {
+    fun signedInTheAppStartsOnTheNotes() {
         show(AuthState.SignedIn)
 
         assertOnly(NOTES)
@@ -152,44 +168,74 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun theScreenAppearsOnceTheStateIsKnown() {
+    fun theNotesAppearOnceTheStateIsKnown() {
         show(null)
 
-        change(AuthState.SignedOut)
-
-        assertOnly(LOGIN)
-    }
-
-    @Test
-    fun savingTheServerMovesFromSetupToLogin() {
-        show(AuthState.NotConfigured)
-
-        change(AuthState.SignedOut)
-
-        assertOnly(LOGIN)
-    }
-
-    @Test
-    fun signingInMovesFromLoginToTheNotes() {
-        show(AuthState.SignedOut)
-
-        change(AuthState.SignedIn)
+        change(AuthState.NotConfigured)
 
         assertOnly(NOTES)
     }
 
-    @Test
-    fun aSessionThatEndsWhileTheNotesAreOpenMovesToLogin() {
-        show(AuthState.SignedIn)
-
-        change(AuthState.SignedOut)
-
-        assertOnly(LOGIN)
+    private fun openSettings() {
+        rule.onNodeWithTag(OPEN_SETTINGS).performClick()
+        assertOnly(SETTINGS)
     }
 
     @Test
-    fun changingTheServerMovesStraightBackToSetup() {
-        show(AuthState.SignedIn)
+    fun connectingAServerFromTheSettingsMovesOnToSigningInAndThenBack() {
+        show(AuthState.NotConfigured)
+        openSettings()
+
+        rule.onNodeWithTag(CONNECT).performClick()
+        assertOnly(SETUP)
+
+        change(AuthState.SignedOut)
+        assertOnly(LOGIN)
+
+        change(AuthState.SignedIn)
+        assertOnly(SETTINGS)
+    }
+
+    @Test
+    fun backFromTheSetupReturnsToTheSettings() {
+        show(AuthState.NotConfigured)
+        openSettings()
+        rule.onNodeWithTag(CONNECT).performClick()
+
+        rule.onNodeWithTag(BACK).performClick()
+
+        assertOnly(SETTINGS)
+    }
+
+    @Test
+    fun backFromSigningInSkipsTheFinishedSetup() {
+        show(AuthState.NotConfigured)
+        openSettings()
+        rule.onNodeWithTag(CONNECT).performClick()
+        change(AuthState.SignedOut)
+
+        rule.onNodeWithTag(BACK).performClick()
+
+        assertOnly(SETTINGS)
+    }
+
+    @Test
+    fun signingInFromTheSettingsReturnsToThem() {
+        show(AuthState.SignedOut)
+        openSettings()
+
+        rule.onNodeWithTag(SIGN_IN).performClick()
+        assertOnly(LOGIN)
+
+        change(AuthState.SignedIn)
+        assertOnly(SETTINGS)
+    }
+
+    @Test
+    fun changingTheServerWhileSigningInGoesBackToTheSetup() {
+        show(AuthState.SignedOut)
+        openSettings()
+        rule.onNodeWithTag(SIGN_IN).performClick()
 
         change(AuthState.NotConfigured)
 
@@ -197,34 +243,13 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun aWholeJourneyEndsWhereTheStateSays() {
-        show(AuthState.NotConfigured)
+    fun signingInOrOutWhileOnTheNotesStaysOnThem() {
+        show(AuthState.SignedIn)
 
-        for (state in listOf(
-            AuthState.SignedOut,
-            AuthState.SignedIn,
-            AuthState.SignedOut,
-            AuthState.NotConfigured,
-            AuthState.SignedOut,
-        )) {
+        for (state in listOf(AuthState.SignedOut, AuthState.NotConfigured, AuthState.SignedIn)) {
             change(state)
-            assertOnly(
-                when (state) {
-                    AuthState.NotConfigured -> SETUP
-                    AuthState.SignedOut -> LOGIN
-                    AuthState.SignedIn -> NOTES
-                },
-            )
+            assertOnly(NOTES)
         }
-    }
-
-    @Test
-    fun theSameStateTwiceChangesNothing() {
-        show(AuthState.SignedOut)
-
-        change(AuthState.SignedOut)
-
-        assertOnly(LOGIN)
     }
 
     @Test
@@ -248,13 +273,13 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun aSessionThatEndsWhileTheEditorIsOpenMovesToLogin() {
+    fun aSessionThatEndsWhileTheEditorIsOpenLeavesItOpen() {
         show(AuthState.SignedIn)
         rule.onNodeWithTag(NEW_NOTE).performClick()
 
         change(AuthState.SignedOut)
 
-        assertOnly(LOGIN)
+        assertOnly(EDITOR)
     }
 
     @Test
@@ -292,13 +317,13 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun aSessionThatEndsInTheTrashMovesToLogin() {
+    fun aSessionThatEndsInTheTrashStaysThere() {
         show(AuthState.SignedIn)
         rule.onNodeWithTag(OPEN_TRASH).performClick()
 
         change(AuthState.SignedOut)
 
-        assertOnly(LOGIN)
+        assertOnly(TRASH)
     }
 
     @Test
@@ -313,13 +338,13 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun forgettingTheServerFromTheSettingsMovesStraightToSetup() {
+    fun forgettingTheServerFromTheSettingsStaysInTheSettings() {
         show(AuthState.SignedIn)
         rule.onNodeWithTag(OPEN_SETTINGS).performClick()
 
         change(AuthState.NotConfigured)
 
-        assertOnly(SETUP)
+        assertOnly(SETTINGS)
     }
 
     @Test
@@ -341,6 +366,8 @@ class WritaNavHostTest {
         const val ARCHIVE = "archive"
         const val TRASH = "trash"
         const val SETTINGS = "settings"
+        const val CONNECT = "connect"
+        const val SIGN_IN = "sign_in"
         const val ABOUT = "about"
         const val OPEN_ABOUT = "open-about"
         const val OPEN_SETTINGS = "open-settings"

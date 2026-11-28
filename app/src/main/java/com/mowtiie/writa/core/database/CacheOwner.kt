@@ -3,10 +3,13 @@ package com.mowtiie.writa.core.database
 import java.security.MessageDigest
 
 /**
- * Names the account on a server that the cached notes belong to. If it changes, the cache is wiped before anything
- * is read or written, so notes never carry over to another account or server.
+ * Names who the cached notes belong to: [LOCAL] when nobody is signed in, or one account on one server. The cache
+ * uses it to tell when someone signs in or out, and what to do with the notes it already holds.
  */
 object CacheOwner {
+    /** Nobody is signed in: the notes belong to this device. Account owners are hex digests, so they never match. */
+    const val LOCAL = "local"
+
     fun of(
         baseUrl: String,
         email: String,

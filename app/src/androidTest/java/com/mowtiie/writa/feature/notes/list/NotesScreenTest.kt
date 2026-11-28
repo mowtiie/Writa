@@ -93,7 +93,8 @@ class NotesScreenTest {
             onOpenAbout = { calls += "about" },
         )
 
-    private fun show(initial: NoteListUiState = NoteListUiState(isLoaded = true)) {
+    // Most of these tests are about a signed-in user; the ones without an account say so.
+    private fun show(initial: NoteListUiState = NoteListUiState(isLoaded = true, isSyncing = true)) {
         state = initial
         rule.setContent { WritaTheme { NotesScreen(state, actions, navigation) } }
     }
@@ -113,7 +114,7 @@ class NotesScreenTest {
     private fun stateWith(
         vararg notes: Note,
         change: (NoteListUiState) -> NoteListUiState = { it },
-    ) = change(NoteListUiState(items = items(*notes), isLoaded = true))
+    ) = change(NoteListUiState(items = items(*notes), isLoaded = true, isSyncing = true))
 
     // ---------------------------- the rows ----------------------------
 
@@ -258,7 +259,7 @@ class NotesScreenTest {
 
     @Test
     fun signingOutAsksFirstAndWarnsAboutUnsentChanges() {
-        show(NoteListUiState(isLoaded = true, pendingChanges = 3))
+        show(NoteListUiState(isLoaded = true, pendingChanges = 3, isSyncing = true))
 
         rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
         rule.onNodeWithText(text(R.string.notes_menu_sign_out)).performClick()
@@ -459,6 +460,26 @@ class NotesScreenTest {
     }
 
     // ---------------------------- gestures ----------------------------
+
+    @Test
+    fun withoutAnAccountThereIsNoSignOut() {
+        show(NoteListUiState(isLoaded = true, isSyncing = false))
+
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+
+        rule.onNodeWithText(text(R.string.notes_menu_settings)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.notes_menu_sign_out)).assertCountEquals(0)
+    }
+
+    @Test
+    fun withoutAnAccountPullingDownDoesNotRefresh() {
+        show(stateWith(note(1), note(2)) { it.copy(isSyncing = false) })
+
+        rule.onRoot().performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.85f) }
+        rule.waitForIdle()
+
+        assertTrue(calls.none { it == "refresh" })
+    }
 
     @Test
     fun pullingTheListDownRefreshes() {

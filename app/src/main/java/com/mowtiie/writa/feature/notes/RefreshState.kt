@@ -5,7 +5,6 @@ import com.mowtiie.writa.core.network.ConnectionNotConfiguredException
 import com.mowtiie.writa.core.network.NetworkErrors
 import com.mowtiie.writa.core.network.NotSignedInException
 import com.mowtiie.writa.core.network.SchemaOutdatedException
-import com.mowtiie.writa.feature.notes.cache.CacheUnavailableException
 
 enum class RefreshFailure {
     /** The server could not be reached. */
@@ -32,8 +31,7 @@ enum class RefreshFailure {
                 error is SchemaOutdatedException -> SchemaOutdated
 
                 error is ConnectionNotConfiguredException ||
-                    error is NotSignedInException ||
-                    error is CacheUnavailableException -> Unavailable
+                    error is NotSignedInException -> Unavailable
 
                 NetworkErrors.isSecureConnectionProblem(error) -> SecureConnection
 

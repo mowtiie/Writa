@@ -2,11 +2,13 @@ package com.mowtiie.writa.navigation
 
 import com.mowtiie.writa.core.datastore.Connection
 import com.mowtiie.writa.core.security.Session
-import kotlin.reflect.KClass
 
-/** Where the user stands: which screen the app belongs on. */
+/**
+ * How far the user is with backing up and syncing their notes. The notes themselves never depend on it: they are
+ * kept on this device either way.
+ */
 enum class AuthState {
-    /** No server yet. */
+    /** No server yet: the notes are kept only on this device. */
     NotConfigured,
 
     /** A server, but nobody signed in. */
@@ -14,39 +16,6 @@ enum class AuthState {
 
     SignedIn,
     ;
-
-    /** Every screen that may be showing in this state; the first one is where the state starts. */
-    val screens: List<KClass<*>>
-        get() =
-            when (this) {
-                NotConfigured -> {
-                    listOf(SetupRoute::class)
-                }
-
-                SignedOut -> {
-                    listOf(LoginRoute::class)
-                }
-
-                SignedIn -> {
-                    listOf(
-                        NotesRoute::class,
-                        EditorRoute::class,
-                        ArchiveRoute::class,
-                        TrashRoute::class,
-                        SettingsRoute::class,
-                        AboutRoute::class,
-                    )
-                }
-            }
-
-    /** The screen this state belongs on. */
-    val route: Any
-        get() =
-            when (this) {
-                NotConfigured -> SetupRoute
-                SignedOut -> LoginRoute
-                SignedIn -> NotesRoute
-            }
 
     companion object {
         fun of(
