@@ -1,19 +1,27 @@
 package com.mowtiie.writa.feature.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -35,6 +43,7 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,20 +55,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -70,16 +86,22 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.markdown.FormatAction
+import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
+import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 /** What the user can do in the editor. */
 class EditorActions(
     val onTitleChange: (String) -> Unit = {},
     val onContentChange: (String) -> Unit = {},
+    val onContentSelectionChange: (TextRange) -> Unit = {},
+    val onModeChange: (EditorMode) -> Unit = {},
     val onPinToggle: () -> Unit = {},
     val onTagInputChange: (String) -> Unit = {},
     val onTagCommit: () -> Unit = {},
@@ -103,6 +125,8 @@ fun EditorDestination(
             EditorActions(
                 onTitleChange = viewModel::onTitleChange,
                 onContentChange = viewModel::onContentChange,
+                onContentSelectionChange = viewModel::onContentSelectionChange,
+                onModeChange = viewModel::onModeChange,
                 onPinToggle = viewModel::onPinToggle,
                 onTagInputChange = viewModel::onTagInputChange,
                 onTagCommit = viewModel::onTagCommit,
@@ -142,7 +166,6 @@ fun EditorScreen(
 
     var showDiscard by rememberSaveable { mutableStateOf(false) }
     var showTrash by rememberSaveable { mutableStateOf(false) }
-    var mode by rememberSaveable { mutableStateOf(EditorMode.Write) }
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
     BackHandler(onBack = requestClose)
 
@@ -161,7 +184,7 @@ fun EditorScreen(
         snackbarHost = { SnackbarHost(snackbarHost) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (state.load) {
                 EditorLoad.Loading -> {
                     LoadingNote()
@@ -172,13 +195,7 @@ fun EditorScreen(
                 }
 
                 EditorLoad.Ready -> {
-                    Column(Modifier.fillMaxSize()) {
-                        EditorModeTabs(mode, onSelect = { mode = it })
-                        when (mode) {
-                            EditorMode.Write -> WithoutPersonalizedLearning { NoteForm(state, actions) }
-                            EditorMode.Preview -> NotePreview(state)
-                        }
-                    }
+                    EditorPages(state, actions)
                 }
             }
         }
@@ -290,67 +307,184 @@ private fun EditorTopBar(
     )
 }
 
+/**
+ * Write and Preview, side by side in a pager: swipe between them or pick a tab. The page is kept in the view model,
+ * so it comes back after the app is restored.
+ */
 @Composable
-private fun NoteForm(
+private fun EditorPages(
     state: EditorUiState,
     actions: EditorActions,
 ) {
+    val content = rememberContentField(state, actions)
+    val pager = rememberPagerState(initialPage = state.mode.ordinal) { EditorMode.entries.size }
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(pager) {
+        snapshotFlow { EditorMode.entries[pager.settledPage] }.collect { mode ->
+            // The keyboard has nothing to type into on the preview.
+            if (mode == EditorMode.Preview) focus.clearFocus()
+            currentActions.onModeChange(mode)
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        EditorModeTabs(
+            selected = EditorMode.entries[pager.currentPage],
+            onSelect = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
+        )
+        HorizontalPager(pager, Modifier.weight(1f).testTag("editor_pages"), key = { it }) { page ->
+            when (EditorMode.entries[page]) {
+                EditorMode.Write -> WithoutPersonalizedLearning { WritePage(state, actions, content) }
+                EditorMode.Preview -> NotePreview(state)
+            }
+        }
+    }
+}
+
+/**
+ * The content field's text and selection. The field owns them while the editor is open and the view model mirrors
+ * them; it starts from the view model's copy, which is what comes back after the app is restored. Nothing is pushed
+ * back into the field, because a mirror one frame behind would undo what was just typed.
+ */
+@Composable
+private fun rememberContentField(
+    state: EditorUiState,
+    actions: EditorActions,
+): TextFieldState {
+    // Not saveable: the view model already keeps the text, and a long note shouldn't be saved twice.
+    val field =
+        remember {
+            val text = state.draft.content
+            val selection = state.contentSelection
+            TextFieldState(
+                text,
+                TextRange(selection.start.coerceIn(0, text.length), selection.end.coerceIn(0, text.length)),
+            )
+        }
+    val currentActions by rememberUpdatedState(actions)
+    LaunchedEffect(field) {
+        var reportedText = field.text.toString()
+        var reportedSelection = field.selection
+        snapshotFlow { field.text to field.selection }.collect { (text, selection) ->
+            if (!text.contentEquals(reportedText)) {
+                reportedText = text.toString()
+                currentActions.onContentChange(reportedText)
+            }
+            if (selection != reportedSelection) {
+                reportedSelection = selection
+                currentActions.onContentSelectionChange(selection)
+            }
+        }
+    }
+    return field
+}
+
+@Composable
+private fun WritePage(
+    state: EditorUiState,
+    actions: EditorActions,
+    content: TextFieldState,
+) {
     val titleFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
     LaunchedEffect(state.titleMissing) { if (state.titleMissing) titleFocus.requestFocus() }
     LaunchedEffect(Unit) { if (state.isNew && state.draft.title.isEmpty()) titleFocus.requestFocus() }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
-        OutlinedTextField(
-            value = state.draft.title,
-            onValueChange = actions.onTitleChange,
-            label = { Text(stringResource(R.string.editor_hint_title)) },
-            isError = titleError != null,
-            supportingText = titleError?.let { { Text(it) } },
-            maxLines = TITLE_MAX_LINES,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .focusRequester(titleFocus)
-                    .semantics { titleError?.let { error(it) } },
-        )
-        TagsSection(state, actions, Modifier.padding(top = 8.dp))
-        OutlinedTextField(
-            value = state.draft.content,
-            onValueChange = actions.onContentChange,
-            label = { Text(stringResource(R.string.editor_hint_content)) },
-            minLines = CONTENT_MIN_LINES,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+    // The toolbar sits above the keyboard; the fields scroll in the space left.
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
+            OutlinedTextField(
+                value = state.draft.title,
+                onValueChange = actions.onTitleChange,
+                label = { Text(stringResource(R.string.editor_hint_title)) },
+                isError = titleError != null,
+                supportingText = titleError?.let { { Text(it) } },
+                maxLines = TITLE_MAX_LINES,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .focusRequester(titleFocus)
+                        .semantics { titleError?.let { error(it) } },
+            )
+            TagsSection(state, actions, Modifier.padding(top = 8.dp))
+            OutlinedTextField(
+                state = content,
+                label = { Text(stringResource(R.string.editor_hint_content)) },
+                inputTransformation = ListContinuationInput,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.padding(top = 16.dp).fillMaxWidth().focusRequester(contentFocus),
+            )
+        }
+        FormatToolbar(
+            onAction = { action ->
+                content.format(action)
+                contentFocus.requestFocus()
+            },
         )
     }
 }
 
-/** Whether the editor shows the fields or the formatted note. */
-enum class EditorMode(
+/** Formatting for the content field. Each button works on the content's selection, even while another field has focus. */
+@Composable
+private fun FormatToolbar(onAction: (FormatAction) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp)
+                    .semantics { isTraversalGroup = true },
+        ) {
+            for (button in FormatButton.entries) {
+                IconButton(onClick = { onAction(button.action) }) {
+                    Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+                }
+            }
+        }
+    }
+}
+
+private enum class FormatButton(
+    val action: FormatAction,
+    val icon: Int,
     val label: Int,
 ) {
-    Write(R.string.editor_mode_write),
-    Preview(R.string.editor_mode_preview),
+    Bold(FormatAction.Bold, R.drawable.ic_format_bold, R.string.editor_format_bold),
+    Italic(FormatAction.Italic, R.drawable.ic_format_italic, R.string.editor_format_italic),
+    Heading(FormatAction.Heading, R.drawable.ic_format_heading, R.string.editor_format_heading),
+    BulletList(FormatAction.BulletList, R.drawable.ic_format_list, R.string.editor_format_list),
+    Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, R.string.editor_format_checklist),
+    Code(FormatAction.Code, R.drawable.ic_format_code, R.string.editor_format_code),
+    Link(FormatAction.Link, R.drawable.ic_format_link, R.string.editor_format_link),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditorModeTabs(
-    mode: EditorMode,
+    selected: EditorMode,
     onSelect: (EditorMode) -> Unit,
 ) {
-    PrimaryTabRow(selectedTabIndex = mode.ordinal, containerColor = MaterialTheme.colorScheme.background) {
+    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = MaterialTheme.colorScheme.background) {
         for (option in EditorMode.entries) {
             Tab(
-                selected = option == mode,
+                selected = option == selected,
                 onClick = { onSelect(option) },
-                text = { Text(stringResource(option.label)) },
+                text = { Text(stringResource(modeLabel(option))) },
             )
         }
     }
 }
+
+private fun modeLabel(mode: EditorMode) =
+    when (mode) {
+        EditorMode.Write -> R.string.editor_mode_write
+        EditorMode.Preview -> R.string.editor_mode_preview
+    }
 
 /** The note as it reads once formatted. The title and tags scroll with it. */
 @Composable

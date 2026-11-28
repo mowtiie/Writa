@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.editor
 
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -41,6 +42,12 @@ class EditorViewModel
                     draft = if (hasDraft) restoredDraft() else NoteDraft(),
                     tagInput = savedState[KEY_TAG_INPUT] ?: "",
                     archived = savedState[KEY_ARCHIVED] ?: false,
+                    contentSelection =
+                        TextRange(
+                            savedState[KEY_SELECTION_START] ?: 0,
+                            savedState[KEY_SELECTION_END] ?: 0,
+                        ),
+                    mode = savedState.get<String>(KEY_MODE)?.let(EditorMode::valueOf) ?: EditorMode.Write,
                 ),
             )
         val state: StateFlow<EditorUiState> = _state.asStateFlow()
@@ -76,6 +83,18 @@ class EditorViewModel
         fun onTitleChange(title: String) = edit { it.copy(draft = it.draft.copy(title = title), titleMissing = false) }
 
         fun onContentChange(content: String) = edit { it.copy(draft = it.draft.copy(content = content)) }
+
+        /** The cursor moving is not an edit, so it is kept without marking the note as changed. */
+        fun onContentSelectionChange(selection: TextRange) {
+            _state.update { it.copy(contentSelection = selection) }
+            savedState[KEY_SELECTION_START] = selection.start
+            savedState[KEY_SELECTION_END] = selection.end
+        }
+
+        fun onModeChange(mode: EditorMode) {
+            _state.update { it.copy(mode = mode) }
+            savedState[KEY_MODE] = mode.name
+        }
 
         fun onPinToggle() = edit { it.copy(draft = it.draft.copy(pinned = !it.draft.pinned)) }
 
@@ -205,5 +224,8 @@ class EditorViewModel
             const val KEY_PINNED = "pinned"
             const val KEY_TAG_INPUT = "tag_input"
             const val KEY_ARCHIVED = "archived"
+            const val KEY_SELECTION_START = "selection_start"
+            const val KEY_SELECTION_END = "selection_end"
+            const val KEY_MODE = "mode"
         }
     }

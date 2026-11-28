@@ -15,11 +15,16 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextRange
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
@@ -45,12 +50,15 @@ class EditorScreenTest {
 
     private var state by mutableStateOf(EditorUiState())
     private val calls = mutableListOf<String>()
+    private val modes = mutableListOf<EditorMode>()
     private val events = Channel<EditorEvent>(Channel.BUFFERED)
 
     private val actions =
         EditorActions(
             onTitleChange = { state = state.copy(draft = state.draft.copy(title = it)) },
             onContentChange = { state = state.copy(draft = state.draft.copy(content = it)) },
+            onContentSelectionChange = { state = state.copy(contentSelection = it) },
+            onModeChange = { modes += it },
             onPinToggle = { calls += "pin" },
             onTagInputChange = { state = state.copy(tagInput = it) },
             onTagCommit = { calls += "commit" },
@@ -177,6 +185,97 @@ class EditorScreenTest {
         rule.onNodeWithText("bottom", substring = true).assertIsDisplayed()
     }
 
+    @Test
+    fun swipingBetweenThePagesSwitchesThemAndReportsThePage() {
+        show(existing.copy(draft = NoteDraft("Seven", "Some **bold** text")))
+
+        rule.onNodeWithTag("editor_pages").performTouchInput { swipeLeft() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Some bold text").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitForIdle()
+
+        assertEquals(EditorMode.Preview, modes.last())
+
+        rule.onNodeWithTag("editor_pages").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+
+        assertEquals(EditorMode.Write, modes.last())
+        contentField().assertIsDisplayed()
+    }
+
+    @Test
+    fun aRestoredEditorOpensOnThePageItWasOn() {
+        show(existing.copy(mode = EditorMode.Preview, draft = NoteDraft("Seven", "Some **bold** text")))
+
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Some bold text").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodes(isTextField).assertCountEquals(0)
+    }
+
+    // ---------------------------- formatting ----------------------------
+
+    private fun format(label: Int) = rule.onNodeWithContentDescription(text(label)).performClick()
+
+    // The content field reports its text a frame after it changes, so tests wait for idle before reading `state`.
+
+    @Test
+    fun theToolbarWrapsTheSelectedText() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
+
+        format(R.string.editor_format_bold)
+        rule.waitForIdle()
+
+        assertEquals("Buy **milk** now", state.draft.content)
+        assertEquals(TextRange(6, 10), state.contentSelection)
+    }
+
+    @Test
+    fun theToolbarWithNothingSelectedLeavesTheCursorBetweenTheMarkers() {
+        show(existing.copy(draft = NoteDraft("Seven", ""), contentSelection = TextRange(0)))
+
+        format(R.string.editor_format_bold)
+        contentField().performTextInput("milk")
+        rule.waitForIdle()
+
+        assertEquals("**milk**", state.draft.content)
+    }
+
+    @Test
+    fun everyToolbarButtonIsLabelledAndChangesTheContent() {
+        val buttons =
+            listOf(
+                R.string.editor_format_bold,
+                R.string.editor_format_italic,
+                R.string.editor_format_heading,
+                R.string.editor_format_list,
+                R.string.editor_format_checklist,
+                R.string.editor_format_code,
+                R.string.editor_format_link,
+            )
+        show(existing.copy(draft = NoteDraft("Seven", "")))
+
+        for (button in buttons) {
+            val before = state.draft.content
+            format(button)
+            rule.waitForIdle()
+            assertTrue(text(button), state.draft.content != before)
+        }
+    }
+
+    @Test
+    fun enterInAListContinuesItAndEnterOnAnEmptyItemEndsIt() {
+        show(existing.copy(draft = NoteDraft("Seven", "")))
+
+        contentField().performTextInput("- milk")
+        contentField().performTextInput("\n")
+        rule.waitForIdle()
+
+        assertEquals("- milk\n- ", state.draft.content)
+
+        contentField().performTextInput("\n")
+        rule.waitForIdle()
+
+        assertEquals("- milk\n", state.draft.content)
+    }
+
     // ---------------------------- actions ----------------------------
 
     @Test
@@ -185,6 +284,7 @@ class EditorScreenTest {
 
         titleField().performTextInput("Groceries")
         contentField().performTextInput("milk")
+        rule.waitForIdle()
 
         assertEquals("Groceries", state.draft.title)
         assertEquals("milk", state.draft.content)
