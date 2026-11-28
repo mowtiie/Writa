@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -69,7 +70,8 @@ class EditorScreenTest {
             onPinToggle = { calls += "pin" },
             onTagInputChange = { state = state.copy(tagInput = it) },
             onTagCommit = { calls += "commit" },
-            onTagPicked = { calls += "picked:$it" },
+            onTagToggle = { calls += "toggle:$it" },
+            onTagPickerClosed = { calls += "pickerClosed" },
             onTagRemove = { calls += "remove:$it" },
             onSave = { calls += "save" },
             onArchiveToggle = { calls += "archive" },
@@ -91,11 +93,22 @@ class EditorScreenTest {
 
     private val isTextField = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
 
+    /** A row of the tag picker: ticked or not. The tag chips are not, though they also say they are checkboxes. */
+    private val isCheckbox =
+        SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
+
     private fun titleField() = rule.onAllNodes(isTextField)[0]
 
-    private fun tagField() = rule.onAllNodes(isTextField)[1]
+    private fun contentField() = rule.onAllNodes(isTextField)[1]
 
-    private fun contentField() = rule.onAllNodes(isTextField)[2]
+    /** The tag picker's search, which exists only while the picker is open. */
+    private fun tagSearch() = rule.onAllNodes(isTextField)[2]
+
+    private fun openTagPicker() {
+        rule.onNodeWithText(text(R.string.editor_add_tag)).performClick()
+        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
+    }
 
     // ---------------------------- what is shown ----------------------------
 
@@ -433,31 +446,77 @@ class EditorScreenTest {
     }
 
     @Test
-    fun theKeyboardDoneKeyAddsTheTypedTag() {
+    fun theTagsTakeOneRowWithAnAddTagChipAndNoField() {
         show()
 
-        tagField().performTextInput("home")
-        tagField().performImeAction()
+        rule.onNodeWithText(text(R.string.editor_add_tag)).assertIsDisplayed()
+        rule.onAllNodes(isTextField).assertCountEquals(2)
+    }
+
+    @Test
+    fun thePickerTicksTagsOnAndOff() {
+        show(EditorUiState(draft = NoteDraft(tags = listOf("Home")), knownTags = listOf("Home", "Work")))
+        openTagPicker()
+
+        rule.onNodeWithText(text(R.string.editor_tags_count, 1, 10)).assertIsDisplayed()
+        rule.onNode(hasText("Home") and isCheckbox).assertIsOn()
+        rule.onNode(hasText("Work") and isCheckbox).performClick()
+
+        assertEquals(listOf("toggle:Work"), calls)
+    }
+
+    @Test
+    fun typingANewNameOffersToCreateIt() {
+        show(EditorUiState(knownTags = listOf("Home")))
+        openTagPicker()
+
+        tagSearch().performTextInput("garden")
+        rule.onNodeWithText(text(R.string.editor_tags_create, "garden")).performClick()
+
+        assertEquals(listOf("commit"), calls)
+    }
+
+    @Test
+    fun theKeyboardDoneKeyAddsTheTypedTag() {
+        show()
+        openTagPicker()
+
+        tagSearch().performTextInput("home")
+        tagSearch().performImeAction()
 
         assertEquals("home", state.tagInput)
         assertEquals(listOf("commit"), calls)
     }
 
     @Test
-    fun theTagLimitIsExplainedOnTheTagField() {
-        show(EditorUiState(tagLimitReached = true))
+    fun aFullNoteCannotTickMoreTagsAndSaysWhy() {
+        val ten = (1..10).map { "t$it" }
+        show(EditorUiState(draft = NoteDraft(tags = ten), knownTags = ten + "extra", tagLimitReached = true))
+        openTagPicker()
 
+        rule.onNodeWithText(text(R.string.editor_tags_count, 10, 10)).assertIsDisplayed()
         rule.onNodeWithText(text(R.plurals.editor_error_tags_limit, 10)).assertIsDisplayed()
+        rule.onNodeWithTag(TAG_CHOICES).performScrollToNode(hasText("extra"))
+        rule.onNode(hasText("extra") and isCheckbox).assertIsNotEnabled()
     }
 
     @Test
-    fun matchingTagsOfOtherNotesAreSuggestedAndPicked() {
-        show(EditorUiState(knownTags = listOf("Home", "Work")))
+    fun withoutAnyTagsThePickerExplainsHowToMakeOne() {
+        show()
+        openTagPicker()
 
-        tagField().performTextInput("ho")
-        rule.onNodeWithText("Home").performClick()
+        rule.onNodeWithText(text(R.string.editor_tags_empty)).assertIsDisplayed()
+    }
 
-        assertEquals(listOf("picked:Home"), calls)
+    @Test
+    fun doneClosesThePickerAndDropsItsSearch() {
+        show()
+        openTagPicker()
+
+        rule.onNodeWithText(text(R.string.editor_tags_done)).performClick()
+
+        rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls.contains("pickerClosed") }
+        rule.onAllNodesWithText(text(R.string.editor_tags_title)).assertCountEquals(0)
     }
 
     private fun text(

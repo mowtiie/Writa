@@ -18,7 +18,7 @@ data class NoteDraft(
             Tags.sameTags(tags, other.tags)
 }
 
-/** The outcome of turning the text typed into the tag field into tags. */
+/** The outcome of turning the text typed into the tag search into tags. */
 data class TagCommit(
     val tags: List<String>,
     /** The first tag that did not fit, kept in the field so what the user typed is not lost. */
@@ -26,8 +26,6 @@ data class TagCommit(
 )
 
 object TagEntry {
-    private const val MAX_SUGGESTIONS = 8
-
     /** A comma ends a tag, so several can be pasted at once. Blanks and tags the note already has are dropped. */
     fun commit(
         tags: List<String>,
@@ -47,15 +45,42 @@ object TagEntry {
         return TagCommit(result, rejected)
     }
 
-    fun suggestions(
+    /**
+     * The tags offered in the tag picker: the note's own first, then those of other notes (most used first), each
+     * once, keeping the ones that contain what was typed anywhere.
+     */
+    fun choices(
         known: List<String>,
         tags: List<String>,
         typed: String,
     ): List<String> {
         val wanted = Tags.key(Tags.clean(typed))
-        return known
-            .filter { !Tags.contains(tags, it) && Tags.key(it).contains(wanted) }
-            .take(MAX_SUGGESTIONS)
+        return (tags + known.filterNot { Tags.contains(tags, it) })
+            .distinctBy(Tags::key)
+            .filter { Tags.key(it).contains(wanted) }
+    }
+
+    /**
+     * [choices] in a fixed [order] of tag keys. Tags the order does not know yet, such as one just created, come
+     * first, in the order [choices] has them.
+     */
+    fun inOrder(
+        choices: List<String>,
+        order: List<String>,
+    ): List<String> {
+        val position = order.withIndex().associate { (index, key) -> key to index }
+        val (known, new) = choices.partition { Tags.key(it) in position }
+        return new + known.sortedBy { position.getValue(Tags.key(it)) }
+    }
+
+    /** The tag the typed text would create, or null when it is blank or a tag of that name already exists. */
+    fun creatable(
+        known: List<String>,
+        tags: List<String>,
+        typed: String,
+    ): String? {
+        val tag = Tags.clean(typed)
+        return tag.takeUnless { it.isEmpty() || Tags.contains(tags, it) || Tags.contains(known, it) }
     }
 }
 
@@ -73,6 +98,7 @@ data class EditorUiState(
     val isNew: Boolean = true,
     val draft: NoteDraft = NoteDraft(),
     val original: NoteDraft = NoteDraft(),
+    /** What is typed in the tag picker's search. */
     val tagInput: String = "",
     val archived: Boolean = false,
     val knownTags: List<String> = emptyList(),
@@ -84,10 +110,11 @@ data class EditorUiState(
     val contentSelection: TextRange = TextRange.Zero,
     val mode: EditorMode = EditorMode.Write,
 ) {
-    /** The tags that would be saved: the chips plus whatever was typed but not yet added. */
-    val tagsToSave: List<String> get() = TagEntry.commit(draft.tags, tagInput).tags
+    val hasUnsavedChanges: Boolean get() = !draft.sameAs(original)
 
-    val hasUnsavedChanges: Boolean get() = !draft.copy(tags = tagsToSave).sameAs(original)
+    /** The tags the picker offers for what is typed in its search. */
+    val tagChoices: List<String> get() = TagEntry.choices(knownTags, draft.tags, tagInput)
 
-    val suggestions: List<String> get() = TagEntry.suggestions(knownTags, draft.tags, tagInput)
+    /** The new tag the picker offers to create from what is typed in its search. */
+    val creatableTag: String? get() = TagEntry.creatable(knownTags, draft.tags, tagInput)
 }

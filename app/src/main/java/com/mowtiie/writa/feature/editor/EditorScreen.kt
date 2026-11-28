@@ -107,7 +107,8 @@ class EditorActions(
     val onPinToggle: () -> Unit = {},
     val onTagInputChange: (String) -> Unit = {},
     val onTagCommit: () -> Unit = {},
-    val onTagPicked: (String) -> Unit = {},
+    val onTagToggle: (String) -> Unit = {},
+    val onTagPickerClosed: () -> Unit = {},
     val onTagRemove: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onArchiveToggle: () -> Unit = {},
@@ -132,7 +133,8 @@ fun EditorDestination(
                 onPinToggle = viewModel::onPinToggle,
                 onTagInputChange = viewModel::onTagInputChange,
                 onTagCommit = viewModel::onTagCommit,
-                onTagPicked = viewModel::onTagPicked,
+                onTagToggle = viewModel::onTagToggle,
+                onTagPickerClosed = viewModel::onTagPickerClosed,
                 onTagRemove = viewModel::onTagRemove,
                 onSave = viewModel::onSave,
                 onArchiveToggle = viewModel::onArchiveToggle,
@@ -417,7 +419,7 @@ private fun WritePage(
                         .focusRequester(titleFocus)
                         .semantics { titleError?.let { error(it) } },
             )
-            TagsSection(state, actions, Modifier.padding(top = 8.dp))
+            TagRow(state, actions, Modifier.padding(top = 8.dp))
             TextField(
                 state = content,
                 label = { Text(stringResource(R.string.editor_hint_content)) },
@@ -545,77 +547,6 @@ private fun NotePreview(
             }
         } else {
             item(contentType = "gap") { Spacer(Modifier.height(8.dp)) }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TagsSection(
-    state: EditorUiState,
-    actions: EditorActions,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (tag in state.draft.tags) {
-                val remove = stringResource(R.string.editor_remove_tag, tag)
-                InputChip(
-                    selected = false,
-                    onClick = { actions.onTagRemove(tag) },
-                    label = { Text(tag) },
-                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
-                    modifier = Modifier.semantics { contentDescription = remove },
-                )
-            }
-        }
-
-        var expanded by remember { mutableStateOf(false) }
-        val suggestions = state.suggestions
-        val limitError =
-            if (state.tagLimitReached) {
-                pluralStringResource(R.plurals.editor_error_tags_limit, Tags.MAX_TAGS_PER_NOTE, Tags.MAX_TAGS_PER_NOTE)
-            } else {
-                null
-            }
-        ExposedDropdownMenuBox(
-            expanded = expanded && suggestions.isNotEmpty(),
-            onExpandedChange = { expanded = it },
-        ) {
-            TextField(
-                value = state.tagInput,
-                onValueChange = {
-                    expanded = true
-                    actions.onTagInputChange(it)
-                },
-                label = { Text(stringResource(R.string.editor_hint_tag)) },
-                isError = limitError != null,
-                supportingText = limitError?.let { { Text(it) } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { actions.onTagCommit() }),
-                modifier =
-                    Modifier
-                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-                        .fillMaxWidth()
-                        .submitOnHardwareEnter(actions.onTagCommit)
-                        .semantics { limitError?.let { error(it) } },
-            )
-            ExposedDropdownMenu(
-                expanded = expanded && suggestions.isNotEmpty(),
-                onDismissRequest = { expanded = false },
-            ) {
-                for (suggestion in suggestions) {
-                    DropdownMenuItem(
-                        text = { Text(suggestion) },
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        onClick = {
-                            expanded = false
-                            actions.onTagPicked(suggestion)
-                        },
-                    )
-                }
-            }
         }
     }
 }

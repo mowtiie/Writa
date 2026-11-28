@@ -199,12 +199,12 @@ class EditorViewModelTest {
         }
 
     @Test
-    fun textStillInTheTagFieldCountsAsAChange() =
+    fun aTagAddedFromThePickerCountsAsAChange() =
         runTest {
             seed(note(7))
             val viewModel = open(7)
 
-            viewModel.onTagInputChange("new")
+            viewModel.onTagToggle("new")
 
             assertTrue(viewModel.state.value.hasUnsavedChanges)
         }
@@ -216,7 +216,7 @@ class EditorViewModelTest {
             val viewModel = open(7)
             viewModel.onTitleChange("Seven v2")
             viewModel.onContentChange("new")
-            viewModel.onTagInputChange("x")
+            viewModel.onTagToggle("x")
 
             viewModel.onSave()
             advanceUntilIdle()
@@ -346,18 +346,47 @@ class EditorViewModelTest {
         }
 
     @Test
-    fun pickingASuggestionAddsIt() =
+    fun tickingATagInThePickerAddsItAndTickingItAgainTakesItOff() =
         runTest {
             val viewModel = newNote()
+            viewModel.onTagInputChange("ho")
 
-            viewModel.onTagPicked("Home")
-
+            viewModel.onTagToggle("Home")
             assertEquals(listOf("Home"), viewModel.state.value.draft.tags)
-            assertEquals("", viewModel.state.value.tagInput)
+            // The search stays, so several tags can be ticked from one search.
+            assertEquals("ho", viewModel.state.value.tagInput)
+
+            viewModel.onTagToggle("home")
+            assertEquals(emptyList<String>(), viewModel.state.value.draft.tags)
         }
 
     @Test
-    fun suggestionsComeFromTheTagsOfExistingNotes() =
+    fun aTagThatDoesNotFitIsNotTickedAndTheLimitIsExplained() =
+        runTest {
+            val viewModel = newNote()
+            repeat(10) { viewModel.onTagToggle("t$it") }
+
+            viewModel.onTagToggle("eleventh")
+
+            assertEquals(10, viewModel.state.value.draft.tags.size)
+            assertTrue(viewModel.state.value.tagLimitReached)
+        }
+
+    @Test
+    fun closingThePickerDropsItsSearch() =
+        runTest {
+            val viewModel = newNote()
+            viewModel.onTagInputChange("garden")
+
+            viewModel.onTagPickerClosed()
+
+            assertEquals("", viewModel.state.value.tagInput)
+            assertEquals(emptyList<String>(), viewModel.state.value.draft.tags)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+        }
+
+    @Test
+    fun thePickerOffersTheTagsOfExistingNotes() =
         runTest {
             seed(note(1, tags = listOf("Home", "Work")))
             val viewModel = newNote()
@@ -365,7 +394,8 @@ class EditorViewModelTest {
 
             viewModel.onTagInputChange("ho")
 
-            assertEquals(listOf("Home"), viewModel.state.value.suggestions)
+            assertEquals(listOf("Home"), viewModel.state.value.tagChoices)
+            assertEquals("ho", viewModel.state.value.creatableTag)
         }
 
     // ---------------------------- surviving recreation ----------------------------

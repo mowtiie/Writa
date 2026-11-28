@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
+import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.attempt
 import com.mowtiie.writa.navigation.EditorRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -103,6 +104,7 @@ class EditorViewModel
             if (',' in text) onTagCommit()
         }
 
+        /** Adds what was typed in the tag picker's search as new tags. */
         fun onTagCommit() =
             edit {
                 val commit = TagEntry.commit(it.draft.tags, it.tagInput)
@@ -113,15 +115,35 @@ class EditorViewModel
                 )
             }
 
-        fun onTagPicked(tag: String) {
-            onTagInputChange(tag)
-            onTagCommit()
+        /** Adds a tag from the picker, or takes it off when the note has it already. The search is left as it is. */
+        fun onTagToggle(tag: String) {
+            if (Tags.contains(_state.value.draft.tags, tag)) {
+                onTagRemove(tag)
+                return
+            }
+            edit {
+                val commit = TagEntry.commit(it.draft.tags, tag)
+                it.copy(draft = it.draft.copy(tags = commit.tags), tagLimitReached = commit.rejected != null)
+            }
         }
 
         fun onTagRemove(tag: String) =
             edit {
-                it.copy(draft = it.draft.copy(tags = it.draft.tags - tag), tagLimitReached = false)
+                val key = Tags.key(tag)
+                it.copy(
+                    draft =
+                        it.draft.copy(
+                            tags =
+                                it.draft.tags.filterNot { t ->
+                                    Tags.key(t) == key
+                                },
+                        ),
+                    tagLimitReached = false,
+                )
             }
+
+        /** The picker is closed: what was typed in its search is a search, not a tag, so it is dropped. */
+        fun onTagPickerClosed() = edit { it.copy(tagInput = "", tagLimitReached = false) }
 
         fun onSave() = save(archived = _state.value.archived)
 
@@ -151,7 +173,7 @@ class EditorViewModel
                 return
             }
             _state.update { it.copy(isSaving = true, titleMissing = false) }
-            val draft = current.draft.copy(tags = current.tagsToSave)
+            val draft = current.draft
             viewModelScope.launch {
                 val saved = attempt { if (current.isNew) create(draft) else update(draft, archived) }
                 finish(saved, EditorMessage.SaveFailed)
