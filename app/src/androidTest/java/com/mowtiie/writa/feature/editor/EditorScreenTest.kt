@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -25,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
@@ -208,6 +213,58 @@ class EditorScreenTest {
 
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Some bold text").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(isTextField).assertCountEquals(0)
+    }
+
+    // ---------------------------- task lists ----------------------------
+
+    private val checkboxes = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+
+    private fun previewWithTasks(content: String) {
+        show(existing.copy(draft = NoteDraft("Seven", content), original = NoteDraft("Seven", content)))
+        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(checkboxes).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun tappingACheckboxInThePreviewFlipsOnlyItsMarkAndCountsAsAnEdit() {
+        val content = "- [ ] milk  \n    * [X] eggs\n+ [ ] bread"
+        previewWithTasks(content)
+
+        rule.onAllNodes(checkboxes)[0].performClick()
+        rule.waitForIdle()
+
+        assertEquals("- [x] milk  \n    * [X] eggs\n+ [ ] bread", state.draft.content)
+        assertTrue(state.hasUnsavedChanges)
+        rule.onAllNodes(checkboxes)[0].assertIsOn()
+
+        rule.onAllNodes(checkboxes)[1].performClick()
+        rule.onAllNodes(checkboxes)[2].performClick()
+        rule.waitForIdle()
+
+        assertEquals("- [x] milk  \n    * [ ] eggs\n+ [x] bread", state.draft.content)
+    }
+
+    @Test
+    fun aCheckboxCanBeHitJustOutsideTheBoxItDraws() {
+        previewWithTasks("- [ ] milk")
+
+        // 12 dp left of the drawn box: inside the 48 dp touch area Compose gives small tappable elements.
+        rule.onAllNodes(checkboxes)[0].performTouchInput {
+            click(Offset(-12.dp.toPx(), centerY))
+        }
+        rule.waitForIdle()
+
+        assertEquals("- [x] milk", state.draft.content)
+    }
+
+    @Test
+    fun aToggledCheckboxShowsInTheWritePage() {
+        previewWithTasks("- [ ] milk")
+
+        rule.onAllNodes(checkboxes)[0].performClick()
+        rule.onNodeWithText(text(R.string.editor_mode_write)).performClick()
+
+        contentField().assert(hasText("- [x] milk"))
     }
 
     // ---------------------------- formatting ----------------------------

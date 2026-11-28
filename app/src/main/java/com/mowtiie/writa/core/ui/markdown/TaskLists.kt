@@ -19,8 +19,7 @@ object TaskLists {
         content: String,
         offset: Int,
     ): String? {
-        val mark = markAt(content, offset) ?: return null
-        val next = if (mark == ' ') 'x' else ' '
+        val next = toggledMark(content, offset) ?: return null
         return buildString(content.length) {
             append(content, 0, offset + 1)
             append(next)
@@ -28,8 +27,17 @@ object TaskLists {
         }
     }
 
+    /**
+     * The character that goes between the brackets of the checkbox at [offset] to flip it: `x` for an unchecked box,
+     * a space for a checked one. Null when [offset] doesn't point at a checkbox.
+     */
+    fun toggledMark(
+        content: CharSequence,
+        offset: Int,
+    ): Char? = markAt(content, offset)?.let { if (it == ' ') 'x' else ' ' }
+
     private fun markAt(
-        content: String,
+        content: CharSequence,
         offset: Int,
     ): Char? {
         if (offset < 0 || offset + 2 >= content.length) return null

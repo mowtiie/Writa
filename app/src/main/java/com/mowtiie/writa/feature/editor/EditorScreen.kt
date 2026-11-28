@@ -90,6 +90,7 @@ import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.format
+import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
@@ -336,7 +337,7 @@ private fun EditorPages(
         HorizontalPager(pager, Modifier.weight(1f).testTag("editor_pages"), key = { it }) { page ->
             when (EditorMode.entries[page]) {
                 EditorMode.Write -> WithoutPersonalizedLearning { WritePage(state, actions, content) }
-                EditorMode.Preview -> NotePreview(state)
+                EditorMode.Preview -> NotePreview(state, content)
             }
         }
     }
@@ -486,14 +487,23 @@ private fun modeLabel(mode: EditorMode) =
         EditorMode.Preview -> R.string.editor_mode_preview
     }
 
-/** The note as it reads once formatted. The title and tags scroll with it. */
+/**
+ * The note as it reads once formatted. The title and tags scroll with it. It shows the content field's own text, so
+ * a tapped checkbox's offset matches the text it changes; the change goes through the field like typing, so it can be
+ * undone and is saved with the rest of the note.
+ */
 @Composable
-private fun NotePreview(state: EditorUiState) {
+private fun NotePreview(
+    state: EditorUiState,
+    content: TextFieldState,
+) {
     val draft = state.draft
+    val text = content.text.toString()
     MarkdownPreview(
-        content = draft.content,
+        content = text,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
+        onTaskToggle = content::toggleTask,
     ) {
         if (draft.title.isNotBlank()) {
             item(contentType = "title") {
@@ -515,7 +525,7 @@ private fun NotePreview(state: EditorUiState) {
                 )
             }
         }
-        if (draft.content.isBlank()) {
+        if (text.isBlank()) {
             item(contentType = "empty") {
                 Text(
                     text = stringResource(R.string.editor_preview_empty),
