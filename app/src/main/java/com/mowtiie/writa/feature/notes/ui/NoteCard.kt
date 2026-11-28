@@ -95,6 +95,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
@@ -148,7 +149,12 @@ internal fun NoteCard(
                     )
                 }
             }
-            val snippet = remember(note.content) { note.content?.let(MarkdownPlain::snippet).orEmpty() }
+            val renderMarkdown = LocalRenderMarkdown.current
+            val snippet =
+                remember(note.content, renderMarkdown) {
+                    val content = note.content.orEmpty()
+                    if (renderMarkdown) MarkdownPlain.snippet(content) else content
+                }
             if (snippet.isNotEmpty()) {
                 Text(
                     text = snippet,

@@ -46,6 +46,7 @@ class SettingsScreenTest {
             onContrastChange = { calls += "contrast:${it.key}" },
             onDynamicColorChange = { calls += "dynamic:$it" },
             onScreenPrivacyChange = { calls += "privacy:$it" },
+            onRenderMarkdownChange = { calls += "markdown:$it" },
             onExport = { calls += "export" },
             onImport = { calls += "import" },
             onImportConfirm = { calls += "importConfirm" },
@@ -83,6 +84,8 @@ class SettingsScreenTest {
             R.string.settings_theme,
             R.string.settings_contrast,
             R.string.settings_dynamic_color,
+            R.string.settings_notes,
+            R.string.settings_render_markdown,
             R.string.settings_security,
             R.string.settings_screen_privacy,
             R.string.settings_backup,
@@ -172,6 +175,16 @@ class SettingsScreenTest {
         rule.onNodeWithText(text(R.string.settings_dynamic_color)).performClick()
 
         assertEquals(listOf("privacy:false", "dynamic:true"), calls)
+    }
+
+    @Test
+    fun renderMarkdownIsOnByDefaultAndCanBeTurnedOff() {
+        show()
+
+        rule.onNodeWithText(text(R.string.settings_render_markdown)).performScrollTo().assertIsOn()
+        rule.onNodeWithText(text(R.string.settings_render_markdown)).performClick()
+
+        assertEquals(listOf("markdown:false"), calls)
     }
 
     @Test

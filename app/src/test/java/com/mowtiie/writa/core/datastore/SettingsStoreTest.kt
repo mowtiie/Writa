@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -42,8 +43,9 @@ class SettingsStoreTest {
             store.setDynamicColor(true)
             store.setScreenPrivacy(true)
             store.setSort(Sort.TITLE_ZA)
+            store.setRenderMarkdown(false)
 
-            val expected = AppSettings(Theme.Dark, Contrast.High, true, true, Sort.TITLE_ZA)
+            val expected = AppSettings(Theme.Dark, Contrast.High, true, true, Sort.TITLE_ZA, renderMarkdown = false)
             assertEquals(expected, store.settings.first())
         }
 
@@ -74,5 +76,13 @@ class SettingsStoreTest {
             assertEquals("battery", stored[stringPreferencesKey("theme")])
             assertEquals("contrast_medium", stored[stringPreferencesKey("contrast")])
             assertEquals("TITLE_AZ", stored[stringPreferencesKey("sort_mode")])
+        }
+
+    @Test
+    fun markdownIsRenderedUntilTurnedOff() =
+        runTest {
+            val store = SettingsStore(dataStore())
+
+            assertTrue(store.settings.first().renderMarkdown)
         }
 }

@@ -31,6 +31,8 @@ class SettingsStore
 
         suspend fun setSort(sort: Sort) = write { it[SORT_MODE] = sort.name }
 
+        suspend fun setRenderMarkdown(enabled: Boolean) = write { it[RENDER_MARKDOWN] = enabled }
+
         private suspend fun write(change: (MutablePreferences) -> Unit) {
             dataStore.edit(change)
         }
@@ -43,6 +45,7 @@ class SettingsStore
                 dynamicColor = preferences[DYNAMIC_COLOR] ?: defaults.dynamicColor,
                 screenPrivacy = preferences[SCREEN_PRIVACY] ?: defaults.screenPrivacy,
                 sort = Sort.entries.firstOrNull { it.name == preferences[SORT_MODE] } ?: defaults.sort,
+                renderMarkdown = preferences[RENDER_MARKDOWN] ?: defaults.renderMarkdown,
             )
         }
 
@@ -52,5 +55,6 @@ class SettingsStore
             val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
             val SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
             val SORT_MODE = stringPreferencesKey("sort_mode")
+            val RENDER_MARKDOWN = booleanPreferencesKey("render_markdown")
         }
     }

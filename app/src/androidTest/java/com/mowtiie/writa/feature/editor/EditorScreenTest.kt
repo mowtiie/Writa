@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.editor
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -213,6 +215,44 @@ class EditorScreenTest {
 
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Some bold text").fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(isTextField).assertCountEquals(0)
+    }
+
+    // ---------------------------- markdown turned off ----------------------------
+
+    private fun showPlain(initial: EditorUiState) {
+        state = initial
+        rule.setContent {
+            CompositionLocalProvider(LocalRenderMarkdown provides false) {
+                WritaTheme { EditorScreen(state, actions, events.receiveAsFlow()) }
+            }
+        }
+    }
+
+    @Test
+    fun withMarkdownOffThereIsNoPreviewOrToolbar() {
+        showPlain(existing.copy(draft = NoteDraft("Seven", "**not bold**")))
+
+        rule.onAllNodesWithText(text(R.string.editor_mode_preview)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(R.string.editor_format_bold)).assertCountEquals(0)
+        contentField().assert(hasText("**not bold**"))
+    }
+
+    @Test
+    fun withMarkdownOffEnterIsJustALineBreak() {
+        showPlain(existing.copy(draft = NoteDraft("Seven", "")))
+
+        contentField().performTextInput("- milk")
+        contentField().performTextInput("\n")
+        rule.waitForIdle()
+
+        assertEquals("- milk\n", state.draft.content)
+    }
+
+    @Test
+    fun withMarkdownOffASavedPreviewPageOpensOnTheFields() {
+        showPlain(existing.copy(mode = EditorMode.Preview, draft = NoteDraft("Seven", "text")))
+
+        contentField().assertIsDisplayed()
     }
 
     // ---------------------------- task lists ----------------------------

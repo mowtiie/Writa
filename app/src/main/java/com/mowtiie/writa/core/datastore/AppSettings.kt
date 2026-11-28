@@ -31,4 +31,6 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     val screenPrivacy: Boolean = false,
     val sort: Sort = Sort.NEWEST,
+    /** Format notes as Markdown. Off keeps them plain text everywhere, for people who write literal `*` and `#`. */
+    val renderMarkdown: Boolean = true,
 )

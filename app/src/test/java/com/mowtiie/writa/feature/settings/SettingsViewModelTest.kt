@@ -152,12 +152,15 @@ class SettingsViewModelTest {
             viewModel.onDynamicColorChange(true)
             viewModel.awaiting { it.settings.dynamicColor }
             viewModel.onScreenPrivacyChange(true)
-            val settings = viewModel.awaiting { it.settings.screenPrivacy }.settings
+            viewModel.awaiting { it.settings.screenPrivacy }
+            viewModel.onRenderMarkdownChange(false)
+            val settings = viewModel.awaiting { !it.settings.renderMarkdown }.settings
 
             assertEquals(Theme.Dark, settings.theme)
             assertEquals(Contrast.High, settings.contrast)
             assertTrue(settings.dynamicColor)
             assertTrue(settings.screenPrivacy)
+            assertFalse(settings.renderMarkdown)
         }
 
     @Test

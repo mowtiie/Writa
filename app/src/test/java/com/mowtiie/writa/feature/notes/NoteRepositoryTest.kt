@@ -382,6 +382,20 @@ class NoteRepositoryTest {
     }
 
     @Test
+    fun aMarkdownEditIsATextChangeLikeAnyOther() {
+        seedSynced(5)
+        val stored = runBlocking { repository.get(5) }!!.copy(content = "- [ ] milk\n- [x] **eggs**")
+        runBlocking { repository.save(stored) }
+        assertEquals(DirtyMask.TEXT, raw(5)!!.dirtyMask)
+
+        // Ticking a box in the preview changes one character; it is uploaded as a text change and nothing else.
+        runBlocking { repository.save(stored.copy(content = "- [x] milk\n- [x] **eggs**")) }
+
+        assertEquals(DirtyMask.TEXT, raw(5)!!.dirtyMask)
+        assertEquals("- [x] milk\n- [x] **eggs**", runBlocking { repository.get(5) }!!.content)
+    }
+
+    @Test
     fun savingTheSameNoteWritesNothingAndUploadsNothing() {
         seedSynced(5)
         val stored = runBlocking { repository.get(5) }!!
