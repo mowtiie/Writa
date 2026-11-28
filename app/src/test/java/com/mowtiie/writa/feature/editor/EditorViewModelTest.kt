@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.editor
 
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
@@ -396,5 +397,40 @@ class EditorViewModelTest {
 
             assertEquals("Seven, edited", restored.draft.title)
             assertTrue(restored.hasUnsavedChanges)
+        }
+
+    @Test
+    fun theCursorAndThePreviewPageSurviveTheScreenBeingRecreated() =
+        runTest {
+            val saved = route(EditorRoute.NEW_NOTE)
+            newNote(saved).apply {
+                onContentChange("milk and eggs")
+                onContentSelectionChange(TextRange(5, 8))
+                onModeChange(EditorMode.Preview)
+            }
+
+            val restored = newNote(saved).state.value
+
+            assertEquals(TextRange(5, 8), restored.contentSelection)
+            assertEquals(EditorMode.Preview, restored.mode)
+        }
+
+    @Test
+    fun movingTheCursorOrSwitchingPagesIsNotAnEdit() =
+        runTest {
+            seed(note(7, "Seven", "body"))
+            val saved = route(7)
+            open(7, saved).apply {
+                onContentSelectionChange(TextRange(2))
+                onModeChange(EditorMode.Preview)
+                assertFalse(state.value.hasUnsavedChanges)
+            }
+
+            // Without an edit, a recreated screen loads the stored note instead of a kept draft.
+            seed(note(7, "Seven", "changed elsewhere"))
+            val restored = open(7, saved).state.value
+
+            assertEquals("changed elsewhere", restored.draft.content)
+            assertEquals(TextRange(2), restored.contentSelection)
         }
 }

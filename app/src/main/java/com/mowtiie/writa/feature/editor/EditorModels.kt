@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.editor
 
+import androidx.compose.ui.text.TextRange
 import com.mowtiie.writa.feature.notes.Tags
 
 /** The text, tags and pin of a note as the user has them in the editor. */
@@ -64,6 +65,9 @@ enum class EditorMessage { SaveFailed, TrashFailed }
 
 enum class EditorEvent { Close }
 
+/** Whether the editor shows the fields or the formatted note. */
+enum class EditorMode { Write, Preview }
+
 data class EditorUiState(
     val load: EditorLoad = EditorLoad.Ready,
     val isNew: Boolean = true,
@@ -76,6 +80,9 @@ data class EditorUiState(
     val tagLimitReached: Boolean = false,
     val isSaving: Boolean = false,
     val message: EditorMessage? = null,
+    /** Where the cursor or selection is in the content, so it comes back after the app is restored. */
+    val contentSelection: TextRange = TextRange.Zero,
+    val mode: EditorMode = EditorMode.Write,
 ) {
     /** The tags that would be saved: the chips plus whatever was typed but not yet added. */
     val tagsToSave: List<String> get() = TagEntry.commit(draft.tags, tagInput).tags
