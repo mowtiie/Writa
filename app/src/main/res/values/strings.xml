@@ -213,7 +213,13 @@
     <string name="editor_title_edit">Edit note</string>
     <string name="navigate_up">Navigate up</string>
     <string name="editor_hint_title">Title</string>
-    <string name="editor_hint_tag">Add a tag</string>
+    <string name="editor_add_tag">Add tag</string>
+    <string name="editor_tags_title">Tags</string>
+    <string name="editor_tags_count">%1$d of %2$d</string>
+    <string name="editor_tags_search">Search or create a tag</string>
+    <string name="editor_tags_create">Create “%1$s”</string>
+    <string name="editor_tags_empty">No tags yet. Type a name to create one.</string>
+    <string name="editor_tags_done">Done</string>
     <string name="editor_hint_content">Content</string>
     <string name="editor_error_empty_title">Title cannot be empty</string>
     <plurals name="editor_error_tags_limit">

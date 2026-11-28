@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.editor
 
+import com.mowtiie.writa.feature.notes.Tags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,18 +32,46 @@ class EditorModelsTest {
     }
 
     @Test
-    fun suggestionsSkipTagsTheNoteHasAndMatchAnywhereInTheTag() {
-        val known = listOf("Home", "Work", "Homework")
+    fun thePickerOffersTheNotesTagsFirstThenTheOthersEachOnce() {
+        val known = listOf("Work", "home", "Ideas")
 
-        assertEquals(listOf("Work", "Homework"), TagEntry.suggestions(known, listOf("Home"), "work"))
-        assertEquals(listOf("Work", "Homework"), TagEntry.suggestions(known, listOf("Home"), ""))
+        assertEquals(listOf("Home", "Work", "Ideas"), TagEntry.choices(known, listOf("Home"), ""))
     }
 
     @Test
-    fun noMoreThanEightSuggestionsAreOffered() {
-        val known = (1..20).map { "tag$it" }
+    fun thePickerSearchMatchesAnywhereInTheTagIgnoringCase() {
+        val known = listOf("Home", "Work", "Homework")
 
-        assertEquals(8, TagEntry.suggestions(known, emptyList(), "tag").size)
+        assertEquals(listOf("Work", "Homework"), TagEntry.choices(known, emptyList(), "WORK"))
+        assertEquals(listOf("Home", "Homework"), TagEntry.choices(known, emptyList(), "#ho"))
+    }
+
+    @Test
+    fun tickingATagDoesNotMoveItInTheOpenPicker() {
+        val known = listOf("work", "ideas")
+        val order = TagEntry.choices(known, listOf("home"), "").map(Tags::key)
+
+        // Ticking "ideas" puts it among the note's tags, which come first, but the open picker keeps its place.
+        val ticked = TagEntry.choices(known, listOf("home", "ideas"), "")
+        assertEquals(listOf("home", "ideas", "work"), ticked)
+        assertEquals(listOf("home", "work", "ideas"), TagEntry.inOrder(ticked, order))
+    }
+
+    @Test
+    fun aTagCreatedInTheOpenPickerComesFirst() {
+        val order = listOf("home", "work")
+
+        assertEquals(listOf("garden", "home", "work"), TagEntry.inOrder(listOf("home", "garden", "work"), order))
+    }
+
+    @Test
+    fun onlyATagThatDoesNotExistYetCanBeCreated() {
+        val known = listOf("Home")
+
+        assertEquals("Garden", TagEntry.creatable(known, listOf("Work"), " #Garden "))
+        assertNull(TagEntry.creatable(known, listOf("Work"), "home"))
+        assertNull(TagEntry.creatable(known, listOf("Work"), "WORK"))
+        assertNull(TagEntry.creatable(known, emptyList(), "  "))
     }
 
     @Test
@@ -56,9 +85,9 @@ class EditorModelsTest {
     }
 
     @Test
-    fun theTagsToSaveIncludeWhatIsTypedButNotYetAdded() {
-        val state = EditorUiState(draft = NoteDraft(tags = listOf("a")), tagInput = "b, c")
+    fun aSearchInTheTagPickerIsNotAnUnsavedChange() {
+        val draft = NoteDraft("Title", tags = listOf("a"))
 
-        assertEquals(listOf("a", "b", "c"), state.tagsToSave)
+        assertFalse(EditorUiState(draft = draft, original = draft, tagInput = "b").hasUnsavedChanges)
     }
 }
