@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.notes
 
 import app.cash.turbine.test
+import com.mowtiie.writa.core.database.CacheMeta
 import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.feature.notes.cache.NewNote
@@ -127,6 +128,30 @@ class NoteRepositoryTest {
         assertEquals(listOf(2L), archived().map { it.id })
         assertEquals(listOf(1L), trashed().map { it.id })
         assertEquals(RefreshState.Idle, repository.refreshState.value)
+    }
+
+    @Test
+    fun aSuccessfulRefreshTellsHowManyNotesASignInAddedOnce() {
+        runBlocking { dao.putMeta(CacheMeta("added_to_account", "3")) }
+        server.enqueue(list(row(1)))
+
+        refresh()
+
+        assertEquals(3, repository.addedToAccount.value)
+        repository.onAddedToAccountShown()
+        assertNull(repository.addedToAccount.value)
+        assertNull(dao.metaValues["added_to_account"])
+    }
+
+    @Test
+    fun aFailedRefreshKeepsTheCountForLater() {
+        runBlocking { dao.putMeta(CacheMeta("added_to_account", "3")) }
+        server.enqueue(MockResponse().setResponseCode(500))
+
+        refresh()
+
+        assertNull(repository.addedToAccount.value)
+        assertEquals("3", dao.metaValues["added_to_account"])
     }
 
     @Test

@@ -655,6 +655,17 @@ class NotesScreenTest {
         assertEquals(1, calls.count { it == "messageShown" })
     }
 
+    @Test
+    fun afterASignInTheListSaysHowManyNotesWereAddedToTheAccount() {
+        show(stateWith(note(1)) { it.copy(message = NoteListMessage.AddedToAccount(3), isSyncing = true) })
+
+        val added = context.resources.getQuantityString(R.plurals.notes_added_to_account, 3, 3)
+        rule.onNodeWithText(added).assertIsDisplayed()
+        rule.waitUntil(WAIT_MS) { calls.contains("messageShown") }
+
+        assertEquals(1, calls.count { it == "messageShown" })
+    }
+
     // ---------------------------- the top of the list ----------------------------
 
     private fun manyNotes(

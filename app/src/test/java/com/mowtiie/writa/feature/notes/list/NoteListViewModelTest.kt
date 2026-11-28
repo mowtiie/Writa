@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import com.mowtiie.writa.core.database.CacheMeta
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.datastore.testPreferences
@@ -685,6 +686,31 @@ class NoteListViewModelTest {
                 while (trashed().isEmpty()) kotlinx.coroutines.delay(20)
             }
             assertEquals(listOf("t1"), trashed().map { it.title })
+        }
+
+    @Test
+    fun afterASignInTheListSaysHowManyNotesWereAddedToTheAccountOnce() =
+        runTest {
+            fixture.dao.putMeta(CacheMeta("added_to_account", "2"))
+            server.enqueue(MockResponse().setBody("[]"))
+            val viewModel = viewModel()
+
+            val message =
+                withContext(Dispatchers.Default) {
+                    withTimeout(WAIT_MS) {
+                        while (viewModel.state.value.message == null) {
+                            scheduler.advanceUntilIdle()
+                            delay(POLL_MS)
+                        }
+                    }
+                    viewModel.state.value.message
+                }
+
+            assertEquals(NoteListMessage.AddedToAccount(2), message)
+            assertNull(repository.addedToAccount.value)
+            viewModel.onMessageShown()
+            runCurrent()
+            assertNull(viewModel.state.value.message)
         }
 
     @Test

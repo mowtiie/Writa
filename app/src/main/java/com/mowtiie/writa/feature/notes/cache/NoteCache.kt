@@ -411,6 +411,8 @@ class NoteCache
 
                         owner == CacheOwner.LOCAL -> {
                             dao.putMeta(CacheMeta(LAST_ACCOUNT_KEY, stored))
+                            // Signed out before the count was shown: it was about an account that is gone now.
+                            dao.putMeta(CacheMeta(ADDED_KEY, null))
                         }
 
                         else -> {
@@ -418,6 +420,7 @@ class NoteCache
                             val previous = if (stored == CacheOwner.LOCAL) dao.meta(LAST_ACCOUNT_KEY) else stored
                             if (previous != owner) adoptForNewAccount()
                             dao.putMeta(CacheMeta(LAST_ACCOUNT_KEY, null))
+                            rememberAddedToAccount()
                         }
                     }
                     dao.putMeta(CacheMeta(OWNER_KEY, owner))
@@ -452,8 +455,32 @@ class NoteCache
             }
         }
 
+        /**
+         * How many notes from this device went to the account at sign-in, once: the count is forgotten as it is read.
+         * Null when there is nothing to tell, also while nobody is signed in.
+         */
+        suspend fun takeAddedToAccount(): Int? =
+            lockedOrNull {
+                if (verifiedOwner == CacheOwner.LOCAL) return@lockedOrNull null
+                val count = dao.meta(ADDED_KEY)?.toIntOrNull() ?: return@lockedOrNull null
+                dao.putMeta(CacheMeta(ADDED_KEY, null))
+                count
+            }
+
+        /**
+         * Counts the notes that a sign-in is about to upload: every note made on this device and every note adopted
+         * from another account (all of them have temporary ids by now). Runs inside [verify]'s transaction.
+         */
+        private suspend fun rememberAddedToAccount() {
+            val count = dao.everything().count { it.isLocalOnly && !it.pendingDelete }
+            dao.putMeta(CacheMeta(ADDED_KEY, count.takeIf { it > 0 }?.toString()))
+        }
+
         private companion object {
             const val OWNER_KEY = "owner"
+
+            /** How many notes from this device a sign-in added to the account, until the user has been told. */
+            const val ADDED_KEY = "added_to_account"
 
             /** The account the notes came from, kept while nobody is signed in. */
             const val LAST_ACCOUNT_KEY = "last_account"

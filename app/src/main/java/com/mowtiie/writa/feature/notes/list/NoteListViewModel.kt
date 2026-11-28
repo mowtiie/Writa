@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
@@ -39,7 +40,14 @@ data class PendingDelete(
     val noteId: Long,
 )
 
-enum class NoteListMessage { ActionFailed }
+sealed interface NoteListMessage {
+    data object ActionFailed : NoteListMessage
+
+    /** Notes from this device were uploaded to the account the user just signed in to. */
+    data class AddedToAccount(
+        val count: Int,
+    ) : NoteListMessage
+}
 
 data class NoteListUiState(
     val items: List<NoteListItem> = emptyList(),
@@ -172,6 +180,12 @@ class NoteListViewModel
             // account's notes come down. Without an account a refresh does nothing.
             viewModelScope.launch {
                 repository.isSyncing.distinctUntilChanged().collect { syncing -> if (syncing) repository.refresh() }
+            }
+            viewModelScope.launch {
+                repository.addedToAccount.filterNotNull().collect { count ->
+                    message.value = NoteListMessage.AddedToAccount(count)
+                    repository.onAddedToAccountShown()
+                }
             }
             viewModelScope.launch {
                 indexed.map { it.tagKeys }.distinctUntilChanged().collect { existing -> pruneSelection(existing) }

@@ -471,7 +471,20 @@ private fun MessageSnackbar(
     message: NoteListMessage?,
     onShown: () -> Unit,
 ) {
-    val text = message?.let { stringResource(R.string.notes_action_failed) }
+    val text =
+        when (message) {
+            NoteListMessage.ActionFailed -> {
+                stringResource(R.string.notes_action_failed)
+            }
+
+            is NoteListMessage.AddedToAccount -> {
+                pluralStringResource(R.plurals.notes_added_to_account, message.count, message.count)
+            }
+
+            null -> {
+                null
+            }
+        }
     LaunchedEffect(message) {
         if (text != null) {
             host.showSnackbar(text)
