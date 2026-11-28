@@ -38,7 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -47,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -403,7 +403,7 @@ private fun WritePage(
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
-            OutlinedTextField(
+            TextField(
                 value = state.draft.title,
                 onValueChange = actions.onTitleChange,
                 label = { Text(stringResource(R.string.editor_hint_title)) },
@@ -418,7 +418,7 @@ private fun WritePage(
                         .semantics { titleError?.let { error(it) } },
             )
             TagsSection(state, actions, Modifier.padding(top = 8.dp))
-            OutlinedTextField(
+            TextField(
                 state = content,
                 label = { Text(stringResource(R.string.editor_hint_content)) },
                 inputTransformation = if (markdown) ListContinuationInput else null,
@@ -582,7 +582,7 @@ private fun TagsSection(
             expanded = expanded && suggestions.isNotEmpty(),
             onExpandedChange = { expanded = it },
         ) {
-            OutlinedTextField(
+            TextField(
                 value = state.tagInput,
                 onValueChange = {
                     expanded = true
