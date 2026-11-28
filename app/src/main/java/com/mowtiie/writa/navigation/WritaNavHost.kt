@@ -2,6 +2,8 @@ package com.mowtiie.writa.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -16,7 +18,6 @@ import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
-import com.mowtiie.writa.feature.setup.SetupDestination
 import com.mowtiie.writa.feature.trash.TrashDestination
 
 /** Where the archive can lead. */
@@ -28,21 +29,24 @@ class ArchiveNavigation(
 /** Where the settings can lead. */
 class SettingsNavigation(
     val onBack: () -> Unit,
-    /** Connecting a server, the first step towards backing up and syncing the notes. */
-    val onConnectServer: () -> Unit,
     val onSignIn: () -> Unit,
+    /**
+     * The sign-in screen asked to change the server: the settings open the setup sheet, then call
+     * [onSetupRequestHandled] so it is not opened again.
+     */
+    val setupRequested: Boolean = false,
+    val onSetupRequestHandled: () -> Unit = {},
 )
 
 /**
  * The one navigation graph. The app always starts on the notes: they are kept on this device, and a server is only
- * needed to back them up and sync them. Connecting one and signing in are reached from the settings, and the graph
- * follows [authState] from there: saving the server moves on to signing in, and signing in returns to where the user
- * came from. Nothing is drawn until the state is known.
+ * needed to back them up and sync them. Connecting one is a sheet in the settings, which moves on to signing in once
+ * the server is saved. The graph follows [authState] from there: signing in returns to the settings, and changing the
+ * server while signing in returns to them with the setup sheet open. Nothing is drawn until the state is known.
  */
 @Composable
 fun WritaNavHost(
     authState: AuthState?,
-    setup: @Composable (onBack: () -> Unit) -> Unit = { SetupDestination(onBack = it) },
     login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
@@ -55,7 +59,6 @@ fun WritaNavHost(
 
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = NotesRoute) {
-        composable<SetupRoute> { setup { navController.popBackStack() } }
         composable<LoginRoute> { login { navController.popBackStack() } }
         composable<NotesRoute> {
             notes(
@@ -79,12 +82,14 @@ fun WritaNavHost(
             )
         }
         composable<TrashRoute> { trash { navController.popBackStack() } }
-        composable<SettingsRoute> {
+        composable<SettingsRoute> { entry ->
+            val setupRequested by entry.savedStateHandle.getStateFlow(OPEN_SETUP, false).collectAsState()
             settings(
                 SettingsNavigation(
                     onBack = { navController.popBackStack() },
-                    onConnectServer = { navController.navigate(SetupRoute) { launchSingleTop = true } },
                     onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
+                    setupRequested = setupRequested,
+                    onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
                 ),
             )
         }
@@ -94,24 +99,28 @@ fun WritaNavHost(
 }
 
 /**
- * Moves on from the setup and sign-in screens when [state] says their step is done, and back to setup when the server
- * is forgotten while signing in. Every other screen stays as it is: the notes do not depend on an account.
+ * Leaves the sign-in screen when [state] says it is done: signed in, or the server forgotten with "Change server", in
+ * which case the screen below it (the settings) is asked to open the setup sheet. Every other screen stays as it is:
+ * the notes do not depend on an account.
  */
 private fun NavController.follow(state: AuthState) {
     val showing = currentDestination ?: return
-    when {
-        showing.hasRoute(SetupRoute::class) && state != AuthState.NotConfigured -> {
-            // The server was saved: signing in is next, and Back skips the finished setup.
-            navigate(LoginRoute) { popUpTo<SetupRoute> { inclusive = true } }
-        }
-
-        showing.hasRoute(LoginRoute::class) && state == AuthState.SignedIn -> {
+    if (!showing.hasRoute(LoginRoute::class)) return
+    when (state) {
+        AuthState.SignedIn -> {
             popBackStack()
         }
 
-        showing.hasRoute(LoginRoute::class) && state == AuthState.NotConfigured -> {
-            // "Change server" on the sign-in screen.
-            navigate(SetupRoute) { popUpTo<LoginRoute> { inclusive = true } }
+        AuthState.NotConfigured -> {
+            previousBackStackEntry?.savedStateHandle?.set(OPEN_SETUP, true)
+            popBackStack()
+        }
+
+        AuthState.SignedOut -> {
+            Unit
         }
     }
 }
+
+/** Set on the settings' entry when they should open the setup sheet. */
+private const val OPEN_SETUP = "open_setup"

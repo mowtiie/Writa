@@ -63,7 +63,7 @@ class SetupScreenTest {
         state = initial
         rule.setContent {
             WritaTheme {
-                SetupScreen(
+                SetupForm(
                     state = state,
                     onUrlChange = { state = state.copy(url = it) },
                     onKeyChange = { state = state.copy(key = it) },
@@ -290,7 +290,7 @@ class SetupScreenTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 2f)) {
                 WritaTheme {
-                    SetupScreen(state = SetupUiState(), onUrlChange = {}, onKeyChange = {}, onSubmit = { submits++ })
+                    SetupForm(state = SetupUiState(), onUrlChange = {}, onKeyChange = {}, onSubmit = { submits++ })
                 }
             }
         }
@@ -310,7 +310,7 @@ class SetupScreenTest {
         var visible by mutableStateOf(true)
         rule.setContent {
             view = LocalView.current
-            if (visible) SetupScreen(SetupUiState(), {}, {}, {})
+            if (visible) SetupForm(SetupUiState(), {}, {}, {})
         }
         rule.waitForIdle()
 

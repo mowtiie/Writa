@@ -44,8 +44,9 @@ object SetupModule {
 }
 
 /**
- * Checks the server and key, and saves them. Saving is all that is needed to move on: the navigation follows the
- * stored connection, so this screen never navigates by itself.
+ * Checks the server and key, and saves them. Saving is all that is needed to move on: the settings follow the stored
+ * connection, so the sheet never navigates by itself. It lives as long as the settings, so what was typed is still
+ * there when the sheet is opened again.
  */
 @HiltViewModel
 class SetupViewModel
@@ -76,6 +77,11 @@ class SetupViewModel
         fun onKeyChange(key: String) {
             savedState[KEY_KEY] = key
             _state.update { it.copy(key = key, keyProblem = null) }
+        }
+
+        /** The sheet is shown again: the problems of an earlier attempt no longer apply. */
+        fun onOpened() {
+            if (!_state.value.isLoading) _state.update { it.copy(urlProblem = null, keyProblem = null) }
         }
 
         fun submit() {
