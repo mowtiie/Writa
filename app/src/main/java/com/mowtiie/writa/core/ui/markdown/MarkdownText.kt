@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -16,7 +17,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -227,27 +231,41 @@ private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownCom
     )
 
 /**
- * A task-list checkbox. Read-only ones drop the 48 dp touch area, which would push them out of line with their text,
- * and state their role and state themselves because a checkbox without a click handler doesn't.
+ * A task-list checkbox, sized to sit in line with its text. It grows with the font size, so it stays as big as the
+ * line next to it. A tappable one still gets the full 48 dp touch area: Compose widens the touch area of small
+ * tappable elements without changing their layout. A read-only one states its role and state itself, because a
+ * checkbox without a click handler doesn't.
  */
 @Composable
 private fun TaskCheckbox(
     checked: Boolean,
     onToggle: (() -> Unit)?,
 ) {
-    if (onToggle != null) {
-        Checkbox(checked = checked, onCheckedChange = { onToggle() })
-        return
-    }
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val readOnly =
+        if (onToggle == null) {
+            Modifier.semantics {
+                role = Role.Checkbox
+                toggleableState = ToggleableState(checked)
+            }
+        } else {
+            Modifier
+        }
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = null,
-            modifier =
-                Modifier.padding(end = 8.dp).semantics {
-                    role = Role.Checkbox
-                    toggleableState = ToggleableState(checked)
-                },
-        )
+        Box(Modifier.padding(end = 8.dp).size(CHECKBOX_SIZE * scale), contentAlignment = Alignment.Center) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = onToggle?.let { toggle -> { toggle() } },
+                modifier =
+                    Modifier
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        }.then(readOnly),
+            )
+        }
     }
 }
+
+/** A Material checkbox without its minimum touch size: the 20 dp box and its padding. */
+private val CHECKBOX_SIZE = 24.dp

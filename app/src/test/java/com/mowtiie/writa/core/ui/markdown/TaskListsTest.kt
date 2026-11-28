@@ -86,4 +86,16 @@ class TaskListsTest {
     fun bracketsOutsideListsAreNotCheckboxes() {
         assertTrue(checkboxOffsets("[ ] not a list\n\n`- [ ] code`\n\n```\n- [ ] fenced\n```\n").isEmpty())
     }
+
+    @Test
+    fun toggledMarkIsTheSingleCharacterThatFlipsTheBox() {
+        val content = "- [ ] a\n- [x] b\n- [X] c\n"
+        val (open, done, upper) = checkboxOffsets(content)
+
+        assertEquals('x', TaskLists.toggledMark(content, open))
+        assertEquals(' ', TaskLists.toggledMark(content, done))
+        assertEquals(' ', TaskLists.toggledMark(content, upper))
+        assertNull(TaskLists.toggledMark(content, open + 1))
+        assertNull(TaskLists.toggledMark("[y]", 0))
+    }
 }

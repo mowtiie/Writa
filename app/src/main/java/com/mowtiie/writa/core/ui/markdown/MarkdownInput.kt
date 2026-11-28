@@ -28,6 +28,15 @@ fun TextFieldState.format(action: FormatAction) {
     edit { apply(edit) }
 }
 
+/**
+ * Flips the checkbox whose `[` is at [offset], replacing only the character between its brackets as one undoable
+ * change. Does nothing when the text there is no longer a checkbox. The cursor stays where it was.
+ */
+fun TextFieldState.toggleTask(offset: Int) {
+    val mark = TaskLists.toggledMark(text, offset) ?: return
+    edit { replace(offset + 1, offset + 2, mark.toString()) }
+}
+
 private fun TextFieldBuffer.apply(edit: TextEdit) {
     replace(edit.start, edit.end, edit.replacement)
     selection = TextRange(edit.selectionStart, edit.selectionEnd)
