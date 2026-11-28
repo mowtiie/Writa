@@ -1,72 +1,167 @@
 package com.mowtiie.writa.core.ui.markdown
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import com.mikepenz.markdown.compose.LazyMarkdownSuccess
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.compose.MarkdownSuccess
+import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.NoOpImageTransformerImpl
+import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.utils.resolveImageAlt
+import com.mowtiie.writa.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.intellij.markdown.MarkdownElementTypes
 
-/**
- * Renders a note's Markdown. Every use of the third-party renderer goes through here, so it can be swapped out.
+/*
+ * Every use of the third-party renderer goes through this file, so it can be swapped out.
  *
  * - Links open only when [SafeLinks] allows them.
  * - Images are never loaded: no image module is included, and an image shows as its alt text.
- * - Checkboxes call [onTaskToggle] with the offset of their `[` in [content], for [TaskLists.toggle]. When it is null
+ * - Checkboxes call `onTaskToggle` with the offset of their `[` in the content, for [TaskLists.toggle]. Without it
  *   they are read-only.
- * - With [lazy], only the blocks on screen are composed. It needs a bounded height and must not sit inside another
- *   vertical scroll.
  */
+
+/** Renders [content] in one go. For short text; a whole note goes in [MarkdownPreview]. */
 @Composable
 fun MarkdownText(
     content: String,
     modifier: Modifier = Modifier,
     onTaskToggle: ((offset: Int) -> Unit)? = null,
     onLinkBlocked: (String) -> Unit = {},
-    lazy: Boolean = false,
+) {
+    RenderMarkdown(
+        content,
+        modifier.fillMaxWidth(),
+        onTaskToggle,
+        onLinkBlocked,
+    ) { state, components, successModifier ->
+        MarkdownSuccess(state, components, successModifier)
+    }
+}
+
+/**
+ * A whole note, formatted. Only the blocks on screen are composed, so it needs a bounded height and must not sit
+ * inside another vertical scroll. [header] rows scroll with the note. A note past [MarkdownLimits] is shown as plain
+ * text under a short notice instead.
+ */
+@Composable
+fun MarkdownPreview(
+    content: String,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    onTaskToggle: ((offset: Int) -> Unit)? = null,
+    onLinkBlocked: (String) -> Unit = {},
+    header: LazyListScope.() -> Unit = {},
+) {
+    if (!MarkdownLimits.mayFormat(content)) {
+        PlainPreview(content, modifier, contentPadding, header)
+        return
+    }
+    RenderMarkdown(
+        content = content,
+        modifier = modifier,
+        onTaskToggle = onTaskToggle,
+        onLinkBlocked = onLinkBlocked,
+        loading = { loadingModifier -> LazyColumn(loadingModifier, contentPadding = contentPadding) { header() } },
+    ) { state, components, successModifier ->
+        val formattable by produceState<Boolean?>(null, state) {
+            value = withContext(Dispatchers.Default) { MarkdownLimits.mayFormat(state.node) }
+        }
+        when (formattable) {
+            null -> {
+                LazyColumn(successModifier, contentPadding = contentPadding) { header() }
+            }
+
+            false -> {
+                PlainPreview(state.content, successModifier, contentPadding, header)
+            }
+
+            true -> {
+                LazyColumn(successModifier, contentPadding = contentPadding) {
+                    header()
+                    items(
+                        items = state.node.children,
+                        key = { it.startOffset },
+                        contentType = { it.type },
+                    ) { node -> MarkdownElement(node, components, state.content) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlainPreview(
+    content: String,
+    modifier: Modifier,
+    contentPadding: PaddingValues,
+    header: LazyListScope.() -> Unit,
+) {
+    val chunks = remember(content) { MarkdownLimits.plainChunks(content) }
+    LazyColumn(modifier, contentPadding = contentPadding) {
+        header()
+        item(contentType = "notice") {
+            Text(
+                text = stringResource(R.string.markdown_shown_as_plain_text),
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = FontStyle.Italic,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        items(chunks, contentType = { "plain" }) { chunk ->
+            Text(chunk, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun RenderMarkdown(
+    content: String,
+    modifier: Modifier,
+    onTaskToggle: ((offset: Int) -> Unit)?,
+    onLinkBlocked: (String) -> Unit,
+    loading: @Composable (Modifier) -> Unit = { Box(it) },
+    success: @Composable (State.Success, MarkdownComponents, Modifier) -> Unit,
 ) {
     val platformHandler = LocalUriHandler.current
     val safeHandler = remember(platformHandler, onLinkBlocked) { SafeUriHandler(platformHandler, onLinkBlocked) }
-    val components =
-        remember(onTaskToggle) {
-            markdownComponents(
-                checkbox = { model ->
-                    val offset = model.node.startOffset
-                    Checkbox(
-                        checked = TaskLists.isChecked(model.content, offset),
-                        onCheckedChange = onTaskToggle?.let { toggle -> { _ -> toggle(offset) } },
-                        enabled = onTaskToggle != null,
-                    )
-                },
-                image = { model ->
-                    val alt = model.node.resolveImageAlt(model.content)
-                    if (!alt.isNullOrBlank()) {
-                        Text(
-                            text = alt,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-            )
-        }
+    val components = remember(onTaskToggle) { writaComponents(onTaskToggle) }
     // Images inside text become alt text while the text is built, so the renderer never makes an image placeholder.
-    // The image component above only covers images the renderer lays out as blocks.
     val altColor = MaterialTheme.colorScheme.onSurfaceVariant
     val annotator =
         remember(altColor) {
@@ -82,17 +177,77 @@ fun MarkdownText(
     CompositionLocalProvider(LocalUriHandler provides safeHandler) {
         Markdown(
             content = content,
+            typography = writaTypography(),
             imageTransformer = NoOpImageTransformerImpl(),
             annotator = annotator,
             components = components,
-            modifier = modifier.fillMaxWidth(),
-            success = { state, successComponents, successModifier ->
-                if (lazy) {
-                    LazyMarkdownSuccess(state, successComponents, successModifier)
-                } else {
-                    MarkdownSuccess(state, successComponents, successModifier)
-                }
-            },
+            modifier = modifier,
+            loading = loading,
+            success = success,
+        )
+    }
+}
+
+/**
+ * Note headings step down from just below the note's own title to body size, instead of the library's display sizes.
+ * Each level is smaller than or as large as the one above; the lowest ones differ by weight and colour.
+ */
+@Composable
+private fun writaTypography() =
+    with(MaterialTheme.typography) {
+        val semiBold = FontWeight.SemiBold
+        markdownTypography(
+            h1 = headlineSmall,
+            h2 = titleLarge,
+            h3 = titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = semiBold),
+            h4 = bodyLarge.copy(fontWeight = semiBold),
+            h5 = bodyMedium.copy(fontWeight = semiBold),
+            h6 = bodyMedium.copy(fontWeight = semiBold, color = MaterialTheme.colorScheme.onSurfaceVariant),
+        )
+    }
+
+private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownComponents =
+    markdownComponents(
+        checkbox = { model ->
+            val offset = model.node.startOffset
+            TaskCheckbox(TaskLists.isChecked(model.content, offset), onTaskToggle?.let { toggle -> { toggle(offset) } })
+        },
+        // Only images the renderer lays out as blocks get here; the annotator handles the rest.
+        image = { model ->
+            val alt = model.node.resolveImageAlt(model.content)
+            if (!alt.isNullOrBlank()) {
+                Text(
+                    text = alt,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+    )
+
+/**
+ * A task-list checkbox. Read-only ones drop the 48 dp touch area, which would push them out of line with their text,
+ * and state their role and state themselves because a checkbox without a click handler doesn't.
+ */
+@Composable
+private fun TaskCheckbox(
+    checked: Boolean,
+    onToggle: (() -> Unit)?,
+) {
+    if (onToggle != null) {
+        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        return
+    }
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            modifier =
+                Modifier.padding(end = 8.dp).semantics {
+                    role = Role.Checkbox
+                    toggleableState = ToggleableState(checked)
+                },
         )
     }
 }

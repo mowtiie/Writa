@@ -105,14 +105,6 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
-        // Markdown spike: the release build (R8, shrinking) under its own ID and debug key, so it installs next to
-        // the real app and its data. Remove with the spike.
-        create("spike") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".spike"
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += "release"
-        }
     }
 
     compileOptions {

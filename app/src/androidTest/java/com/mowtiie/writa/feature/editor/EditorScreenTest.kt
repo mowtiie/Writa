@@ -133,6 +133,50 @@ class EditorScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
+    // ---------------------------- preview ----------------------------
+
+    private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+    @Test
+    fun previewShowsTheFormattedNoteAndWriteBringsTheFieldsBack() {
+        show(existing.copy(draft = NoteDraft("Seven", "# Plan\n\nSome **bold** text", listOf("work"))))
+
+        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Plan").fetchSemanticsNodes().isNotEmpty() }
+
+        rule.onAllNodes(isTextField).assertCountEquals(0)
+        rule.onNodeWithText("Seven").assert(heading)
+        rule.onNodeWithText("Plan").assert(heading)
+        rule.onNodeWithText("Some bold text").assertIsDisplayed()
+        rule.onAllNodesWithText("**", substring = true).assertCountEquals(0)
+        rule.onNodeWithText("#work").assertIsDisplayed()
+
+        rule.onNodeWithText(text(R.string.editor_mode_write)).performClick()
+
+        contentField().assert(hasText("# Plan", substring = true))
+    }
+
+    @Test
+    fun anEmptyNoteSaysThereIsNothingToPreview() {
+        show()
+
+        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+
+        rule.onNodeWithText(text(R.string.editor_preview_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aNoteTooDeepToFormatIsShownAsPlainText() {
+        show(existing.copy(draft = NoteDraft("Deep", ">".repeat(100) + " bottom")))
+
+        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText(text(R.string.markdown_shown_as_plain_text)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        rule.onNodeWithText("bottom", substring = true).assertIsDisplayed()
+    }
+
     // ---------------------------- actions ----------------------------
 
     @Test

@@ -1,8 +1,10 @@
 package com.mowtiie.writa.core.ui.markdown
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,15 +22,19 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
-/** Phase 0 checks for the Markdown renderer, run on a device. */
-class MarkdownSpikeTest {
+/** The Markdown renderer on a device: the link and image rules, checkboxes, headings and the preview limits. */
+class MarkdownTextTest {
     @get:Rule
     val rule = createComposeRule()
 
@@ -62,7 +69,7 @@ class MarkdownSpikeTest {
             .performClick()
 
     @Test
-    fun check1_linkTapsGoThroughTheSafeHandler() {
+    fun linkTapsGoThroughTheSafeHandler() {
         show(
             """
             [good](https://example.com)
@@ -91,7 +98,7 @@ class MarkdownSpikeTest {
     }
 
     @Test
-    fun check2_imagesShowAltTextAndDoNotCrash() {
+    fun imagesShowAltTextAndDoNotCrash() {
         show("Before\n\n![a cat](https://example.com/cat.png)\n\nInline ![dog](file:///sdcard/dog.png) here\n\nAfter")
 
         rule.onNodeWithText("Before").assertExists()
@@ -101,7 +108,7 @@ class MarkdownSpikeTest {
     }
 
     @Test
-    fun check3_checkboxesAreOursAndToggleBySourceOffset() {
+    fun checkboxesAreOursAndToggleBySourceOffset() {
         var content by mutableStateOf("- [ ] first\n  - [X] second\n")
         rule.setContent {
             WritaTheme(darkTheme = false) {
@@ -122,7 +129,7 @@ class MarkdownSpikeTest {
     }
 
     @Test
-    fun check5_headingsAreExposedToScreenReaders() {
+    fun headingsAreExposedToScreenReaders() {
         show("# Title\n\nBody text\n\n## Section")
 
         rule.waitUntil(5_000) { rule.onAllNodes(isHeading()).fetchSemanticsNodes().size == 2 }
@@ -134,5 +141,55 @@ class MarkdownSpikeTest {
 
         rule.onNodeWithText("Hello", substring = true).assertExists()
         assertEquals(emptyList<String>(), opened)
+    }
+
+    private val checkboxes = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+
+    @Test
+    fun readOnlyCheckboxesStillStateTheirRoleAndState() {
+        rule.setContent { WritaTheme(darkTheme = false) { MarkdownText("- [ ] open\n- [X] done\n") } }
+        rule.waitUntil(5_000) { rule.onAllNodes(checkboxes).fetchSemanticsNodes().size == 2 }
+
+        rule.onAllNodes(checkboxes)[0].assertIsOff()
+        rule.onAllNodes(checkboxes)[1].assertIsOn()
+    }
+
+    private fun preview(content: String) {
+        rule.setContent {
+            WritaTheme(darkTheme = false) {
+                MarkdownPreview(content, Modifier.fillMaxSize().testTag("preview")) {
+                    item { Text("Header row") }
+                }
+            }
+        }
+    }
+
+    private val plainNotice =
+        InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.markdown_shown_as_plain_text)
+
+    @Test
+    fun previewShowsTheHeaderAndReachesTheEndOfALongNote() {
+        preview((1..2_000).joinToString("\n\n") { "Paragraph **$it**" })
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Paragraph 1")).fetchSemanticsNodes().isNotEmpty() }
+
+        rule.onNodeWithText("Header row").assertExists()
+        rule.onNodeWithTag("preview").performScrollToNode(hasText("Paragraph 2000"))
+        rule.onNodeWithText("Paragraph 2000").assertExists()
+    }
+
+    @Test
+    fun aNoteOverTheLengthLimitIsShownAsPlainText() {
+        preview("**start** " + "x".repeat(MarkdownLimits.MAX_FORMATTED_CHARS))
+
+        rule.onNodeWithText(plainNotice).assertExists()
+        rule.onNodeWithText("**start**", substring = true).assertExists()
+    }
+
+    @Test
+    fun aNoteWithOneHugeBlockIsShownAsPlainText() {
+        preview((1..3_000).joinToString("\n") { "- item $it" })
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText(plainNotice)).fetchSemanticsNodes().isNotEmpty() }
+
+        rule.onNodeWithText("Header row").assertExists()
     }
 }
