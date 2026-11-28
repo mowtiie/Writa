@@ -33,6 +33,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
@@ -461,15 +462,95 @@ class NotesScreenTest {
         assertTrue(calls.contains("refresh"))
     }
 
+    /** Drags a note a short way towards its start, slowly, so it stops open instead of going all the way. */
+    private fun swipeOpen(title: String) {
+        rule.onNodeWithText(title).performTouchInput {
+            val distance = with(density) { SHORT_SWIPE.toPx() }
+            swipeLeft(startX = right - 1f, endX = right - 1f - distance, durationMillis = 800)
+        }
+        rule.waitForIdle()
+    }
+
     @Test
-    fun swipingARowEitherWayMovesItToTheTrashWithUndo() {
+    fun aFullSwipeTowardsTheStartMovesTheNoteToTheTrashWithUndo() {
         show(stateWith(note(1), note(2)))
 
         rule.onNodeWithText("Note 1").performTouchInput { swipeLeft() }
-        rule.onNodeWithText("Note 2").performTouchInput { swipeRight() }
         rule.waitForIdle()
 
-        assertEquals(listOf("swipe:1", "swipe:2"), calls)
+        assertEquals(listOf("swipe:1"), calls)
+    }
+
+    @Test
+    fun swipingTowardsTheEndDoesNothing() {
+        show(stateWith(note(1)))
+
+        rule.onNodeWithText("Note 1").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+
+        assertTrue(calls.isEmpty())
+        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aShortSwipeRevealsPinArchiveAndTrash() {
+        show(stateWith(note(1)))
+
+        swipeOpen("Note 1")
+
+        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).assertIsDisplayed()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test
+    fun eachRevealedButtonDoesItsAction() {
+        show(stateWith(note(1), note(2), note(3)))
+
+        swipeOpen("Note 1")
+        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).performClick()
+        rule.waitForIdle()
+        swipeOpen("Note 2")
+        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).performClick()
+        rule.waitForIdle()
+        swipeOpen("Note 3")
+        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
+
+        assertEquals(listOf("pin:1:true", "archive:2", "swipe:3"), calls)
+    }
+
+    @Test
+    fun aButtonClosesTheNoteAgain() {
+        show(stateWith(note(1)))
+        swipeOpen("Note 1")
+
+        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).performClick()
+        rule.waitForIdle()
+
+        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(0)
+    }
+
+    @Test
+    fun tappingAnOpenNoteClosesItInsteadOfOpeningIt() {
+        show(stateWith(note(1)))
+        swipeOpen("Note 1")
+
+        rule.onNodeWithText("Note 1").performClick()
+        rule.waitForIdle()
+
+        assertTrue(calls.isEmpty())
+        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(0)
+    }
+
+    @Test
+    fun openingAnotherNoteClosesTheFirst() {
+        show(stateWith(note(1), note(2)))
+        swipeOpen("Note 1")
+
+        swipeOpen("Note 2")
+
+        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(1)
     }
 
     @Test
@@ -738,6 +819,7 @@ class NotesScreenTest {
     }
 
     private companion object {
+        val SHORT_SWIPE = 150.dp
         const val WAIT_MS = 10_000L
     }
 }

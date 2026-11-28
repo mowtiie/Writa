@@ -47,7 +47,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -56,7 +55,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +64,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -76,7 +73,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -106,6 +102,8 @@ import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.NoteListItem
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
+import com.mowtiie.writa.feature.notes.ui.RevealAction
+import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 
 /** Where the list can take the user. */
 class NotesNavigation(
@@ -500,6 +498,8 @@ private fun NoteList(
     val listState = rememberLazyListState()
     ScrollToTopWhenFirstItemChanges(listState, state.items.firstOrNull()?.key)
     val dates = remember { NoteDates() }
+    // Only one note is swiped open at a time: opening another closes it.
+    var openNote by remember { mutableStateOf<Long?>(null) }
 
     LazyColumn(
         state = listState,
@@ -511,7 +511,15 @@ private fun NoteList(
         val count = state.items.size
         itemsIndexed(state.items, key = { _, item -> item.key }) { index, item ->
             val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
-            SwipeableNote(item.note, dates, shapes, actions, navigation)
+            SwipeableNote(
+                note = item.note,
+                dates = dates,
+                shapes = shapes,
+                actions = actions,
+                navigation = navigation,
+                closeRequested = openNote != item.note.id,
+                onOpened = { openNote = item.note.id },
+            )
         }
     }
     when {
@@ -590,8 +598,9 @@ private fun SwipeableNote(
     shapes: ListItemShapes,
     actions: NotesActions,
     navigation: NotesNavigation,
+    closeRequested: Boolean,
+    onOpened: () -> Unit,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState()
     var menuOpen by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Confirm?>(null) }
 
@@ -602,33 +611,25 @@ private fun SwipeableNote(
     val discard = stringResource(R.string.notes_action_discard)
     val failed = note.syncState == SyncState.Failed
 
-    SwipeToDismissBox(
-        state = dismissState,
-        onDismiss = { actions.onSwipeDelete(note.id) },
-        backgroundContent = {
-            // Only drawn while the row is being swiped, and left out of the accessibility tree: the screen reader
-            // offers the same action on the row itself.
-            if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .clip(shapes.shape)
-                        .background(MaterialTheme.colorScheme.errorContainer)
-                        .padding(horizontal = 24.dp)
-                        .clearAndSetSemantics {},
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Text(trash, color = MaterialTheme.colorScheme.onErrorContainer)
-                }
-            }
-        },
-    ) {
+    SwipeToReveal(
+        actions =
+            listOf(
+                RevealAction(pin, R.drawable.ic_pin) { actions.onSetPinned(note.id, !note.pinned) },
+                RevealAction(archive, R.drawable.ic_archive) { actions.onArchive(note.id) },
+            ),
+        // A full swipe, or the filled button, moves the note to the trash with an Undo, as the swipe always did.
+        primary = RevealAction(trash, R.drawable.ic_delete) { actions.onSwipeDelete(note.id) },
+        closeRequested = closeRequested,
+        onOpened = onOpened,
+    ) { moved, close ->
         Box {
             NoteListItem(
                 note = note,
                 dates = dates,
-                shapes = shapes,
-                onClick = { navigation.onOpenNote(note.id) },
+                // While swiped, the note is rounded all round, as Material's swipe-to-reveal shows it.
+                shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
+                // A tap on a swiped-open note closes it rather than opening the note.
+                onClick = { if (moved) close() else navigation.onOpenNote(note.id) },
                 onLongClick = { menuOpen = true },
                 modifier =
                     Modifier
