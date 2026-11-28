@@ -95,6 +95,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
@@ -147,9 +148,10 @@ internal fun NoteCard(
                     )
                 }
             }
-            note.content?.takeIf { it.isNotEmpty() }?.let {
+            val snippet = remember(note.content) { note.content?.let(MarkdownPlain::snippet).orEmpty() }
+            if (snippet.isNotEmpty()) {
                 Text(
-                    text = it,
+                    text = snippet,
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Serif,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

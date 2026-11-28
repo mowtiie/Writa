@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -29,9 +31,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -56,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -65,8 +70,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
-import com.mowtiie.writa.core.ui.markdown.MarkdownText
-import com.mowtiie.writa.core.ui.markdown.TaskLists
+import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
@@ -138,8 +142,7 @@ fun EditorScreen(
 
     var showDiscard by rememberSaveable { mutableStateOf(false) }
     var showTrash by rememberSaveable { mutableStateOf(false) }
-    // Markdown spike: a plain switch until phase 2 brings the pager and side-by-side panes.
-    var preview by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(EditorMode.Write) }
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
     BackHandler(onBack = requestClose)
 
@@ -152,8 +155,6 @@ fun EditorScreen(
                 actions = actions,
                 onNavigateUp = requestClose,
                 onTrash = { showTrash = true },
-                preview = preview,
-                onPreviewToggle = { preview = !preview },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -162,9 +163,23 @@ fun EditorScreen(
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (state.load) {
-                EditorLoad.Loading -> LoadingNote()
-                EditorLoad.Unavailable -> UnavailableNote()
-                EditorLoad.Ready -> WithoutPersonalizedLearning { NoteForm(state, actions, preview) }
+                EditorLoad.Loading -> {
+                    LoadingNote()
+                }
+
+                EditorLoad.Unavailable -> {
+                    UnavailableNote()
+                }
+
+                EditorLoad.Ready -> {
+                    Column(Modifier.fillMaxSize()) {
+                        EditorModeTabs(mode, onSelect = { mode = it })
+                        when (mode) {
+                            EditorMode.Write -> WithoutPersonalizedLearning { NoteForm(state, actions) }
+                            EditorMode.Preview -> NotePreview(state)
+                        }
+                    }
+                }
             }
         }
     }
@@ -210,8 +225,6 @@ private fun EditorTopBar(
     actions: EditorActions,
     onNavigateUp: () -> Unit,
     onTrash: () -> Unit,
-    preview: Boolean,
-    onPreviewToggle: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -231,9 +244,6 @@ private fun EditorTopBar(
         },
         actions = {
             if (!editable) return@TopAppBar
-            TextButton(onClick = onPreviewToggle) {
-                Text(stringResource(if (preview) R.string.editor_mode_write else R.string.editor_mode_preview))
-            }
             IconButton(onClick = actions.onSave, enabled = !state.isSaving) {
                 Icon(
                     painterResource(R.drawable.ic_save),
@@ -284,7 +294,6 @@ private fun EditorTopBar(
 private fun NoteForm(
     state: EditorUiState,
     actions: EditorActions,
-    preview: Boolean,
 ) {
     val titleFocus = remember { FocusRequester() }
     LaunchedEffect(state.titleMissing) { if (state.titleMissing) titleFocus.requestFocus() }
@@ -307,15 +316,6 @@ private fun NoteForm(
                     .semantics { titleError?.let { error(it) } },
         )
         TagsSection(state, actions, Modifier.padding(top = 8.dp))
-        if (preview) {
-            val content = state.draft.content
-            MarkdownText(
-                content = content,
-                onTaskToggle = { offset -> TaskLists.toggle(content, offset)?.let(actions.onContentChange) },
-                modifier = Modifier.padding(top = 16.dp),
-            )
-            return@Column
-        }
         OutlinedTextField(
             value = state.draft.content,
             onValueChange = actions.onContentChange,
@@ -324,6 +324,75 @@ private fun NoteForm(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
         )
+    }
+}
+
+/** Whether the editor shows the fields or the formatted note. */
+enum class EditorMode(
+    val label: Int,
+) {
+    Write(R.string.editor_mode_write),
+    Preview(R.string.editor_mode_preview),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditorModeTabs(
+    mode: EditorMode,
+    onSelect: (EditorMode) -> Unit,
+) {
+    PrimaryTabRow(selectedTabIndex = mode.ordinal, containerColor = MaterialTheme.colorScheme.background) {
+        for (option in EditorMode.entries) {
+            Tab(
+                selected = option == mode,
+                onClick = { onSelect(option) },
+                text = { Text(stringResource(option.label)) },
+            )
+        }
+    }
+}
+
+/** The note as it reads once formatted. The title and tags scroll with it. */
+@Composable
+private fun NotePreview(state: EditorUiState) {
+    val draft = state.draft
+    MarkdownPreview(
+        content = draft.content,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        if (draft.title.isNotBlank()) {
+            item(contentType = "title") {
+                Text(
+                    text = draft.title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontFamily = FontFamily.Serif,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+        }
+        if (draft.tags.isNotEmpty()) {
+            item(contentType = "tags") {
+                Text(
+                    text = draft.tags.joinToString("  ") { "#$it" },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+        if (draft.content.isBlank()) {
+            item(contentType = "empty") {
+                Text(
+                    text = stringResource(R.string.editor_preview_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+        } else {
+            item(contentType = "gap") { Spacer(Modifier.height(8.dp)) }
+        }
     }
 }
 

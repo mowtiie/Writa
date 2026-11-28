@@ -61,6 +61,16 @@ class StateRestorationTest {
     }
 
     @Test
+    fun theEditorStaysInPreview() {
+        show { EditorScreen(EditorUiState(draft = NoteDraft("Note", "Formatted **text**")), EditorActions()) }
+        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Formatted text").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun theEditorsTrashQuestionIsStillAsked() {
         show { EditorScreen(EditorUiState(isNew = false, draft = NoteDraft("Note")), EditorActions()) }
         rule.onNodeWithContentDescription(text(R.string.editor_menu_delete)).performClick()
