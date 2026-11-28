@@ -4,7 +4,6 @@ import com.mowtiie.writa.core.network.ApiException
 import com.mowtiie.writa.core.network.ConnectionNotConfiguredException
 import com.mowtiie.writa.core.network.NotSignedInException
 import com.mowtiie.writa.core.network.SchemaOutdatedException
-import com.mowtiie.writa.feature.notes.cache.CacheUnavailableException
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.IOException
@@ -24,7 +23,6 @@ class RefreshFailureTest {
     fun noSignInOrConnectionIsUnavailable() {
         assertEquals(RefreshFailure.Unavailable, RefreshFailure.of(ConnectionNotConfiguredException()))
         assertEquals(RefreshFailure.Unavailable, RefreshFailure.of(NotSignedInException()))
-        assertEquals(RefreshFailure.Unavailable, RefreshFailure.of(CacheUnavailableException()))
     }
 
     @Test

@@ -76,7 +76,7 @@ class NoteListViewModelTest {
         fixture = NotesFixture(folder.root.resolve("backend").also { it.mkdirs() }, clock, cacheDispatcher = dispatcher)
         fixture.start()
         (server.dispatcher as QueueDispatcher).setFailFast(MockResponse().setResponseCode(503))
-        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock)
+        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock, fixture.ownerSource)
     }
 
     @After
@@ -129,7 +129,7 @@ class NoteListViewModelTest {
     )
 
     @Test
-    fun signingOutEndsTheSessionAndWipesTheSavedNotes() =
+    fun signingOutEndsTheSessionAndKeepsTheNotes() =
         runTest {
             seed(note(1))
             val viewModel = viewModel()
@@ -141,11 +141,9 @@ class NoteListViewModelTest {
                 withTimeout(WAIT_MS) { while (fixture.backend.sessionStore.current() != null) delay(POLL_MS) }
             }
             assertEquals(
-                emptyList<Note>(),
-                viewModel.state
-                    .first { it.items.isEmpty() }
-                    .items
-                    .map { it.note },
+                listOf(1L),
+                viewModel.state.value.items
+                    .map { it.note.id },
             )
         }
 

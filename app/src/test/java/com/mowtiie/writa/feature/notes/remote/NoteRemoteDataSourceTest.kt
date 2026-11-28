@@ -254,16 +254,6 @@ class NoteRemoteDataSourceTest {
         }
 
     @Test
-    fun bulkInsertNeverSendsDeletedAt() =
-        runTest {
-            server.enqueue(MockResponse().setResponseCode(201))
-
-            dataSource.insertAll(listOf(NoteInsert("t", "c", deletedAt = "2026-11-02T00:00:00Z")))
-
-            assertEquals(setOf("title", "content"), bodyArray(server.takeRequest()).single().jsonObject.keys)
-        }
-
-    @Test
     fun createPostsTheWholeNoteWithItsClientIdAndNeverAUserId() =
         runTest {
             server.enqueue(ok(rows(9)))
@@ -391,102 +381,6 @@ class NoteRemoteDataSourceTest {
         }
 
     @Test
-    fun insertAllSendsBatchesOf200AndReturnsTheCount() =
-        runTest {
-            repeat(3) { server.enqueue(MockResponse().setResponseCode(201)) }
-
-            val imported = dataSource.insertAll(List(450) { NoteInsert("n$it", "c") })
-
-            assertEquals(450, imported)
-            val sizes = List(3) { bodyArray(server.takeRequest()).size }
-            assertEquals(listOf(200, 200, 50), sizes)
-        }
-
-    @Test
-    fun insertAllAsksForAMinimalAnswerAndNeverSendsUserOrClientIds() =
-        runTest {
-            server.enqueue(MockResponse().setResponseCode(201))
-
-            dataSource.insertAll(listOf(NoteInsert("n", "c", clientId = "ignored")))
-
-            val request = server.takeRequest()
-            assertEquals("return=minimal", request.getHeader("Prefer"))
-            assertEquals(setOf("title", "content"), bodyArray(request).single().jsonObject.keys)
-        }
-
-    @Test
-    fun insertAllKeepsTheKeysOfEveryNoteInABatchIdentical() =
-        runTest {
-            server.enqueue(MockResponse().setResponseCode(201))
-
-            dataSource.insertAll(
-                listOf(
-                    NoteInsert("a", "c", pinned = true),
-                    NoteInsert("b", null, tags = listOf("x")),
-                    NoteInsert("c", "c", archived = true),
-                ),
-            )
-
-            val sent = bodyArray(server.takeRequest()).map { it.jsonObject }
-            val expectedKeys = setOf("title", "content", "pinned", "archived", "tags")
-            assertTrue(sent.all { it.keys == expectedKeys })
-            assertEquals(JsonNull, sent[1].getValue("content"))
-            assertFalse(sent[1].getValue("pinned").jsonPrimitive.boolean)
-        }
-
-    @Test
-    fun insertAllDecidesTheOptionalKeysPerBatch() =
-        runTest {
-            repeat(2) { server.enqueue(MockResponse().setResponseCode(201)) }
-            val pinnedFirst = NoteInsert("p", "c", pinned = true)
-            val plain = List(IMPORT_BATCH - 1) { NoteInsert("n$it", "c") }
-            val secondBatch = List(5) { NoteInsert("m$it", "c") }
-
-            dataSource.insertAll(listOf(pinnedFirst) + plain + secondBatch)
-
-            val first = bodyArray(server.takeRequest()).map { it.jsonObject.keys }.toSet()
-            val second = bodyArray(server.takeRequest()).map { it.jsonObject.keys }.toSet()
-            assertEquals(setOf(setOf("title", "content", "pinned")), first)
-            assertEquals(setOf(setOf("title", "content")), second)
-        }
-
-    @Test
-    fun insertAllWithNothingSendsNothing() =
-        runTest {
-            assertEquals(0, dataSource.insertAll(emptyList()))
-            assertEquals(0, server.requestCount)
-        }
-
-    @Test
-    fun aFailureAfterSomeBatchesIsAPartialImport() =
-        runTest {
-            server.enqueue(MockResponse().setResponseCode(201))
-            server.enqueue(MockResponse().setResponseCode(500).setBody("""{"message":"boom"}"""))
-
-            val error =
-                failureOf {
-                    dataSource.insertAll(
-                        List(450) { NoteInsert("n$it", "c") },
-                    )
-                } as PartialImportException
-
-            assertEquals(200, error.imported)
-            assertEquals(450, error.total)
-            assertEquals(500, (error.cause as ApiException).code)
-            assertEquals(2, server.requestCount)
-        }
-
-    @Test
-    fun aFailureOfTheFirstBatchIsNotPartial() =
-        runTest {
-            server.enqueue(MockResponse().setResponseCode(500))
-
-            val error = failureOf { dataSource.insertAll(List(450) { NoteInsert("n$it", "c") }) }
-
-            assertTrue(error is ApiException)
-        }
-
-    @Test
     fun anExpiredTokenIsRefreshedAndTheRequestRetried() =
         runTest {
             server.enqueue(MockResponse().setResponseCode(401))
@@ -552,6 +446,5 @@ class NoteRemoteDataSourceTest {
 
     private companion object {
         const val ANON_KEY = TestBackend.ANON_KEY
-        const val IMPORT_BATCH = NoteRemoteDataSource.IMPORT_BATCH_SIZE
     }
 }

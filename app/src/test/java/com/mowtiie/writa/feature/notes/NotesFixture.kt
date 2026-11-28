@@ -34,7 +34,11 @@ class NotesFixture(
     val dao = FakeNoteDao()
     val crypto = FakeNoteCrypto()
     val codec = NoteCodec(crypto, apiJson)
-    val owner = MutableStateFlow<String?>(OWNER)
+    val owner = MutableStateFlow(OWNER)
+    val ownerSource =
+        object : CacheOwnerSource {
+            override val owner = this@NotesFixture.owner
+        }
     val backend = TestBackend(folder)
     val server get() = backend.server
 
@@ -45,10 +49,7 @@ class NotesFixture(
             dao = dao,
             transactions = PassThroughTransactionRunner(),
             codec = codec,
-            ownerSource =
-                object : CacheOwnerSource {
-                    override val owner = this@NotesFixture.owner
-                },
+            ownerSource = ownerSource,
             clock = clock,
             clientIds = ClientIdGenerator { "local-${++clientIdCounter}" },
             defaultDispatcher = cacheDispatcher,

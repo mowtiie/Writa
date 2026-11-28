@@ -7,16 +7,17 @@ import com.mowtiie.writa.core.datastore.ConnectionStore
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.di.ApplicationScope
+import com.mowtiie.writa.core.security.SessionStore
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.attempt
-import com.mowtiie.writa.feature.notes.remote.PartialImportException
 import com.mowtiie.writa.feature.settings.backup.BackupNote
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.settings.backup.InvalidBackupException
 import com.mowtiie.writa.feature.settings.backup.UnsupportedBackupVersionException
+import com.mowtiie.writa.navigation.AuthState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -50,11 +52,6 @@ sealed interface SettingsMessage {
     data class ImportDone(
         val count: Int,
     ) : SettingsMessage
-
-    data class ImportPartial(
-        val imported: Int,
-        val total: Int,
-    ) : SettingsMessage
 }
 
 sealed interface SettingsEvent {
@@ -71,6 +68,8 @@ data class SettingsUiState(
     /** How many notes the chosen backup holds, while the user is asked whether to import them. */
     val importCount: Int? = null,
     val message: SettingsMessage? = null,
+    /** How far the user is with syncing: no server, a server but signed out, or signed in. */
+    val account: AuthState = AuthState.NotConfigured,
 )
 
 /**
@@ -89,6 +88,7 @@ class SettingsViewModel
         private val documents: DocumentOpener,
         private val auth: AuthRepository,
         private val connectionStore: ConnectionStore,
+        sessionStore: SessionStore,
         @ApplicationScope private val applicationScope: CoroutineScope,
     ) : ViewModel() {
         private val local = MutableStateFlow(Local())
@@ -97,9 +97,17 @@ class SettingsViewModel
         private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
         val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
+        private val account: Flow<AuthState> =
+            combine(connectionStore.connection, sessionStore.session, AuthState::of).distinctUntilChanged()
+
         val state: StateFlow<SettingsUiState> =
-            combine(settingsStore.settings, repository.observePendingCount(), local) { settings, pending, local ->
-                SettingsUiState(settings, pending, local.busy, local.importCount, local.message)
+            combine(
+                settingsStore.settings,
+                repository.observePendingCount(),
+                local,
+                account,
+            ) { settings, pending, local, account ->
+                SettingsUiState(settings, pending, local.busy, local.importCount, local.message, account)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
         fun onThemeChange(theme: Theme) = write { settingsStore.setTheme(theme) }
@@ -163,10 +171,10 @@ class SettingsViewModel
             local.update { it.copy(importCount = null) }
         }
 
+        /** Signs out and forgets the server. The notes stay on this device. */
         fun onChangeServer() {
             applicationScope.launch {
                 auth.signOut()
-                repository.clear()
                 connectionStore.clear()
             }
         }
@@ -206,8 +214,6 @@ class SettingsViewModel
                 SettingsMessage.ImportDone(backup.import(notes))
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: PartialImportException) {
-                SettingsMessage.ImportPartial(e.imported, e.total)
             } catch (_: Exception) {
                 SettingsMessage.ImportFailed
             }

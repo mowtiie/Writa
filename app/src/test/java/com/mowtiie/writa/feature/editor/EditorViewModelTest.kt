@@ -52,7 +52,7 @@ class EditorViewModelTest {
         fixture = NotesFixture(folder.root.resolve("backend").also { it.mkdirs() }, clock, cacheDispatcher = dispatcher)
         fixture.start()
         (fixture.server.dispatcher as QueueDispatcher).setFailFast(MockResponse().setResponseCode(503))
-        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock)
+        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock, fixture.ownerSource)
     }
 
     @After
@@ -275,7 +275,7 @@ class EditorViewModelTest {
         runTest {
             seed(note(7, "Seven"))
             val viewModel = open(7)
-            repository.clear()
+            fixture.dao.delete(7)
             viewModel.onTitleChange("Seven v2")
 
             viewModel.onSave()
@@ -295,7 +295,7 @@ class EditorViewModelTest {
         runTest {
             seed(note(7))
             val viewModel = open(7)
-            repository.clear()
+            fixture.dao.delete(7)
 
             viewModel.onTrash()
             advanceUntilIdle()

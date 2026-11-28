@@ -2,7 +2,7 @@ package com.mowtiie.writa.feature.settings.backup
 
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
-import com.mowtiie.writa.feature.notes.remote.NoteInsert
+import com.mowtiie.writa.feature.notes.cache.NewNote
 import java.io.IOException
 
 /** The file is not a backup: it is malformed, or has no notes array. */
@@ -72,21 +72,21 @@ object BackupRules {
     /** Trashed notes are not exported; archived ones are. */
     fun selectForExport(notes: List<Note>): List<Note> = notes.filterNot { it.isTrashed }
 
-    fun toBackupNote(note: Note): BackupNote =
-        BackupNote(
+    /** A backup note to create on this device. `createdAt` is informational, so the note is dated when it is imported. */
+    fun toNewNote(note: BackupNote): NewNote =
+        NewNote(
             title = note.title,
-            content = note.content.orEmpty(),
-            createdAt = note.createdAt.takeIf { it.isNotEmpty() },
+            content = note.content.ifEmpty { null },
             tags = note.tags,
             pinned = note.pinned,
             archived = note.archived,
         )
 
-    /** Import is a merge that always creates new notes, so the original creation time is not carried over. */
-    fun toInsert(note: BackupNote): NoteInsert =
-        NoteInsert(
+    fun toBackupNote(note: Note): BackupNote =
+        BackupNote(
             title = note.title,
-            content = note.content,
+            content = note.content.orEmpty(),
+            createdAt = note.createdAt.takeIf { it.isNotEmpty() },
             tags = note.tags,
             pinned = note.pinned,
             archived = note.archived,

@@ -83,7 +83,7 @@ class SettingsViewModelTest {
         fixture = NotesFixture(folder.root.resolve("backend").also { it.mkdirs() }, clock, cacheDispatcher = dispatcher)
         fixture.start()
         (server.dispatcher as QueueDispatcher).setFailFast(MockResponse().setResponseCode(503))
-        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock)
+        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock, fixture.ownerSource)
     }
 
     @After
@@ -107,7 +107,7 @@ class SettingsViewModelTest {
             )
         val settings = SettingsStore(testPreferences(dataStoreScope, File(folder.root, "settings.preferences_pb")))
         settingsStore = settings
-        val backup = BackupService(repository, fixture.backend.remote, codec, clock, dispatcher)
+        val backup = BackupService(repository, codec, clock, dispatcher)
         val viewModel =
             SettingsViewModel(
                 settings,
@@ -116,6 +116,7 @@ class SettingsViewModelTest {
                 documents,
                 auth,
                 fixture.backend.connectionStore,
+                fixture.backend.sessionStore,
                 fixture.scope,
             )
         backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.state.collect {} }
@@ -248,14 +249,12 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun confirmingAddsTheNotesAndRefreshes() =
+    fun confirmingAddsTheNotesToThisDevice() =
         runTest {
             codec.toRead = listOf(backupNote(1), backupNote(2))
             val viewModel = viewModel()
             viewModel.onImportFileChosen("content://backup")
             scheduler.advanceUntilIdle()
-            server.enqueue(MockResponse().setResponseCode(201))
-            server.enqueue(MockResponse().setResponseCode(200).setBody("[]"))
 
             viewModel.onImportConfirm()
             val state = viewModel.settledWithRealIo()
@@ -263,6 +262,7 @@ class SettingsViewModelTest {
             assertEquals(SettingsMessage.ImportDone(2), state.message)
             assertNull(state.importCount)
             assertNull(state.busy)
+            assertEquals(2, repository.observeActive().first().size)
         }
 
     @Test
@@ -327,9 +327,10 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun anImportTheServerRefusesIsReportedAsFailed() =
+    fun anImportIsKeptEvenWhenTheServerRefusesTheUpload() =
         runTest {
             codec.toRead = listOf(backupNote(1))
+            server.enqueue(MockResponse().setResponseCode(500))
             val viewModel = viewModel()
             viewModel.onImportFileChosen("content://backup")
             scheduler.advanceUntilIdle()
@@ -337,7 +338,8 @@ class SettingsViewModelTest {
             viewModel.onImportConfirm()
             val state = viewModel.settledWithRealIo()
 
-            assertEquals(SettingsMessage.ImportFailed, state.message)
+            assertEquals(SettingsMessage.ImportDone(1), state.message)
+            assertEquals(1, repository.observeActive().first().size)
         }
 
     @Test
@@ -355,7 +357,7 @@ class SettingsViewModelTest {
     // ---------------------------- change server ----------------------------
 
     @Test
-    fun changingTheServerSignsOutWipesTheNotesAndForgetsTheConnection() =
+    fun changingTheServerSignsOutForgetsTheConnectionAndKeepsTheNotes() =
         runTest {
             seed(note(1))
             val viewModel = viewModel()
@@ -366,8 +368,7 @@ class SettingsViewModelTest {
                 withTimeout(WAIT_MS) { while (fixture.backend.connectionStore.current() != null) delay(POLL_MS) }
             }
             assertNull(fixture.backend.sessionStore.current())
-            assertTrue(repository.observeActive().first().isEmpty())
-            assertFalse(fixture.backend.connectionStore.current() != null)
+            assertEquals(listOf(1L), repository.observeActive().first().map { it.id })
         }
 
     /** The settings file is written on a real IO thread, so wait for the state to show the change. */

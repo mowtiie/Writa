@@ -1,7 +1,9 @@
 package com.mowtiie.writa.feature.notes
 
 import app.cash.turbine.test
+import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
+import com.mowtiie.writa.feature.notes.cache.NewNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -47,7 +49,7 @@ class NoteRepositoryTest {
         fixture = NotesFixture(folder.root, clock).also { it.start() }
         // Uploads that the tests do not script fail quickly instead of waiting for an answer that never comes.
         (server.dispatcher as QueueDispatcher).setFailFast(MockResponse().setResponseCode(503))
-        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock)
+        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock, fixture.ownerSource)
     }
 
     @After
@@ -305,13 +307,24 @@ class NoteRepositoryTest {
     }
 
     @Test
-    fun aSignedOutCacheMakesTheRefreshUnavailable() {
-        fixture.owner.value = null
-        server.enqueue(list(row(1)))
+    fun withoutAnAccountARefreshDoesNothingAndAsksTheServerNothing() {
+        fixture.owner.value = CacheOwner.LOCAL
+        seedSynced(1)
 
         refresh()
 
-        assertEquals(RefreshState.Failed(RefreshFailure.Unavailable), repository.refreshState.value)
+        assertEquals(RefreshState.Idle, repository.refreshState.value)
+        assertEquals(listOf(1L), active().map { it.id })
+        assertNull(server.takeRequest(SHORT_WAIT_MS, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun syncingFollowsWhetherSomeoneIsSignedIn() {
+        assertTrue(runBlocking { repository.isSyncing.first() })
+
+        fixture.owner.value = CacheOwner.LOCAL
+
+        assertFalse(runBlocking { repository.isSyncing.first() })
     }
 
     @Test
@@ -591,14 +604,42 @@ class NoteRepositoryTest {
     }
 
     @Test
-    fun clearForgetsEverythingIncludingUnsentChanges() {
+    fun signingOutKeepsEveryNoteIncludingUnsentOnes() {
         seedSynced(1)
-        runBlocking { repository.create("t", null, emptyList(), pinned = false) }
+        val created = runBlocking { repository.create("t", null, emptyList(), pinned = false) }
 
-        runBlocking { repository.clear() }
+        fixture.owner.value = CacheOwner.LOCAL
 
-        assertTrue(active().isEmpty())
-        assertEquals(0, runBlocking { repository.observePendingCount().first() })
+        assertEquals(setOf(1L, created.id), active().map { it.id }.toSet())
+    }
+
+    @Test
+    fun importedNotesAreKeptHereInTheirOrderAndUploaded() {
+        val created =
+            runBlocking {
+                repository.createAll(
+                    listOf(
+                        NewNote("First", "one", listOf("a"), pinned = true, archived = false),
+                        NewNote("Second", null, emptyList(), pinned = false, archived = true),
+                    ),
+                )
+            }
+
+        assertEquals(2, created)
+        assertEquals(listOf("First"), active().map { it.title })
+        assertEquals(listOf("Second"), archived().map { it.title })
+        assertEquals("POST", awaitRequest().method)
+    }
+
+    @Test
+    fun importingWithoutAnAccountWorksOffline() {
+        fixture.owner.value = CacheOwner.LOCAL
+
+        val created = runBlocking { repository.createAll(listOf(NewNote("Offline", null, emptyList(), false, false))) }
+
+        assertEquals(1, created)
+        assertEquals(listOf("Offline"), active().map { it.title })
+        assertNull(server.takeRequest(SHORT_WAIT_MS, TimeUnit.MILLISECONDS))
     }
 
     private companion object {

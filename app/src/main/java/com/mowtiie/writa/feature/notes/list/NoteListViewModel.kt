@@ -58,6 +58,8 @@ data class NoteListUiState(
     val schemaOutdated: Boolean = false,
     val pendingDelete: PendingDelete? = null,
     val message: NoteListMessage? = null,
+    /** Someone is signed in, so there is something to refresh and an account to sign out of. */
+    val isSyncing: Boolean = false,
 )
 
 /**
@@ -126,7 +128,13 @@ class NoteListViewModel
                 }.distinctUntilChanged()
 
         private val sync: Flow<Sync> =
-            combine(repository.refreshState, repository.observePendingCount(), schemaOutdated, ::Sync)
+            combine(
+                repository.refreshState,
+                repository.observePendingCount(),
+                schemaOutdated,
+                repository.isSyncing,
+                ::Sync,
+            )
 
         val state: StateFlow<NoteListUiState> =
             combine(listing, chrome, sync) { listing, chrome, sync ->
@@ -153,6 +161,7 @@ class NoteListViewModel
                     schemaOutdated = sync.schemaOutdated,
                     pendingDelete = listing.pendingDelete,
                     message = chrome.message,
+                    isSyncing = sync.isSyncing,
                 )
             }.stateIn(
                 viewModelScope,
@@ -161,7 +170,11 @@ class NoteListViewModel
             )
 
         init {
-            refresh()
+            // Refresh on opening, and again whenever someone signs in: the notes made on this device upload, and the
+            // account's notes come down. Without an account a refresh does nothing.
+            viewModelScope.launch {
+                repository.isSyncing.distinctUntilChanged().collect { syncing -> if (syncing) repository.refresh() }
+            }
             viewModelScope.launch {
                 indexed.map { it.tagKeys }.distinctUntilChanged().collect { existing -> pruneSelection(existing) }
             }
@@ -243,10 +256,8 @@ class NoteListViewModel
         /** Ends the session and wipes the saved notes; a note still waiting out its undo period is not trashed. */
         fun signOut() {
             onUndo()
-            applicationScope.launch {
-                auth.signOut()
-                repository.clear()
-            }
+            // The notes stay on this device; see NoteCache.verify.
+            applicationScope.launch { auth.signOut() }
         }
 
         private fun commitPendingDelete() {
@@ -333,6 +344,7 @@ class NoteListViewModel
             val refresh: RefreshState,
             val pendingChanges: Int,
             val schemaOutdated: Boolean,
+            val isSyncing: Boolean,
         )
 
         private class Visible(

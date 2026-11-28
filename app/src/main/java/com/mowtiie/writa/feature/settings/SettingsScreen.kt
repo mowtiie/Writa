@@ -61,6 +61,8 @@ import com.mowtiie.writa.core.ui.PreferenceMinHeight
 import com.mowtiie.writa.core.ui.PreferenceRow
 import com.mowtiie.writa.core.ui.SwitchPreference
 import com.mowtiie.writa.core.ui.theme.Contrast
+import com.mowtiie.writa.navigation.AuthState
+import com.mowtiie.writa.navigation.SettingsNavigation
 
 /** What the user can do on the settings screen. */
 class SettingsActions(
@@ -74,12 +76,14 @@ class SettingsActions(
     val onImportConfirm: () -> Unit = {},
     val onImportDismiss: () -> Unit = {},
     val onChangeServer: () -> Unit = {},
+    val onConnectServer: () -> Unit = {},
+    val onSignIn: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
 )
 
 @Composable
 fun SettingsDestination(
-    onBack: () -> Unit,
+    navigation: SettingsNavigation,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -97,7 +101,7 @@ fun SettingsDestination(
         }
     }
     val actions =
-        remember(viewModel, importFile) {
+        remember(viewModel, importFile, navigation) {
             SettingsActions(
                 onThemeChange = viewModel::onThemeChange,
                 onContrastChange = viewModel::onContrastChange,
@@ -109,6 +113,8 @@ fun SettingsDestination(
                 onImportConfirm = viewModel::onImportConfirm,
                 onImportDismiss = viewModel::onImportDismiss,
                 onChangeServer = viewModel::onChangeServer,
+                onConnectServer = navigation.onConnectServer,
+                onSignIn = navigation.onSignIn,
                 onMessageShown = viewModel::onMessageShown,
             )
         }
@@ -116,7 +122,7 @@ fun SettingsDestination(
         state = state,
         actions = actions,
         dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-        onBack = onBack,
+        onBack = navigation.onBack,
     )
 }
 
@@ -208,11 +214,26 @@ fun SettingsScreen(
             )
 
             PreferenceCategory(R.string.settings_configuration)
-            PreferenceRow(
-                title = stringResource(R.string.settings_change_server),
-                summary = stringResource(R.string.settings_change_server_summary),
-                onClick = { dialog = SettingsDialog.ChangeServer },
-            )
+            if (state.account == AuthState.NotConfigured) {
+                PreferenceRow(
+                    title = stringResource(R.string.settings_connect_server),
+                    summary = stringResource(R.string.settings_connect_server_summary),
+                    onClick = actions.onConnectServer,
+                )
+            } else {
+                if (state.account == AuthState.SignedOut) {
+                    PreferenceRow(
+                        title = stringResource(R.string.settings_sign_in),
+                        summary = stringResource(R.string.settings_sign_in_summary),
+                        onClick = actions.onSignIn,
+                    )
+                }
+                PreferenceRow(
+                    title = stringResource(R.string.settings_change_server),
+                    summary = stringResource(R.string.settings_change_server_summary),
+                    onClick = { dialog = SettingsDialog.ChangeServer },
+                )
+            }
         }
     }
 
@@ -239,7 +260,8 @@ fun SettingsScreen(
 
         SettingsDialog.ChangeServer -> {
             ChangeServerDialog(
-                unsentChanges = state.pendingChanges,
+                // Only a signed-in account has changes waiting for it.
+                unsentChanges = if (state.account == AuthState.SignedIn) state.pendingChanges else 0,
                 onConfirm = {
                     dialog = null
                     actions.onChangeServer()
@@ -397,10 +419,6 @@ private fun messageText(message: SettingsMessage): String =
 
         is SettingsMessage.ImportDone -> {
             pluralStringResource(R.plurals.settings_import_done, message.count, message.count)
-        }
-
-        is SettingsMessage.ImportPartial -> {
-            stringResource(R.string.settings_import_partial, message.imported, message.total)
         }
     }
 

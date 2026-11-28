@@ -13,6 +13,9 @@ enum class SyncState {
 
     /** The server refused the upload; the note waits for the user. */
     Failed,
+
+    /** Nobody is signed in: the note is kept on this device and nothing is waiting to upload. */
+    Local,
 }
 
 data class Note(

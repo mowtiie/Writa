@@ -6,17 +6,13 @@ import com.mowtiie.writa.core.security.SessionStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Nobody is signed in on a configured server, so there is no cache to read or write. */
-class CacheUnavailableException : IOException("The note cache is not available")
-
-/** The account and server the cache currently belongs to, or null when nobody is signed in. */
+/** Who the cache currently belongs to: an account on a server, or [CacheOwner.LOCAL] when nobody is signed in. */
 interface CacheOwnerSource {
-    val owner: Flow<String?>
+    val owner: Flow<String>
 }
 
 @Singleton
@@ -26,12 +22,21 @@ class SessionCacheOwnerSource
         connectionStore: ConnectionStore,
         sessionStore: SessionStore,
     ) : CacheOwnerSource {
-        override val owner: Flow<String?> =
+        override val owner: Flow<String> =
             combine(connectionStore.connection, sessionStore.session) { connection, session ->
                 val email = session?.email
-                if (connection == null || email == null) null else CacheOwner.of(connection.baseUrl, email)
+                if (connection == null || email == null) CacheOwner.LOCAL else CacheOwner.of(connection.baseUrl, email)
             }.distinctUntilChanged()
     }
+
+/** A note to create on this device, for example from a backup. */
+data class NewNote(
+    val title: String,
+    val content: String?,
+    val tags: List<String>,
+    val pinned: Boolean,
+    val archived: Boolean,
+)
 
 fun interface ClientIdGenerator {
     fun next(): String

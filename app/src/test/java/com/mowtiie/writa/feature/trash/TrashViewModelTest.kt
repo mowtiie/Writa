@@ -51,7 +51,7 @@ class TrashViewModelTest {
         fixture = NotesFixture(folder.root.resolve("backend").also { it.mkdirs() }, clock, cacheDispatcher = dispatcher)
         fixture.start()
         (fixture.server.dispatcher as QueueDispatcher).setFailFast(MockResponse().setResponseCode(503))
-        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock)
+        repository = NoteRepository(fixture.cache, fixture.backend.remote, fixture.engine, clock, fixture.ownerSource)
     }
 
     @After

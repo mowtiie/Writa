@@ -25,30 +25,38 @@ class ArchiveNavigation(
     val onBack: () -> Unit,
 )
 
+/** Where the settings can lead. */
+class SettingsNavigation(
+    val onBack: () -> Unit,
+    /** Connecting a server, the first step towards backing up and syncing the notes. */
+    val onConnectServer: () -> Unit,
+    val onSignIn: () -> Unit,
+)
+
 /**
- * The one navigation graph. The screen the user is on follows [authState], so no screen checks the session or
- * navigates after signing in or saving the server: those change the state, and the graph follows. Nothing is drawn
- * until the state is known.
+ * The one navigation graph. The app always starts on the notes: they are kept on this device, and a server is only
+ * needed to back them up and sync them. Connecting one and signing in are reached from the settings, and the graph
+ * follows [authState] from there: saving the server moves on to signing in, and signing in returns to where the user
+ * came from. Nothing is drawn until the state is known.
  */
 @Composable
 fun WritaNavHost(
     authState: AuthState?,
-    setup: @Composable () -> Unit = { SetupDestination() },
-    login: @Composable () -> Unit = { LoginDestination() },
+    setup: @Composable (onBack: () -> Unit) -> Unit = { SetupDestination(onBack = it) },
+    login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onBack) },
     trash: @Composable (onBack: () -> Unit) -> Unit = { TrashDestination(onBack = it) },
-    settings: @Composable (onBack: () -> Unit) -> Unit = { SettingsDestination(onBack = it) },
+    settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
     about: @Composable (onBack: () -> Unit) -> Unit = { AboutDestination(onBack = it) },
 ) {
     if (authState == null) return
 
     val navController = rememberNavController()
-    val startRoute = remember { authState.route }
-    NavHost(navController = navController, startDestination = startRoute) {
-        composable<SetupRoute> { setup() }
-        composable<LoginRoute> { login() }
+    NavHost(navController = navController, startDestination = NotesRoute) {
+        composable<SetupRoute> { setup { navController.popBackStack() } }
+        composable<LoginRoute> { login { navController.popBackStack() } }
         composable<NotesRoute> {
             notes(
                 NotesNavigation(
@@ -71,19 +79,39 @@ fun WritaNavHost(
             )
         }
         composable<TrashRoute> { trash { navController.popBackStack() } }
-        composable<SettingsRoute> { settings { navController.popBackStack() } }
+        composable<SettingsRoute> {
+            settings(
+                SettingsNavigation(
+                    onBack = { navController.popBackStack() },
+                    onConnectServer = { navController.navigate(SetupRoute) { launchSingleTop = true } },
+                    onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
+                ),
+            )
+        }
         composable<AboutRoute> { about { navController.popBackStack() } }
     }
-    LaunchedEffect(authState) { navController.show(authState) }
+    LaunchedEffect(authState) { navController.follow(authState) }
 }
 
-/** Moves to the start of [state] unless the screen already showing belongs to it, as it does after a recreation. */
-private fun NavController.show(state: AuthState) {
-    val target = state.route
-    val showing = currentDestination
-    if (showing != null && state.screens.any { showing.hasRoute(it) }) return
-    navigate(target) {
-        popUpTo(graph.id) { inclusive = true }
-        launchSingleTop = true
+/**
+ * Moves on from the setup and sign-in screens when [state] says their step is done, and back to setup when the server
+ * is forgotten while signing in. Every other screen stays as it is: the notes do not depend on an account.
+ */
+private fun NavController.follow(state: AuthState) {
+    val showing = currentDestination ?: return
+    when {
+        showing.hasRoute(SetupRoute::class) && state != AuthState.NotConfigured -> {
+            // The server was saved: signing in is next, and Back skips the finished setup.
+            navigate(LoginRoute) { popUpTo<SetupRoute> { inclusive = true } }
+        }
+
+        showing.hasRoute(LoginRoute::class) && state == AuthState.SignedIn -> {
+            popBackStack()
+        }
+
+        showing.hasRoute(LoginRoute::class) && state == AuthState.NotConfigured -> {
+            // "Change server" on the sign-in screen.
+            navigate(SetupRoute) { popUpTo<LoginRoute> { inclusive = true } }
+        }
     }
 }
