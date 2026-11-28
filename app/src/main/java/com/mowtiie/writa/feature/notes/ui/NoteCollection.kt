@@ -1,7 +1,6 @@
 package com.mowtiie.writa.feature.notes.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -118,21 +119,23 @@ internal fun NoteCollection(
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding =
+                    PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 16.dp),
+                // One segmented group, as on the notes list.
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(notes, key = { it.id }) { note ->
+                itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val actions = actionsFor(note)
-                    NoteCard(
+                    NoteListItem(
                         note = note,
                         dates = dates,
+                        shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
+                        onClick = { if (onOpen != null) onOpen(note) else menuFor = note },
+                        onLongClick = { menuFor = note },
                         modifier =
                             Modifier
-                                .combinedClickable(
-                                    onClick = { if (onOpen != null) onOpen(note) else menuFor = note },
-                                    onLongClick = { menuFor = note },
-                                ).semantics {
+                                .semantics {
                                     customActions =
                                         actions.map { action ->
                                             CustomAccessibilityAction(action.label) {

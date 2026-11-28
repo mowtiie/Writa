@@ -36,10 +36,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -120,80 +123,107 @@ internal fun ConfirmDialog(
     )
 }
 
+/**
+ * A note in a list, as a Material segmented list item: its tags as the overline, its title as the headline, and a
+ * short preview with its date and sync state as supporting text, so it never takes more than three lines below the
+ * title. A pinned note ends with a pin. Tapping calls [onClick]; a long press calls [onLongClick].
+ *
+ * [shapes] come from [ListItemDefaults.segmentedShapes], so the notes on a screen read as one group.
+ */
 @Composable
-internal fun NoteCard(
+internal fun NoteListItem(
     note: Note,
     dates: NoteDates,
+    shapes: ListItemShapes,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    OutlinedCard(
-        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    val renderMarkdown = LocalRenderMarkdown.current
+    val snippet =
+        remember(note.content, renderMarkdown) {
+            val content = note.content.orEmpty()
+            if (renderMarkdown) MarkdownPlain.snippet(content) else content
+        }
+    SegmentedListItem(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = stringResource(R.string.notes_actions),
+        shapes = shapes,
+        colors = noteListItemColors(),
         modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        overlineContent =
+            if (note.tags.isNotEmpty()) {
+                {
+                    Text(
+                        text = tagsLine(note.tags),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                null
+            },
+        supportingContent = {
+            Column {
+                if (snippet.isNotEmpty()) {
+                    Text(
+                        text = snippet,
+                        fontFamily = FontFamily.Serif,
+                        maxLines = SNIPPET_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
-                    text = note.title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = FontFamily.Serif,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    text = footerOf(note, dates),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
-                if (note.pinned) {
+            }
+        },
+        trailingContent =
+            if (note.pinned) {
+                {
                     Icon(
                         painter = painterResource(R.drawable.ic_pin),
                         contentDescription = stringResource(R.string.notes_pinned),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp).size(20.dp),
+                        modifier = Modifier.size(PinSize),
                     )
                 }
-            }
-            val renderMarkdown = LocalRenderMarkdown.current
-            val snippet =
-                remember(note.content, renderMarkdown) {
-                    val content = note.content.orEmpty()
-                    if (renderMarkdown) MarkdownPlain.snippet(content) else content
-                }
-            if (snippet.isNotEmpty()) {
-                Text(
-                    text = snippet,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = FontFamily.Serif,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
-            if (note.tags.isNotEmpty()) {
-                Text(
-                    text = tagsLine(note.tags),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-            Text(
-                text = footerOf(note, dates),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+            } else {
+                null
+            },
+    ) {
+        Text(
+            text = note.title,
+            fontFamily = FontFamily.Serif,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
+/** Filled rows that stand out from the screen's background, like the groups in the settings. */
+@Composable
+internal fun noteListItemColors() =
+    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+
+/** The space between a list of notes and the screen's edges, as in the settings. */
+internal val NoteListMargin = 16.dp
+
+private const val SNIPPET_LINES = 2
+
+private val PinSize = 20.dp
+
 @Composable
 private fun tagsLine(tags: List<String>): String {
-    val shown = tags.take(MAX_TAGS_ON_CARD).joinToString("  ") { "#$it" }
-    val hidden = tags.size - MAX_TAGS_ON_CARD
+    val shown = tags.take(MAX_TAGS_SHOWN).joinToString("  ") { "#$it" }
+    val hidden = tags.size - MAX_TAGS_SHOWN
     return if (hidden > 0) "$shown  ${stringResource(R.string.notes_more_tags, hidden)}" else shown
 }
 
-private const val MAX_TAGS_ON_CARD = 3
+private const val MAX_TAGS_SHOWN = 3
 
 @Composable
 private fun footerOf(
