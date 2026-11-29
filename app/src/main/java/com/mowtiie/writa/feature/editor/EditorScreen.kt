@@ -97,6 +97,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
@@ -268,7 +269,7 @@ private fun EditorTopBar(
     TopAppBar(
         title = {
             val title = if (state.isNew) R.string.editor_title_new else R.string.editor_title_edit
-            Text(stringResource(title), modifier = Modifier.semantics { heading() })
+            TopBarTitle(stringResource(title))
         },
         navigationIcon = {
             IconButton(onClick = onNavigateUp) {

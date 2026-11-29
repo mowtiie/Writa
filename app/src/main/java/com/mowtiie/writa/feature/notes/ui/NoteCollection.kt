@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
 
@@ -101,7 +102,7 @@ internal fun NoteCollection(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(title, modifier = Modifier.semantics { heading() }) },
+                title = { TopBarTitle(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
