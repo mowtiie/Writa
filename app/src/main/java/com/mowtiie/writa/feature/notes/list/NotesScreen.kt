@@ -262,13 +262,15 @@ private fun NotesTopBar(
     )
 }
 
+/** A top bar that is a search field, with ← to close it; also used by the Tags screen with its own [hint]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchTopBar(
+internal fun SearchTopBar(
     search: String,
     onChange: (String) -> Unit,
     onClose: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
+    hint: String = stringResource(R.string.notes_search_hint),
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -292,7 +294,7 @@ private fun SearchTopBar(
                         field = it
                         if (it.text != search) onChange(it.text)
                     },
-                    placeholder = { Text(stringResource(R.string.notes_search_hint)) },
+                    placeholder = { Text(hint) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {}),
