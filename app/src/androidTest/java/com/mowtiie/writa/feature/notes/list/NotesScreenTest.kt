@@ -88,6 +88,7 @@ class NotesScreenTest {
             onOpenNote = { calls += "open:$it" },
             onCreateNote = { calls += "create" },
             onOpenDrawer = { calls += "drawer" },
+            onBack = { calls += "back" },
         )
 
     // Most of these tests are about a signed-in user; the ones without an account say so.
@@ -351,6 +352,16 @@ class NotesScreenTest {
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         rule.onNode(hasText(text(R.string.notes_tag_title, "home"), substring = false) and heading).assertIsDisplayed()
         rule.onAllNodesWithText(text(R.string.app_name)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aTagViewLeadsBackInsteadOfOpeningTheDrawer() {
+        show(stateWith(note(1, tags = listOf("home"))).copy(tag = "home"))
+
+        rule.onAllNodesWithContentDescription(text(R.string.drawer_open)).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+
+        assertEquals(listOf("back"), calls)
     }
 
     @Test
