@@ -49,13 +49,15 @@ fun DrawerButton(
             }
         }
     }
-    IconButton(
+    val label = stringResource(R.string.drawer_open)
+    TooltipIconButton(
+        label = label,
         onClick = {
             opened = true
             onClick()
         },
         modifier = modifier.focusRequester(focus),
     ) {
-        Icon(painterResource(R.drawable.ic_menu), contentDescription = stringResource(R.string.drawer_open))
+        Icon(painterResource(R.drawable.ic_menu), contentDescription = label)
     }
 }

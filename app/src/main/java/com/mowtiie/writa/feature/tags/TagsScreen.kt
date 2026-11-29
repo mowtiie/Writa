@@ -53,6 +53,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
@@ -137,17 +138,13 @@ fun TagsScreen(
                         title = { TopBarTitle(stringResource(R.string.tags_title)) },
                         navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                         actions = {
-                            IconButton(onClick = actions.onSearchOpen) {
-                                Icon(
-                                    painterResource(R.drawable.ic_search),
-                                    contentDescription = stringResource(R.string.notes_menu_search),
-                                )
+                            val search = stringResource(R.string.notes_menu_search)
+                            TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
+                                Icon(painterResource(R.drawable.ic_search), contentDescription = search)
                             }
-                            IconButton(onClick = { showSort = true }) {
-                                Icon(
-                                    painterResource(R.drawable.ic_sort),
-                                    contentDescription = stringResource(R.string.notes_menu_sort),
-                                )
+                            val sort = stringResource(R.string.notes_menu_sort)
+                            TooltipIconButton(label = sort, onClick = { showSort = true }) {
+                                Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
                             }
                         },
                         scrollBehavior = scrollBehavior,

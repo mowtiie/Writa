@@ -18,7 +18,12 @@ fun NavigateUpButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
+    val label = stringResource(R.string.navigate_up)
+    TooltipIconButton(
+        label = label,
+        onClick = onClick,
+        modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = label)
     }
 }

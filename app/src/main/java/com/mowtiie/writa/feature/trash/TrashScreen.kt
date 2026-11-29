@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
@@ -82,8 +83,9 @@ fun TrashScreen(
         topBarActions = {
             // The menu shares a box with its button so it opens under ⋮.
             Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
+                val more = stringResource(R.string.notes_menu_more)
+                TooltipIconButton(label = more, onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = more)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
