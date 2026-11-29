@@ -346,27 +346,30 @@ private fun EditorTopBar(
                     )
                 }
             }
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.editor_menu_tags)) },
-                    onClick = {
-                        menuOpen = false
-                        onOpenTags()
-                    },
-                )
-                // Only a saved note can be archived.
-                if (!state.isNew) {
+            // The menu shares a box with its button so it opens under ⋮, not at the start of the actions.
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(archiveToggleLabel(state.archived))) },
-                        enabled = !state.isSaving,
+                        text = { Text(stringResource(R.string.editor_menu_tags)) },
                         onClick = {
                             menuOpen = false
-                            actions.onArchiveToggle()
+                            onOpenTags()
                         },
                     )
+                    // Only a saved note can be archived.
+                    if (!state.isNew) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(archiveToggleLabel(state.archived))) },
+                            enabled = !state.isSaving,
+                            onClick = {
+                                menuOpen = false
+                                actions.onArchiveToggle()
+                            },
+                        )
+                    }
                 }
             }
         },

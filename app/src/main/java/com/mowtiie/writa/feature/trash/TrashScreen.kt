@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.trash
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -79,18 +80,21 @@ fun TrashScreen(
             )
         },
         topBarActions = {
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.trash_menu_empty)) },
-                    enabled = state.notes.isNotEmpty(),
-                    onClick = {
-                        menuOpen = false
-                        confirmEmpty = true
-                    },
-                )
+            // The menu shares a box with its button so it opens under ⋮.
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.trash_menu_empty)) },
+                        enabled = state.notes.isNotEmpty(),
+                        onClick = {
+                            menuOpen = false
+                            confirmEmpty = true
+                        },
+                    )
+                }
             }
         },
     )
