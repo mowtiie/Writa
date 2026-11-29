@@ -96,6 +96,79 @@ class EditorViewModelTest {
             assertFalse(viewModel.state.value.hasUnsavedChanges)
         }
 
+    // ---------------------------- a new note from a tag view ----------------------------
+
+    private fun fromTag(tag: String) =
+        SavedStateHandle(mapOf(EditorRoute.NOTE_ID_KEY to EditorRoute.NEW_NOTE, EditorRoute.TAG_KEY to tag))
+
+    @Test
+    fun aNewNoteFromATagViewStartsWithTheTagAndNothingToDiscard() =
+        runTest {
+            val viewModel = newNote(fromTag("home"))
+
+            assertEquals(listOf("home"), viewModel.state.value.draft.tags)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+        }
+
+    @Test
+    fun savingANoteFromATagViewKeepsTheTag() =
+        runTest {
+            val viewModel = newNote(fromTag("home"))
+            viewModel.onTitleChange("Groceries")
+
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.closed())
+            assertEquals(
+                listOf("home"),
+                repository
+                    .observeActive()
+                    .first()
+                    .single()
+                    .tags,
+            )
+        }
+
+    @Test
+    fun theStartingTagCanBeRemovedAndThatIsAChange() =
+        runTest {
+            val viewModel = newNote(fromTag("home"))
+
+            viewModel.onTagToggle("home")
+
+            assertTrue(
+                viewModel.state.value.draft.tags
+                    .isEmpty(),
+            )
+            assertTrue(viewModel.state.value.hasUnsavedChanges)
+        }
+
+    @Test
+    fun theStartingTagSurvivesTheProcessBeingKilledAfterAnEdit() =
+        runTest {
+            val saved = fromTag("home")
+            newNote(saved).onTitleChange("Draft")
+
+            val restored = newNote(saved)
+
+            assertEquals(listOf("home"), restored.state.value.draft.tags)
+            assertEquals("Draft", restored.state.value.draft.title)
+            assertTrue(restored.state.value.hasUnsavedChanges)
+        }
+
+    @Test
+    fun anExistingNoteIgnoresATag() =
+        runTest {
+            seed(note(7, tags = listOf("work")))
+
+            val viewModel =
+                open(7, SavedStateHandle(mapOf(EditorRoute.NOTE_ID_KEY to 7L, EditorRoute.TAG_KEY to "home")))
+
+            assertEquals(listOf("work"), viewModel.state.value.draft.tags)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+        }
+
     @Test
     fun savingANewNoteCreatesItAndClosesTheScreen() =
         runTest {

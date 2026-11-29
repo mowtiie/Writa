@@ -124,8 +124,10 @@ class WritaNavHostTest {
                     }
                 },
                 editor = { onClose ->
+                    val startTag = viewModel<TagProbe>().handle.get<String>(EditorRoute.TAG_KEY)
                     Column {
                         Text("editor", Modifier.testTag(EDITOR))
+                        Text("starts:${startTag ?: "untagged"}", Modifier.testTag(STARTS_WITH))
                         Button(onClick = onClose, modifier = Modifier.testTag(CLOSE_EDITOR)) { Text("close") }
                     }
                 },
@@ -591,7 +593,40 @@ class WritaNavHostTest {
         assertShowing("home")
     }
 
+    @Test
+    fun aNewNoteFromATagViewStartsWithTheTagAndClosingReturnsToTheView() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+
+        rule.onNodeWithTag(NEW_NOTE).performClick()
+        assertOnly(EDITOR)
+        rule.onNodeWithTag(STARTS_WITH).assertTextEquals("starts:home")
+
+        rule.onNodeWithTag(CLOSE_EDITOR).performClick()
+        assertShowing("home")
+    }
+
+    @Test
+    fun aNewNoteFromAllNotesStartsUntagged() {
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(NEW_NOTE).performClick()
+
+        rule.onNodeWithTag(STARTS_WITH).assertTextEquals("starts:untagged")
+    }
+
+    @Test
+    fun anExistingNoteOpenedFromATagViewIsNotGivenTheTag() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+
+        rule.onNodeWithTag(OPEN_NOTE).performClick()
+
+        rule.onNodeWithTag(STARTS_WITH).assertTextEquals("starts:untagged")
+    }
+
     private companion object {
+        const val STARTS_WITH = "starts-with"
         const val SHOWING = "showing"
         const val SETUP_REQUESTED = "setup-requested"
         const val LOGIN = "login"

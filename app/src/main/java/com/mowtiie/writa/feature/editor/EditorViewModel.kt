@@ -35,12 +35,30 @@ class EditorViewModel
         private var noteId = savedState.get<Long>(EditorRoute.NOTE_ID_KEY) ?: EditorRoute.NEW_NOTE
         private val hasDraft = savedState.get<Boolean>(KEY_EDITED) == true
 
+        /**
+         * What a new note starts as: empty, or with the tag of the tag view it was made from. It is also the note's
+         * starting point, so leaving it untouched doesn't ask to discard anything.
+         */
+        private val blank =
+            NoteDraft(
+                tags =
+                    Tags.normalize(
+                        listOfNotNull(
+                            savedState.get<String>(EditorRoute.TAG_KEY).takeIf {
+                                noteId ==
+                                    EditorRoute.NEW_NOTE
+                            },
+                        ),
+                    ),
+            )
+
         private val _state =
             MutableStateFlow(
                 EditorUiState(
                     load = if (noteId == EditorRoute.NEW_NOTE) EditorLoad.Ready else EditorLoad.Loading,
                     isNew = noteId == EditorRoute.NEW_NOTE,
-                    draft = if (hasDraft) restoredDraft() else NoteDraft(),
+                    draft = if (hasDraft) restoredDraft() else blank,
+                    original = blank,
                     tagInput = savedState[KEY_TAG_INPUT] ?: "",
                     pickerTags = savedState.get<ArrayList<String>>(KEY_PICKER_TAGS).orEmpty(),
                     archived = savedState[KEY_ARCHIVED] ?: false,

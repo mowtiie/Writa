@@ -74,10 +74,12 @@ fun WritaNavHost(
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val current by navController.currentBackStackEntryAsState()
     val showing = current?.drawerItem()
-    val notesNavigation =
+
+    /** The list's ways out; in a tag view, [tag], a new note starts with the tag. */
+    fun notesNavigation(tag: String? = null) =
         NotesNavigation(
             onOpenNote = { navController.navigate(EditorRoute(it)) },
-            onCreateNote = { navController.navigate(EditorRoute()) },
+            onCreateNote = { navController.navigate(EditorRoute(tag = tag)) },
             onOpenDrawer = openDrawer,
         )
 
@@ -92,8 +94,8 @@ fun WritaNavHost(
     ) {
         NavHost(navController = navController, startDestination = NotesRoute) {
             composable<LoginRoute> { login { navController.popBackStack() } }
-            composable<NotesRoute> { notes(notesNavigation) }
-            composable<TagRoute> { notes(notesNavigation) }
+            composable<NotesRoute> { notes(notesNavigation()) }
+            composable<TagRoute> { entry -> notes(notesNavigation(entry.toRoute<TagRoute>().tag)) }
             composable<EditorRoute> { editor { navController.popBackStack() } }
             composable<ArchiveRoute> {
                 archive(
