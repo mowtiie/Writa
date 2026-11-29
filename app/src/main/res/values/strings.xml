@@ -234,6 +234,8 @@
     <string name="editor_format_italic">Italic</string>
     <string name="editor_format_strikethrough">Strikethrough</string>
     <string name="editor_format_heading">Heading</string>
+    <string name="editor_heading_none">Not a heading</string>
+    <string name="editor_heading_level">Level %1$d</string>
     <string name="editor_format_list">Bulleted list</string>
     <string name="editor_format_numbered_list">Numbered list</string>
     <string name="editor_format_checklist">Checklist</string>

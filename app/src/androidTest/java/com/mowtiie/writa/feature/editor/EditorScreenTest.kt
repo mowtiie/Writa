@@ -350,6 +350,27 @@ class EditorScreenTest {
     }
 
     @Test
+    fun theHeadingButtonStepsThroughLevelsAndSaysWhichOne() {
+        show(existing.copy(draft = NoteDraft("Seven", "Shopping"), contentSelection = TextRange(0)))
+        val heading = rule.onNodeWithContentDescription(text(R.string.editor_format_heading))
+
+        heading.assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.editor_heading_none)),
+        )
+        format(R.string.editor_format_heading)
+        format(R.string.editor_format_heading)
+        rule.waitForIdle()
+
+        assertEquals("## Shopping", state.draft.content)
+        heading.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                context.getString(R.string.editor_heading_level, 2),
+            ),
+        )
+    }
+
+    @Test
     fun everyToolbarButtonIsLabelledAndChangesTheContent() {
         val buttons =
             listOf(
