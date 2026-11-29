@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
@@ -80,11 +81,9 @@ internal fun TagsPage(
             TopAppBar(
                 title = { TopBarTitle(stringResource(R.string.editor_tags_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
-                        )
+                    val up = stringResource(R.string.navigate_up)
+                    TooltipIconButton(label = up, onClick = onClose) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
                     }
                 },
                 actions = {

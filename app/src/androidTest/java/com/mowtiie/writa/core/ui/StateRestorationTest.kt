@@ -74,7 +74,8 @@ class StateRestorationTest {
     @Test
     fun theEditorsTrashQuestionIsStillAsked() {
         show { EditorScreen(EditorUiState(isNew = false, draft = NoteDraft("Note")), EditorActions()) }
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_delete)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+        rule.onNodeWithText(text(R.string.editor_menu_delete)).performClick()
 
         tester.emulateSavedInstanceStateRestore()
 

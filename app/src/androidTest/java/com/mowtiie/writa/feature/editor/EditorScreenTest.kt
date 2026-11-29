@@ -24,6 +24,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -130,18 +131,52 @@ class EditorScreenTest {
 
     // ---------------------------- what is shown ----------------------------
 
+    private fun openMenu() = rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+
+    private fun menuItem(label: Int) = rule.onNodeWithText(text(label))
+
+    @Test
+    fun onlySaveAndTheMenuSitInTheTopBar() {
+        show(existing)
+
+        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).assertIsDisplayed()
+        for (label in listOf(R.string.editor_menu_pin, R.string.editor_menu_delete)) {
+            rule.onAllNodesWithContentDescription(text(label)).assertCountEquals(0)
+        }
+
+        openMenu()
+        for (label in listOf(
+            R.string.editor_menu_pin,
+            R.string.editor_menu_tags,
+            R.string.editor_menu_archive,
+            R.string.editor_menu_delete,
+        )) {
+            menuItem(label).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun theTopBarButtonsShowTheirNameOnALongPress() {
+        show(existing)
+
+        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).performTouchInput { longClick() }
+
+        rule.onNodeWithText(text(R.string.editor_menu_save)).assertIsDisplayed()
+    }
+
     @Test
     fun aNewNoteHasNoDeleteOrArchive() {
         show()
 
         rule.onNodeWithText(text(R.string.editor_title_new)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_pin)).assertIsDisplayed()
-        rule.onAllNodesWithContentDescription(text(R.string.editor_menu_delete)).assertCountEquals(0)
-        // The menu is there for Tags, without Archive.
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.editor_menu_tags)).assertIsDisplayed()
+        // The menu is there for Pin and Tags, without Archive or Move to trash.
+        openMenu()
+        menuItem(R.string.editor_menu_pin).assertIsDisplayed()
+        menuItem(R.string.editor_menu_tags).assertIsDisplayed()
         rule.onAllNodesWithText(text(R.string.editor_menu_archive)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.editor_menu_delete)).assertCountEquals(0)
     }
 
     @Test
@@ -149,9 +184,9 @@ class EditorScreenTest {
         show(existing)
 
         rule.onNodeWithText(text(R.string.editor_title_edit)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_delete)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.editor_menu_archive)).performClick()
+        openMenu()
+        menuItem(R.string.editor_menu_delete).assertIsDisplayed()
+        menuItem(R.string.editor_menu_archive).performClick()
 
         assertEquals(listOf("archive"), calls)
     }
@@ -576,7 +611,8 @@ class EditorScreenTest {
         show()
 
         rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).performClick()
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_pin)).performClick()
+        openMenu()
+        menuItem(R.string.editor_menu_pin).performClick()
 
         assertEquals(listOf("save", "pin"), calls)
     }
@@ -585,7 +621,8 @@ class EditorScreenTest {
     fun aPinnedNoteOffersToUnpinIt() {
         show(EditorUiState(draft = NoteDraft(pinned = true)))
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_unpin)).assertIsDisplayed()
+        openMenu()
+        menuItem(R.string.editor_menu_unpin).assertIsDisplayed()
     }
 
     @Test
@@ -593,7 +630,9 @@ class EditorScreenTest {
         show(existing.copy(isSaving = true))
 
         rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsNotEnabled()
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_delete)).assertIsNotEnabled()
+        openMenu()
+        menuItem(R.string.editor_menu_delete).assertIsNotEnabled()
+        menuItem(R.string.editor_menu_archive).assertIsNotEnabled()
     }
 
     @Test
@@ -760,7 +799,8 @@ class EditorScreenTest {
     fun movingToTheTrashAsksFirst() {
         show(existing)
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_delete)).performClick()
+        openMenu()
+        menuItem(R.string.editor_menu_delete).performClick()
         rule.onNodeWithText(text(R.string.notes_trash_confirm_title)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
@@ -773,7 +813,8 @@ class EditorScreenTest {
     fun cancellingTheTrashConfirmationDoesNothing() {
         show(existing)
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_delete)).performClick()
+        openMenu()
+        menuItem(R.string.editor_menu_delete).performClick()
         rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())

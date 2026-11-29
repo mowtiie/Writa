@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -106,6 +107,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
@@ -315,59 +317,61 @@ private fun EditorTopBar(
             TopBarTitle(stringResource(title))
         },
         navigationIcon = {
-            IconButton(onClick = onNavigateUp) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.navigate_up),
-                )
+            val up = stringResource(R.string.navigate_up)
+            TooltipIconButton(label = up, onClick = onNavigateUp) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
             }
         },
         actions = {
             if (!editable) return@TopAppBar
-            IconButton(onClick = actions.onSave, enabled = !state.isSaving) {
-                Icon(
-                    painterResource(R.drawable.ic_save),
-                    contentDescription = stringResource(R.string.editor_menu_save),
-                )
-            }
-            val pinned = state.draft.pinned
-            IconButton(onClick = actions.onPinToggle) {
-                // Filled and coloured when pinned, outlined when not: the state never rests on colour alone.
-                Icon(
-                    painter = painterResource(if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_outline),
-                    contentDescription = stringResource(pinToggleLabel(pinned)),
-                    tint = pinTint(pinned),
-                )
-            }
-            if (!state.isNew) {
-                IconButton(onClick = onTrash, enabled = !state.isSaving) {
-                    Icon(
-                        painterResource(R.drawable.ic_delete),
-                        contentDescription = stringResource(R.string.editor_menu_delete),
-                    )
-                }
+            // Only Save sits in the bar, so the title has room; everything else is in ⋮.
+            val save = stringResource(R.string.editor_menu_save)
+            TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
+                Icon(painterResource(R.drawable.ic_save), contentDescription = save)
             }
             // The menu shares a box with its button so it opens under ⋮, not at the start of the actions.
             Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
+                val more = stringResource(R.string.notes_menu_more)
+                TooltipIconButton(label = more, onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = more)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.editor_menu_tags)) },
+                    val pinned = state.draft.pinned
+                    MenuItem(
+                        label = stringResource(pinToggleLabel(pinned)),
+                        // Filled when pinned, outlined when not, as in the list.
+                        icon = if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_outline,
+                        onClick = {
+                            menuOpen = false
+                            actions.onPinToggle()
+                        },
+                    )
+                    MenuItem(
+                        label = stringResource(R.string.editor_menu_tags),
+                        icon = R.drawable.ic_label,
                         onClick = {
                             menuOpen = false
                             onOpenTags()
                         },
                     )
-                    // Only a saved note can be archived.
+                    // Only a saved note can be archived or moved to the trash.
                     if (!state.isNew) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(archiveToggleLabel(state.archived))) },
+                        MenuItem(
+                            label = stringResource(archiveToggleLabel(state.archived)),
+                            icon = R.drawable.ic_archive,
                             enabled = !state.isSaving,
                             onClick = {
                                 menuOpen = false
                                 actions.onArchiveToggle()
+                            },
+                        )
+                        MenuItem(
+                            label = stringResource(R.string.editor_menu_delete),
+                            icon = R.drawable.ic_delete,
+                            enabled = !state.isSaving,
+                            onClick = {
+                                menuOpen = false
+                                onTrash()
                             },
                         )
                     }
@@ -942,6 +946,18 @@ private fun pinToggleLabel(pinned: Boolean) = if (pinned) R.string.editor_menu_u
 private fun archiveToggleLabel(archived: Boolean) =
     if (archived) R.string.editor_menu_unarchive else R.string.editor_menu_archive
 
+/** An item of the editor's ⋮ menu, with its icon. */
 @Composable
-private fun pinTint(pinned: Boolean) =
-    if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+private fun MenuItem(
+    label: String,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        enabled = enabled,
+        onClick = onClick,
+    )
+}

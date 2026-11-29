@@ -95,6 +95,7 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.feature.notes.Note
@@ -240,8 +241,9 @@ private fun NotesTopBar(
         // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
         navigationIcon = {
             if (title != null) {
-                IconButton(onClick = navigation.onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
+                val up = stringResource(R.string.navigate_up)
+                TooltipIconButton(label = up, onClick = navigation.onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
                 }
             } else {
                 DrawerButton(navigation.onOpenDrawer)
@@ -249,14 +251,13 @@ private fun NotesTopBar(
         },
         scrollBehavior = scrollBehavior,
         actions = {
-            IconButton(onClick = onSearch) {
-                Icon(
-                    painterResource(R.drawable.ic_search),
-                    contentDescription = stringResource(R.string.notes_menu_search),
-                )
+            val search = stringResource(R.string.notes_menu_search)
+            TooltipIconButton(label = search, onClick = onSearch) {
+                Icon(painterResource(R.drawable.ic_search), contentDescription = search)
             }
-            IconButton(onClick = onSort) {
-                Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.notes_menu_sort))
+            val sort = stringResource(R.string.notes_menu_sort)
+            TooltipIconButton(label = sort, onClick = onSort) {
+                Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
             }
         },
     )
@@ -279,11 +280,9 @@ internal fun SearchTopBar(
     if (field.text != search) field = TextFieldValue(search, TextRange(search.length))
     TopAppBar(
         navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.notes_search_close),
-                )
+            val close = stringResource(R.string.notes_search_close)
+            TooltipIconButton(label = close, onClick = onClose) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = close)
             }
         },
         title = {
@@ -311,8 +310,9 @@ internal fun SearchTopBar(
         },
         actions = {
             if (search.isNotEmpty()) {
-                IconButton(onClick = { onChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.notes_search_clear))
+                val clear = stringResource(R.string.notes_search_clear)
+                TooltipIconButton(label = clear, onClick = { onChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = clear)
                 }
             }
         },
