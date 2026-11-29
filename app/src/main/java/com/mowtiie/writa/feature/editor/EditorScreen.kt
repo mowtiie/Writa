@@ -44,6 +44,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
@@ -59,6 +60,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +83,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -96,6 +99,7 @@ import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
+import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.toggleTask
@@ -453,11 +457,16 @@ private fun WritePage(
             )
         }
         if (markdown) {
+            // The level of the line the cursor is on, for the Heading button.
+            val headingLevel by remember(content) {
+                derivedStateOf { MarkdownFormatting.headingLevel(content.text, content.selection.start) }
+            }
             FormatToolbar(
                 onAction = { action ->
                     content.format(action)
                     contentFocus.requestFocus()
                 },
+                headingLevel = headingLevel,
             )
         }
     }
@@ -471,6 +480,7 @@ private fun WritePage(
 @Composable
 private fun FormatToolbar(
     onAction: (FormatAction) -> Unit,
+    headingLevel: Int = 0,
     fixed: @Composable RowScope.() -> Unit = {},
 ) {
     // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
@@ -496,8 +506,12 @@ private fun FormatToolbar(
                 for ((index, group) in FormatButton.groups.withIndex()) {
                     if (index > 0) ToolbarDivider()
                     for (button in group) {
-                        IconButton(onClick = { onAction(button.action) }) {
-                            Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+                        if (button == FormatButton.Heading) {
+                            HeadingButton(headingLevel, onClick = { onAction(button.action) })
+                        } else {
+                            IconButton(onClick = { onAction(button.action) }) {
+                                Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+                            }
                         }
                     }
                 }
@@ -505,6 +519,42 @@ private fun FormatToolbar(
         }
     }
 }
+
+/**
+ * Steps the cursor's line through heading levels. It shows the line's level (H1 to H6, or the plain heading icon when
+ * the line isn't one), in the accent colour when it's a heading, and says the level to screen readers.
+ */
+@Composable
+private fun HeadingButton(
+    level: Int,
+    onClick: () -> Unit,
+) {
+    val state =
+        if (level == 0) {
+            stringResource(R.string.editor_heading_none)
+        } else {
+            stringResource(R.string.editor_heading_level, level)
+        }
+    IconButton(onClick = onClick, modifier = Modifier.semantics { stateDescription = state }) {
+        Icon(
+            painterResource(headingIcons.getOrElse(level) { R.drawable.ic_format_heading }),
+            contentDescription = stringResource(R.string.editor_format_heading),
+            tint = if (level == 0) LocalContentColor.current else MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** The Heading button's icon for each level; index 0 is a line that isn't a heading. */
+private val headingIcons =
+    listOf(
+        R.drawable.ic_format_heading,
+        R.drawable.ic_format_h1,
+        R.drawable.ic_format_h2,
+        R.drawable.ic_format_h3,
+        R.drawable.ic_format_h4,
+        R.drawable.ic_format_h5,
+        R.drawable.ic_format_h6,
+    )
 
 /** A short line between groups of toolbar buttons. Decoration only: screen readers skip it. */
 @Composable

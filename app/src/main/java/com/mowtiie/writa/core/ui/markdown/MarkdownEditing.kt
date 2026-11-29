@@ -35,6 +35,10 @@ object MarkdownFormatting {
     private val numbered = Regex("^\\d{1,9}[.)][ \t]+(?!\\[[ xX]])")
     private val checklistItem = Regex("^[-*+][ \t]+\\[[ xX]][ \t]+")
     private val quote = Regex("^>[ \t]?")
+    private val never = Regex("(?!)")
+
+    /** The Heading button cycles through levels 1 to this; deeper ones are typed by hand. */
+    private const val MAX_CYCLED_HEADING = 3
 
     /** A whole numbered item line: its indentation, number and delimiter. */
     private val numberedItem = Regex("^([ \t]*)(\\d{1,9})([.)])[ \t]+")
@@ -78,7 +82,7 @@ object MarkdownFormatting {
             }
 
             FormatAction.Heading -> {
-                toggleLines(text, start, end, existing = heading, replaces = heading) { "# " }
+                cycleHeading(text, start, end)
             }
 
             FormatAction.BulletList -> {
@@ -101,6 +105,51 @@ object MarkdownFormatting {
                 toggleLines(text, start, end, existing = quote, replaces = null, blank = ">") { "> " }
             }
         }
+    }
+
+    /**
+     * The heading level of the line at [position]: 1 to 6, or 0 when it isn't a heading. The toolbar shows it on the
+     * Heading button.
+     */
+    fun headingLevel(
+        text: CharSequence,
+        position: Int,
+    ): Int {
+        val at = position.coerceIn(0, text.length)
+        val line = text.subSequence(lineStart(text, at), lineEnd(text, at))
+        return heading
+            .find(body(line))
+            ?.value
+            ?.count { it == '#' } ?: 0
+    }
+
+    /**
+     * Steps the touched lines to the next heading level: plain text → `#` → `##` → `###` → plain text. Levels 4 to 6,
+     * which only come from typing, go back to plain text. Every non-blank touched line moves to the level after the
+     * first one's, so a selection of lines stays at one level.
+     */
+    private fun cycleHeading(
+        text: CharSequence,
+        start: Int,
+        end: Int,
+    ): TextEdit {
+        val blockStart = lineStart(text, start)
+        val blockEnd = lineEnd(text, end)
+        val first =
+            text
+                .subSequence(blockStart, blockEnd)
+                .split('\n')
+                .firstOrNull { it.isNotBlank() }
+                .orEmpty()
+        val level =
+            heading
+                .find(body(first))
+                ?.value
+                ?.count { it == '#' } ?: 0
+        val next = if (level < MAX_CYCLED_HEADING) level + 1 else 0
+        val marker = if (next == 0) "" else "#".repeat(next) + " "
+        // Never "already there", so every line gets the new marker (an empty one takes the old marker away).
+        return toggleLines(text, start, end, existing = never, replaces = heading) { marker }
     }
 
     /**

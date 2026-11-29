@@ -103,10 +103,45 @@ class MarkdownEditingTest {
     // ---------------------------- lines ----------------------------
 
     @Test
-    fun headingTogglesOnTheCursorsLine() {
+    fun headingCyclesThroughThreeLevelsOnTheCursorsLine() {
         assertEquals("one\n# tw|o", format(FormatAction.Heading, "one\ntw|o"))
-        assertEquals("one\ntw|o", format(FormatAction.Heading, "one\n# tw|o"))
-        assertEquals("tw|o", format(FormatAction.Heading, "### tw|o"))
+        assertEquals("one\n## tw|o", format(FormatAction.Heading, "one\n# tw|o"))
+        assertEquals("one\n### tw|o", format(FormatAction.Heading, "one\n## tw|o"))
+        assertEquals("one\ntw|o", format(FormatAction.Heading, "one\n### tw|o"))
+    }
+
+    @Test
+    fun deeperHeadingsTypedByHandGoBackToPlainText() {
+        assertEquals("tw|o", format(FormatAction.Heading, "#### tw|o"))
+        assertEquals("tw|o", format(FormatAction.Heading, "###### tw|o"))
+    }
+
+    @Test
+    fun headingOnAnEmptyLineLeavesTheCursorReadyToType() {
+        assertEquals("# |", format(FormatAction.Heading, "|"))
+    }
+
+    @Test
+    fun headingMovesEveryTouchedLineToTheLevelAfterTheFirstOnes() {
+        assertEquals("## «one\n\n## two»", format(FormatAction.Heading, "# «one\n\ntwo»"))
+        assertEquals("«one\ntwo»", format(FormatAction.Heading, "### «one\n### two»"))
+        assertEquals("### «one\n### two»", format(FormatAction.Heading, "## «one\n# two»"))
+    }
+
+    @Test
+    fun headingKeepsTheCursorsPlaceInTheText() {
+        assertEquals("## Shop|ping", format(FormatAction.Heading, "# Shop|ping"))
+        assertEquals("## |Shopping", format(FormatAction.Heading, "#| Shopping"))
+    }
+
+    @Test
+    fun headingLevelReadsTheCursorsLine() {
+        assertEquals(0, MarkdownFormatting.headingLevel("plain", 2))
+        assertEquals(2, MarkdownFormatting.headingLevel("a\n## two\nb", 5))
+        assertEquals(6, MarkdownFormatting.headingLevel("###### six", 0))
+        assertEquals(0, MarkdownFormatting.headingLevel("#nospace", 3))
+        assertEquals(0, MarkdownFormatting.headingLevel("####### seven", 3))
+        assertEquals(1, MarkdownFormatting.headingLevel("# end", 99))
     }
 
     @Test
