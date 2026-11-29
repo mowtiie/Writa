@@ -138,6 +138,8 @@ internal fun NoteListItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    // The notes list shows pinned notes under their own heading instead; the archive and the trash show the pin.
+    showPinned: Boolean = true,
 ) {
     val renderMarkdown = LocalRenderMarkdown.current
     val snippet =
@@ -183,7 +185,7 @@ internal fun NoteListItem(
             }
         },
         trailingContent =
-            if (note.pinned) {
+            if (note.pinned && showPinned) {
                 {
                     Icon(
                         painter = painterResource(R.drawable.ic_pin),

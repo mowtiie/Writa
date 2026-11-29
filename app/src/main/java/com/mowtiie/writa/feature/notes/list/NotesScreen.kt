@@ -84,6 +84,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -502,31 +503,69 @@ private fun NoteList(
     // Only one note is swiped open at a time: opening another closes it.
     var openNote by remember { mutableStateOf<Long?>(null) }
 
+    // Pinned notes come first in the listing; with any pinned, the list splits there into two headed groups. With none,
+    // it stays one group without headers.
+    val pinned = remember(state.items) { state.items.filter { it.note.pinned } }
+    val unpinned = remember(state.items) { state.items.filterNot { it.note.pinned } }
+
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 88.dp),
-        // One segmented group: small gaps between the notes, rounded corners at the top and the bottom.
+        // Segmented groups: small gaps between the notes, rounded corners at the top and the bottom of each group.
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         modifier = Modifier.fillMaxSize(),
     ) {
-        val count = state.items.size
-        itemsIndexed(state.items, key = { _, item -> item.key }) { index, item ->
-            val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
-            SwipeableNote(
-                note = item.note,
-                dates = dates,
-                shapes = shapes,
-                actions = actions,
-                navigation = navigation,
-                closeRequested = openNote != item.note.id,
-                onOpened = { openNote = item.note.id },
-            )
+        fun group(notes: List<NoteListItem>) {
+            itemsIndexed(notes, key = { _, item -> item.key }) { index, item ->
+                SwipeableNote(
+                    note = item.note,
+                    dates = dates,
+                    shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
+                    actions = actions,
+                    navigation = navigation,
+                    closeRequested = openNote != item.note.id,
+                    onOpened = { openNote = item.note.id },
+                )
+            }
         }
+
+        if (pinned.isNotEmpty()) {
+            item(
+                key = "header_pinned",
+                contentType = "header",
+            ) { SectionHeader(R.string.notes_section_pinned, top = 8.dp) }
+            group(pinned)
+            if (unpinned.isNotEmpty()) {
+                item(key = "header_unpinned", contentType = "header") {
+                    SectionHeader(R.string.notes_section_unpinned, top = 24.dp)
+                }
+            }
+        }
+        group(unpinned)
     }
     when {
         !state.isLoaded -> LoadingState()
         state.emptyReason != null -> EmptyState(state.emptyReason, actions.onRefresh)
     }
+}
+
+/** A group's heading, styled like the section headings in the settings and announced as a heading. */
+@Composable
+private fun SectionHeader(
+    title: Int,
+    top: Dp,
+) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                // In line with the text inside the notes.
+                .padding(start = 16.dp, end = 16.dp, top = top, bottom = 8.dp)
+                .semantics { heading() },
+    )
 }
 
 @Composable
@@ -632,6 +671,8 @@ private fun SwipeableNote(
                 // A tap on a swiped-open note closes it rather than opening the note.
                 onClick = { if (moved) close() else navigation.onOpenNote(note.id) },
                 onLongClick = { menuOpen = true },
+                // The Pinned heading already says it.
+                showPinned = false,
                 modifier =
                     Modifier
                         .semantics {

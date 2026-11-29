@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -135,11 +136,44 @@ class NotesScreenTest {
         rule.onNodeWithText(text(R.string.notes_edited, "").trim(), substring = true).assertIsDisplayed()
     }
 
+    // ---------------------------- pinned and unpinned ----------------------------
+
+    private fun top(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
+
     @Test
-    fun aPinnedNoteSaysSo() {
+    fun pinnedNotesGoUnderAPinnedHeadingAndTheRestUnderUnpinned() {
+        show(stateWith(note(1, title = "Pinned one", pinned = true), note(2, title = "Plain one")))
+        val pinned = text(R.string.notes_section_pinned)
+        val unpinned = text(R.string.notes_section_unpinned)
+
+        rule.onNodeWithText(pinned).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        rule.onNodeWithText(unpinned).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        assertTrue(top(pinned) < top("Pinned one"))
+        assertTrue(top("Pinned one") < top(unpinned))
+        assertTrue(top(unpinned) < top("Plain one"))
+    }
+
+    @Test
+    fun theHeadingTakesThePlaceOfThePinIcon() {
         show(stateWith(note(1, pinned = true), note(2)))
 
-        rule.onAllNodesWithContentDescription(text(R.string.notes_pinned)).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(text(R.string.notes_pinned)).assertCountEquals(0)
+    }
+
+    @Test
+    fun withNothingPinnedThereAreNoHeadings() {
+        show(stateWith(note(1), note(2)))
+
+        rule.onAllNodesWithText(text(R.string.notes_section_pinned)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.notes_section_unpinned)).assertCountEquals(0)
+    }
+
+    @Test
+    fun withEverythingPinnedThereIsOnlyThePinnedHeading() {
+        show(stateWith(note(1, pinned = true), note(2, pinned = true)))
+
+        rule.onNodeWithText(text(R.string.notes_section_pinned)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.notes_section_unpinned)).assertCountEquals(0)
     }
 
     @Test
