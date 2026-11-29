@@ -32,7 +32,7 @@ class TrashActions(
 
 @Composable
 fun TrashDestination(
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
     viewModel: TrashViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -45,14 +45,14 @@ fun TrashDestination(
                 viewModel::onMessageShown,
             )
         }
-    TrashScreen(state, actions, onBack)
+    TrashScreen(state, actions, onOpenDrawer)
 }
 
 @Composable
 fun TrashScreen(
     state: TrashUiState,
     actions: TrashActions,
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
@@ -71,7 +71,7 @@ fun TrashScreen(
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,
         onMessageShown = actions.onMessageShown,
-        onBack = onBack,
+        onOpenDrawer = onOpenDrawer,
         actionsFor = { note ->
             listOf(
                 NoteAction(restore) { actions.onRestore(note.id) },

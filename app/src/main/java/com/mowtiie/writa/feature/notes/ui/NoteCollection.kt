@@ -12,11 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
@@ -75,7 +72,7 @@ internal fun NoteCollection(
     isLoaded: Boolean,
     actionFailed: Boolean,
     onMessageShown: () -> Unit,
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
     actionsFor: @Composable (Note) -> List<NoteAction>,
     modifier: Modifier = Modifier,
     onOpen: ((Note) -> Unit)? = null,
@@ -103,14 +100,7 @@ internal fun NoteCollection(
         topBar = {
             TopAppBar(
                 title = { TopBarTitle(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
-                        )
-                    }
-                },
+                navigationIcon = { DrawerButton(onOpenDrawer) },
                 actions = topBarActions,
                 scrollBehavior = scrollBehavior,
             )

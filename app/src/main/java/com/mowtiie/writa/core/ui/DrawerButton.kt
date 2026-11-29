@@ -1,0 +1,55 @@
+package com.mowtiie.writa.core.ui
+
+import androidx.compose.material3.DrawerState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import com.mowtiie.writa.R
+
+/** The app's navigation drawer, provided around the screens that can open it; null where there is none. */
+val LocalDrawerState = staticCompositionLocalOf<DrawerState?> { null }
+
+/**
+ * ☰, the top bar's way into the navigation drawer. When the drawer it opened closes again without leaving the
+ * screen, focus comes back here, so keyboard and screen reader users carry on where they were.
+ */
+@Composable
+fun DrawerButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val drawer = LocalDrawerState.current
+    val focus = remember { FocusRequester() }
+    var opened by remember { mutableStateOf(false) }
+    if (drawer != null) {
+        LaunchedEffect(drawer) {
+            snapshotFlow { drawer.isClosed && !drawer.isAnimationRunning }.collect { closed ->
+                if (closed && opened) {
+                    opened = false
+                    focus.requestFocus()
+                }
+            }
+        }
+    }
+    IconButton(
+        onClick = {
+            opened = true
+            onClick()
+        },
+        modifier = modifier.focusRequester(focus),
+    ) {
+        Icon(painterResource(R.drawable.ic_menu), contentDescription = stringResource(R.string.drawer_open))
+    }
+}

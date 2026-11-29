@@ -6,9 +6,11 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -16,13 +18,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.test.platform.app.InstrumentationRegistry
+import com.mowtiie.writa.R
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * What survives the system recreating the activity or killing the process: the back stack, and the note id that
- * the editor's ViewModel reads from its saved state.
+ * What survives the system recreating the activity or killing the process: the back stack (with the drawer item that
+ * follows it), and the note id that the editor's ViewModel reads from its saved state.
  */
 class NavigationRestorationTest {
     @get:Rule
@@ -91,5 +95,34 @@ class NavigationRestorationTest {
         rule.onNodeWithTag("editor").assertIsDisplayed()
         rule.onNodeWithTag("close").performClick()
         rule.onNodeWithTag("notes").assertIsDisplayed()
+    }
+
+    @Test
+    fun theTopLevelPlaceAndItsDrawerItemSurviveARestore() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val tester = StateRestorationTester(rule)
+        tester.setContent {
+            WritaNavHost(
+                authState = AuthState.SignedIn,
+                notes = { navigation ->
+                    Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }
+                },
+                trash = { onOpenDrawer ->
+                    Column {
+                        Text("trash", Modifier.testTag("trash"))
+                        Button(onClick = onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }
+                    }
+                },
+            )
+        }
+        rule.onNodeWithTag("drawer").performClick()
+        rule.onNodeWithText(context.getString(R.string.drawer_trash)).performClick()
+        rule.onNodeWithTag("trash").assertIsDisplayed()
+
+        tester.emulateSavedInstanceStateRestore()
+
+        rule.onNodeWithTag("trash").assertIsDisplayed()
+        rule.onNodeWithTag("drawer").performClick()
+        rule.onNodeWithText(context.getString(R.string.drawer_trash)).assertIsSelected()
     }
 }

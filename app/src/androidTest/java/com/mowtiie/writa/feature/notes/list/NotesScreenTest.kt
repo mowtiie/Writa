@@ -88,10 +88,7 @@ class NotesScreenTest {
         NotesNavigation(
             onOpenNote = { calls += "open:$it" },
             onCreateNote = { calls += "create" },
-            onOpenArchive = { calls += "archiveScreen" },
-            onOpenTrash = { calls += "trashScreen" },
-            onOpenSettings = { calls += "settings" },
-            onOpenAbout = { calls += "about" },
+            onOpenDrawer = { calls += "drawer" },
         )
 
     // Most of these tests are about a signed-in user; the ones without an account say so.
@@ -268,26 +265,22 @@ class NotesScreenTest {
     // ---------------------------- the toolbar ----------------------------
 
     @Test
-    fun searchAndSortAreOnTheToolbarAndTheRestIsInTheMenu() {
+    fun theToolbarHasTheDrawerSearchAndSortAndNoMenu() {
         show()
 
+        rule.onNodeWithContentDescription(text(R.string.drawer_open)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(R.string.notes_menu_sort)).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.notes_menu_archive)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+    }
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+    @Test
+    fun theMenuButtonOpensTheDrawer() {
+        show()
 
-        for (
-        entry in
-        listOf(
-            R.string.notes_menu_archive,
-            R.string.notes_menu_trash,
-            R.string.notes_menu_settings,
-            R.string.notes_menu_about,
-        )
-        ) {
-            rule.onNodeWithText(text(entry)).assertIsDisplayed()
-        }
+        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+
+        assertEquals(listOf("drawer"), calls)
     }
 
     @Test
@@ -430,25 +423,6 @@ class NotesScreenTest {
     }
 
     @Test
-    fun theOverflowMenuLeadsToTheOtherScreens() {
-        show()
-
-        for (
-        (label, expected) in
-        listOf(
-            R.string.notes_menu_archive to "archiveScreen",
-            R.string.notes_menu_trash to "trashScreen",
-            R.string.notes_menu_settings to "settings",
-            R.string.notes_menu_about to "about",
-        )
-        ) {
-            rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-            rule.onNodeWithText(text(label)).performClick()
-            assertEquals(expected, calls.last())
-        }
-    }
-
-    @Test
     fun sortOpensADialogWithTheCurrentChoiceSelectedAndChoosingApplies() {
         show(NoteListUiState(isLoaded = true, sort = Sort.OLDEST))
 
@@ -467,12 +441,9 @@ class NotesScreenTest {
     // ---------------------------- gestures ----------------------------
 
     @Test
-    fun signingOutIsInTheSettingsNotTheMenu() {
+    fun signingOutIsInTheSettingsNotTheList() {
         show(NoteListUiState(isLoaded = true, isSyncing = true))
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-
-        rule.onNodeWithText(text(R.string.notes_menu_settings)).assertIsDisplayed()
         rule.onAllNodesWithText(text(R.string.settings_sign_out)).assertCountEquals(0)
     }
 
@@ -848,7 +819,7 @@ class NotesScreenTest {
         show()
 
         rule.onAllNodesWithContentDescription(text(R.string.notes_menu_search)).onFirst().assertIsDisplayed()
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).onFirst().assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(R.string.drawer_open)).onFirst().assertIsDisplayed()
         rule.onAllNodesWithContentDescription(text(R.string.notes_add_note)).onFirst().assertIsDisplayed()
     }
 

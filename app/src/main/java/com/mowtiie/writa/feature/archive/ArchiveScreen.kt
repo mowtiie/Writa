@@ -21,7 +21,7 @@ class ArchiveActions(
 @Composable
 fun ArchiveDestination(
     onOpenNote: (Long) -> Unit,
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
     viewModel: ArchiveViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -29,7 +29,7 @@ fun ArchiveDestination(
         remember(viewModel) {
             ArchiveActions(viewModel::onUnarchive, viewModel::onMoveToTrash, viewModel::onMessageShown)
         }
-    ArchiveScreen(state, actions, onOpenNote, onBack)
+    ArchiveScreen(state, actions, onOpenNote, onOpenDrawer)
 }
 
 @Composable
@@ -37,7 +37,7 @@ fun ArchiveScreen(
     state: ArchiveUiState,
     actions: ArchiveActions,
     onOpenNote: (Long) -> Unit,
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
 ) {
     val unarchive = stringResource(R.string.archive_unarchive)
     val trash = stringResource(R.string.notes_action_trash)
@@ -53,7 +53,7 @@ fun ArchiveScreen(
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,
         onMessageShown = actions.onMessageShown,
-        onBack = onBack,
+        onOpenDrawer = onOpenDrawer,
         onOpen = { onOpenNote(it.id) },
         actionsFor = { note ->
             listOf(
