@@ -6,7 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
@@ -339,6 +343,52 @@ class EditorScreenTest {
 
     // ---------------------------- formatting ----------------------------
 
+    /** The toolbar shows only while the text is being edited. */
+    private fun focusContent() = contentField().requestFocus()
+
+    @Test
+    fun theToolbarShowsOnlyWhileTheTextHasFocus() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy milk")))
+        rule.onAllNodesWithContentDescription(text(R.string.editor_format_bold)).assertCountEquals(0)
+
+        focusContent()
+        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.editor_undo)).assertIsDisplayed()
+
+        rule.onAllNodes(isTextField)[0].requestFocus()
+        rule.onAllNodesWithContentDescription(text(R.string.editor_format_bold)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aToolbarButtonKeepsTheToolbarAndTheTextFocused() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
+        focusContent()
+
+        format(R.string.editor_format_italic)
+        rule.waitForIdle()
+
+        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).assertIsDisplayed()
+        contentField().assertIsFocused()
+    }
+
+    @Test
+    fun aKeyboardUserCanMoveFromTheTextIntoTheToolbar() {
+        state = existing.copy(draft = NoteDraft("Seven", "Buy milk"))
+        lateinit var inputMode: InputModeManager
+        rule.setContent {
+            inputMode = LocalInputModeManager.current
+            WritaTheme { EditorScreen(state, actions, events.receiveAsFlow()) }
+        }
+        // Buttons only take focus from a keyboard.
+        rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        focusContent()
+
+        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).requestFocus()
+        rule.waitForIdle()
+
+        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).assertIsDisplayed().assertIsFocused()
+    }
+
     // The toolbar scrolls sideways, so a button may need bringing into view first.
     private fun format(label: Int) = rule.onNodeWithContentDescription(text(label)).performScrollTo().performClick()
 
@@ -347,6 +397,7 @@ class EditorScreenTest {
     @Test
     fun theToolbarWrapsTheSelectedText() {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
+        focusContent()
 
         format(R.string.editor_format_bold)
         rule.waitForIdle()
@@ -358,6 +409,7 @@ class EditorScreenTest {
     @Test
     fun theToolbarWithNothingSelectedLeavesTheCursorBetweenTheMarkers() {
         show(existing.copy(draft = NoteDraft("Seven", ""), contentSelection = TextRange(0)))
+        focusContent()
 
         format(R.string.editor_format_bold)
         contentField().performTextInput("milk")
@@ -369,6 +421,7 @@ class EditorScreenTest {
     @Test
     fun theHeadingButtonStepsThroughLevelsAndSaysWhichOne() {
         show(existing.copy(draft = NoteDraft("Seven", "Shopping"), contentSelection = TextRange(0)))
+        focusContent()
         val heading = rule.onNodeWithContentDescription(text(R.string.editor_format_heading))
 
         heading.assert(
@@ -393,6 +446,7 @@ class EditorScreenTest {
     @Test
     fun undoAndRedoStartOffWithNoHistory() {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk")))
+        focusContent()
 
         history(R.string.editor_undo).assertIsNotEnabled()
         history(R.string.editor_redo).assertIsNotEnabled()
@@ -401,6 +455,7 @@ class EditorScreenTest {
     @Test
     fun undoRevertsAToolbarActionInOneStepAndRedoReappliesIt() {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
+        focusContent()
 
         format(R.string.editor_format_bold)
         history(R.string.editor_undo).performClick()
@@ -420,6 +475,7 @@ class EditorScreenTest {
     @Test
     fun undoRevertsTyping() {
         show(existing.copy(draft = NoteDraft("Seven", "Buy"), contentSelection = TextRange(3)))
+        focusContent()
 
         contentField().performTextInput(" milk")
         rule.waitForIdle()
@@ -432,6 +488,7 @@ class EditorScreenTest {
     @Test
     fun indentAndOutdentAreOffAwayFromAList() {
         show(existing.copy(draft = NoteDraft("Seven", "plain"), contentSelection = TextRange(2)))
+        focusContent()
 
         rule.onNodeWithContentDescription(text(R.string.editor_format_indent)).assertIsNotEnabled()
         rule.onNodeWithContentDescription(text(R.string.editor_format_outdent)).assertIsNotEnabled()
@@ -441,6 +498,7 @@ class EditorScreenTest {
     @OptIn(ExperimentalTestApi::class)
     fun tabAndShiftTabIndentAndOutdentAListItem() {
         show(existing.copy(draft = NoteDraft("Seven", "- milk\n- eggs"), contentSelection = TextRange(13)))
+        focusContent()
 
         contentField().requestFocus()
         contentField().performKeyInput { pressKey(Key.Tab) }
@@ -473,6 +531,7 @@ class EditorScreenTest {
                 R.string.editor_format_link,
             )
         show(existing.copy(draft = NoteDraft("Seven", "")))
+        focusContent()
 
         for (button in buttons) {
             val before = state.draft.content
@@ -581,6 +640,8 @@ class EditorScreenTest {
 
         openTagPicker()
         rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        // Back in the editor, the toolbar is there again once the text is.
+        focusContent()
         rule.onNodeWithContentDescription(text(R.string.editor_undo)).performClick()
         rule.waitForIdle()
 

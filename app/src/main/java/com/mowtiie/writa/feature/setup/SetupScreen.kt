@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -83,7 +84,7 @@ fun SetupSheet(
             onUrlChange = viewModel::onUrlChange,
             onKeyChange = viewModel::onKeyChange,
             onSubmit = viewModel::submit,
-            modifier = Modifier.fillMaxHeight(SHEET_HEIGHT_FRACTION),
+            modifier = Modifier.height(SHEET_HEIGHT),
         )
     }
 }
@@ -189,8 +190,11 @@ private fun clearButtonFor(
     onClear: () -> Unit,
 ): (@Composable () -> Unit)? = if (value.isNotEmpty() && !isLoading) ({ ClearTextButton(onClear) }) else null
 
-/** How much of the screen the sheet takes, whatever errors or progress it shows. */
-private const val SHEET_HEIGHT_FRACTION = 0.85f
+/**
+ * The sheet's height, whatever errors or progress it shows: enough for the heading, both fields with an error under
+ * each, the progress line and Connect. A shorter screen gives it what room there is, and the form scrolls.
+ */
+private val SHEET_HEIGHT = 400.dp
 
 @Composable
 private fun urlMessage(problem: UrlProblem): String =
