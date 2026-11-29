@@ -4,7 +4,6 @@
     <string name="note_conflict_copy_title">%1$s (conflict copy)</string>
 
     <string name="setup_title">Server Setup</string>
-    <string name="setup_description">Back up your notes and sync them between devices with your own free Supabase project. Run the setup SQL from the README in it, then paste its Project URL and publishable (anon) key below. Your notes stay on this device either way.</string>
     <string name="setup_url_label">Server URL</string>
     <string name="setup_key_label">Publishable key</string>
     <string name="setup_url_helper">e.g. https://yourproject.supabase.co</string>

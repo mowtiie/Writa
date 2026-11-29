@@ -114,22 +114,13 @@ fun SetupForm(
             .verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(R.drawable.ic_database),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(HEADER_ICON_SIZE),
-            )
-            Text(
-                text = stringResource(R.string.setup_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontFamily = FontFamily.Serif,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp).semantics { heading() },
-            )
-        }
-        DescriptionCard(Modifier.padding(top = 16.dp, bottom = 24.dp))
+        // Just the heading and the fields.
+        Text(
+            text = stringResource(R.string.setup_title),
+            style = MaterialTheme.typography.headlineSmall,
+            fontFamily = FontFamily.Serif,
+            modifier = Modifier.padding(bottom = 24.dp).semantics { heading() },
+        )
 
         val urlError = state.urlProblem?.let { urlMessage(it) }
         OutlinedTextField(
@@ -192,34 +183,11 @@ fun SetupForm(
     }
 }
 
-@Composable
-private fun DescriptionCard(modifier: Modifier = Modifier) {
-    Card(
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            ),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_lightbulb), contentDescription = null)
-            Text(
-                text = stringResource(R.string.setup_description),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
-}
-
 private fun clearButtonFor(
     value: String,
     isLoading: Boolean,
     onClear: () -> Unit,
 ): (@Composable () -> Unit)? = if (value.isNotEmpty() && !isLoading) ({ ClearTextButton(onClear) }) else null
-
-private val HEADER_ICON_SIZE = 32.dp
 
 /** How much of the screen the sheet takes, whatever errors or progress it shows. */
 private const val SHEET_HEIGHT_FRACTION = 0.85f
