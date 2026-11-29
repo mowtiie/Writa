@@ -76,7 +76,7 @@ class SettingsScreenTest {
         state = initial
         rule.setContent {
             WritaTheme {
-                SettingsScreen(state, actions, dynamicColorAvailable, onBack = { calls += "back" })
+                SettingsScreen(state, actions, dynamicColorAvailable, onOpenDrawer = { calls += "drawer" })
             }
         }
     }
@@ -138,12 +138,12 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun backIsAvailable() {
+    fun theMenuButtonOpensTheDrawer() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
 
-        assertEquals(listOf("back"), calls)
+        assertEquals(listOf("drawer"), calls)
     }
 
     // ---------------------------- appearance and privacy ----------------------------

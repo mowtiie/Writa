@@ -141,16 +141,18 @@ class WritaNavHostTest {
                     ) { Text("drawer") }
                 }
             },
-            about = { onBack ->
+            about = { onOpenDrawer ->
                 Column {
                     Text("about", Modifier.testTag(ABOUT))
-                    Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                    Button(onClick = onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) { Text("drawer") }
                 }
             },
             settings = { navigation ->
                 Column {
                     Text("settings", Modifier.testTag(SETTINGS))
-                    Button(onClick = navigation.onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                    Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) {
+                        Text("drawer")
+                    }
                     Button(onClick = navigation.onSignIn, modifier = Modifier.testTag(SIGN_IN)) { Text("sign in") }
                     if (navigation.setupRequested) {
                         Button(
@@ -201,6 +203,7 @@ class WritaNavHostTest {
             ARCHIVE,
             TRASH,
             SETTINGS,
+            ABOUT,
         ) - tag) {
             rule.onAllNodesWithTag(other).assertCountEquals(0)
         }
@@ -490,16 +493,32 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun theSettingsOpenFromTheDrawerAndBackReturns() {
+    fun theSettingsAreATopLevelPlaceThatBackLeavesForTheNotes() {
         show(AuthState.SignedIn)
         goTo(R.string.drawer_archive)
 
         goTo(R.string.drawer_settings)
         assertOnly(SETTINGS)
         assertDrawerOpen(false)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText(text(R.string.drawer_settings)).assertIsSelected()
+        pressBack()
+        assertDrawerOpen(false)
 
-        rule.onNodeWithTag(BACK).performClick()
-        assertOnly(ARCHIVE)
+        pressBack()
+        assertOnly(NOTES)
+    }
+
+    @Test
+    fun aPlaceFromTheSettingsReplacesThem() {
+        show(AuthState.SignedIn)
+        goTo(R.string.drawer_settings)
+
+        goTo(R.string.drawer_about)
+        assertOnly(ABOUT)
+
+        pressBack()
+        assertOnly(NOTES)
     }
 
     @Test
@@ -513,13 +532,17 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun theAboutScreenOpensFromTheDrawerAndBackReturns() {
+    fun theAboutScreenIsATopLevelPlaceThatBackLeavesForTheNotes() {
         show(AuthState.SignedIn)
+        goTo(R.string.drawer_trash)
 
         goTo(R.string.drawer_about)
         assertOnly(ABOUT)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText(text(R.string.drawer_about)).assertIsSelected()
+        pressBack()
 
-        rule.onNodeWithTag(BACK).performClick()
+        pressBack()
         assertOnly(NOTES)
     }
 
@@ -767,9 +790,9 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun inAWideWindowTheEditorAndSettingsFillTheWindow() {
+    fun inAWideWindowTheEditorAndSignInFillTheWindowButSettingsKeepTheDrawer() {
         wide = true
-        show(AuthState.SignedIn)
+        show(AuthState.SignedOut)
 
         rule.onNodeWithTag(NEW_NOTE).performClick()
         assertOnly(EDITOR)
@@ -778,6 +801,10 @@ class WritaNavHostTest {
 
         pick(R.string.drawer_settings)
         assertOnly(SETTINGS)
+        rule.onNodeWithText(text(R.string.drawer_settings)).assertIsDisplayed().assertIsSelected()
+
+        rule.onNodeWithTag(SIGN_IN).performClick()
+        assertOnly(LOGIN)
         rule.onNodeWithText(text(R.string.drawer_notes)).assertIsNotDisplayed()
     }
 

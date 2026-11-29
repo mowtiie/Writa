@@ -37,7 +37,7 @@ class ArchiveNavigation(
 
 /** Where the settings can lead. */
 class SettingsNavigation(
-    val onBack: () -> Unit,
+    val onOpenDrawer: () -> Unit,
     val onSignIn: () -> Unit,
     /**
      * The sign-in screen asked to change the server: the settings open the setup sheet, then call
@@ -48,10 +48,10 @@ class SettingsNavigation(
 )
 
 /**
- * The one navigation graph, inside the navigation drawer. Notes, Archive, Trash and Tags are the top level: the
- * drawer switches between them, keeping at most one above the notes, so Back from any of them lands on the notes and
- * Back from the notes leaves the app. A tag picked on the Tags screen opens its notes (the notes screen showing one
- * tag) on top of it, so Back returns to the Tags screen. Settings and About are pushed like any other screen. Which
+ * The one navigation graph, inside the navigation drawer. Notes, Archive, Trash, Tags, Settings and About are the top
+ * level: the drawer switches between them, keeping at most one above the notes, so Back from any of them lands on
+ * the notes and Back from the notes leaves the app. A tag picked on the Tags screen opens its notes (the notes screen
+ * showing one tag) on top of it, so Back returns to the Tags screen; signing in opens on top of the settings. Which
  * drawer item is selected follows the back stack.
  *
  * The app always starts on the notes: they are kept on this device, and a server is only needed to back them up and
@@ -72,7 +72,7 @@ fun WritaNavHost(
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
     tags: @Composable (TagsNavigation) -> Unit = { TagsDestination(it) },
     settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
-    about: @Composable (onBack: () -> Unit) -> Unit = { AboutDestination(onBack = it) },
+    about: @Composable (onOpenDrawer: () -> Unit) -> Unit = { AboutDestination(onOpenDrawer = it) },
 ) {
     if (authState == null) return
 
@@ -133,14 +133,14 @@ fun WritaNavHost(
                 val setupRequested by entry.savedStateHandle.getStateFlow(OPEN_SETUP, false).collectAsState()
                 settings(
                     SettingsNavigation(
-                        onBack = { navController.popBackStack() },
+                        onOpenDrawer = openDrawer,
                         onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
                         setupRequested = setupRequested,
                         onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
                     ),
                 )
             }
-            composable<AboutRoute> { about { navController.popBackStack() } }
+            composable<AboutRoute> { about(openDrawer) }
         }
     }
     LaunchedEffect(authState) { navController.follow(authState) }
@@ -157,13 +157,14 @@ private fun NavDestination.place(): Place? =
         hasRoute(ArchiveRoute::class) -> Place.Archive
         hasRoute(TrashRoute::class) -> Place.Trash
         hasRoute(TagsRoute::class) || hasRoute(TagRoute::class) -> Place.Tags
+        hasRoute(SettingsRoute::class) -> Place.Settings
+        hasRoute(AboutRoute::class) -> Place.About
         else -> null
     }
 
 /**
- * Goes to [place] from the drawer. The archive, the trash and the Tags screen replace whatever is above the notes, so
- * there is at most one (a tag view goes with the Tags screen below it); the notes pop back to the start. Settings
- * and About are pushed on top.
+ * Goes to [place] from the drawer. Every place but the notes replaces whatever is above the notes, so there is at most
+ * one (a tag view goes with the Tags screen below it, sign-in with the settings); the notes pop back to the start.
  */
 private fun NavController.open(place: Place) {
     when (place) {
@@ -171,8 +172,8 @@ private fun NavController.open(place: Place) {
         Place.Archive -> navigate(ArchiveRoute) { popUpTo<NotesRoute>() }
         Place.Trash -> navigate(TrashRoute) { popUpTo<NotesRoute>() }
         Place.Tags -> navigate(TagsRoute) { popUpTo<NotesRoute>() }
-        Place.Settings -> navigate(SettingsRoute) { launchSingleTop = true }
-        Place.About -> navigate(AboutRoute) { launchSingleTop = true }
+        Place.Settings -> navigate(SettingsRoute) { popUpTo<NotesRoute>() }
+        Place.About -> navigate(AboutRoute) { popUpTo<NotesRoute>() }
     }
 }
 

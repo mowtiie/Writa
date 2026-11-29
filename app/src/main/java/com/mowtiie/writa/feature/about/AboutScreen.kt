@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.BuildConfig
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.TopBarTitle
@@ -50,7 +51,7 @@ class AboutActions(
 
 @Composable
 fun AboutDestination(
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
     viewModel: AboutViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -65,7 +66,7 @@ fun AboutDestination(
                 onOpenLink = uriHandler::openUri,
             )
         }
-    AboutScreen(state, actions, versionName = BuildConfig.VERSION_NAME, onBack = onBack)
+    AboutScreen(state, actions, versionName = BuildConfig.VERSION_NAME, onOpenDrawer = onOpenDrawer)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +75,7 @@ fun AboutScreen(
     state: AboutUiState,
     actions: AboutActions,
     versionName: String,
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
 ) {
     val snackbarHost = remember { SnackbarHostState() }
     val easterEgg = stringResource(R.string.about_easter_egg)
@@ -94,14 +95,7 @@ fun AboutScreen(
         topBar = {
             TopAppBar(
                 title = { TopBarTitle(stringResource(R.string.about_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
-                        )
-                    }
-                },
+                navigationIcon = { DrawerButton(onOpenDrawer) },
                 scrollBehavior = scrollBehavior,
             )
         },

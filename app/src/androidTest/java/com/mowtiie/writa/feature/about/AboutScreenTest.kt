@@ -48,7 +48,7 @@ class AboutScreenTest {
     private fun show(initial: AboutUiState = AboutUiState()) {
         state = initial
         rule.setContent {
-            WritaTheme { AboutScreen(state, actions, versionName = "1.2.3", onBack = { calls += "back" }) }
+            WritaTheme { AboutScreen(state, actions, versionName = "1.2.3", onOpenDrawer = { calls += "drawer" }) }
         }
     }
 
@@ -167,12 +167,12 @@ class AboutScreenTest {
     }
 
     @Test
-    fun backLeavesTheScreen() {
+    fun theMenuButtonOpensTheDrawer() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
 
-        assertEquals(listOf("back"), calls)
+        assertEquals(listOf("drawer"), calls)
     }
 
     private companion object {

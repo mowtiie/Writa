@@ -56,6 +56,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.TopBarTitle
@@ -141,7 +142,7 @@ fun SettingsDestination(
         state = state,
         actions = actions,
         dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-        onBack = navigation.onBack,
+        onOpenDrawer = navigation.onOpenDrawer,
     )
     if (setupOpen) SetupSheet(onDismiss = { setupOpen = false })
 }
@@ -152,7 +153,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     actions: SettingsActions,
     dynamicColorAvailable: Boolean,
-    onBack: () -> Unit,
+    onOpenDrawer: () -> Unit,
 ) {
     val snackbarHost = remember { SnackbarHostState() }
     val message = state.message?.let { messageText(it) }
@@ -170,14 +171,7 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { TopBarTitle(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.navigate_up),
-                        )
-                    }
-                },
+                navigationIcon = { DrawerButton(onOpenDrawer) },
                 scrollBehavior = scrollBehavior,
             )
         },

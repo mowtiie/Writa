@@ -83,7 +83,7 @@ class StateRestorationTest {
 
     @Test
     fun theSettingsThemeChoiceIsStillOpen() {
-        show { SettingsScreen(SettingsUiState(), SettingsActions(), dynamicColorAvailable = true, onBack = {}) }
+        show { SettingsScreen(SettingsUiState(), SettingsActions(), dynamicColorAvailable = true, onOpenDrawer = {}) }
         rule.onNodeWithText(text(R.string.settings_theme)).performClick()
 
         tester.emulateSavedInstanceStateRestore()
@@ -100,7 +100,7 @@ class StateRestorationTest {
                 ),
                 SettingsActions(),
                 dynamicColorAvailable = true,
-                onBack = {
+                onOpenDrawer = {
                 },
             )
         }
@@ -143,7 +143,7 @@ class StateRestorationTest {
                 ),
                 SettingsActions(),
                 dynamicColorAvailable = true,
-                onBack = {
+                onOpenDrawer = {
                 },
             )
         }
@@ -166,7 +166,7 @@ class StateRestorationTest {
 
     @Test
     fun aClosedDialogStaysClosed() {
-        show { SettingsScreen(SettingsUiState(), SettingsActions(), dynamicColorAvailable = true, onBack = {}) }
+        show { SettingsScreen(SettingsUiState(), SettingsActions(), dynamicColorAvailable = true, onOpenDrawer = {}) }
 
         tester.emulateSavedInstanceStateRestore()
 
