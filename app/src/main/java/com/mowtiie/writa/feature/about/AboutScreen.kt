@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.BuildConfig
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 
@@ -180,7 +180,27 @@ private fun LicenseDialog(
         onDismissRequest = onClose,
         icon = { Icon(painterResource(R.drawable.ic_license), contentDescription = null) },
         title = { Text(stringResource(R.string.about_license)) },
-        text = { Text(text, modifier = Modifier.verticalScroll(rememberScrollState())) },
+        text = {
+            val paragraphs = remember(text) { reflowLicense(text) }
+            Text(paragraphs, modifier = Modifier.verticalScroll(rememberScrollState()))
+        },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.about_close)) } },
     )
 }
+
+/**
+ * The license file is wrapped at about 70 characters and centres its headings with spaces, which a phone-width
+ * dialog wraps a second time into ragged lines. Each paragraph becomes one line, so the dialog wraps it to its width.
+ */
+internal fun reflowLicense(text: String): String =
+    text
+        .replace("\r\n", "\n")
+        .split(Regex("\n[ \t]*\n"))
+        .map { paragraph ->
+            paragraph
+                .lines()
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .joinToString(" ")
+        }.filter(String::isNotEmpty)
+        .joinToString("\n\n")
