@@ -21,43 +21,6 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 import javax.inject.Inject
 
-/** A tag on the Tags screen, with how many notes have it in the list, in the archive and in the trash. */
-data class TagSummary(
-    val name: String,
-    val inNotes: Int,
-    val archived: Int,
-    val trashed: Int,
-) {
-    val total: Int get() = inNotes + archived + trashed
-
-    companion object {
-        /**
-         * Every tag on any of the notes, most used first and then by name. A tag spelled differently on different
-         * notes is one tag, named as in the list first, then the archive, then the trash.
-         */
-        fun of(
-            active: List<Note>,
-            archived: List<Note>,
-            trashed: List<Note>,
-        ): List<TagSummary> {
-            val counts = listOf(active, archived, trashed).map { notes -> Tags.usage(notes.map { it.tags }) }
-            val names = LinkedHashMap<String, String>()
-            for (usage in counts) for (name in usage.keys) names.putIfAbsent(Tags.key(name), name)
-
-            fun countIn(
-                usage: Map<String, Int>,
-                key: String,
-            ) = usage.entries.firstOrNull { Tags.key(it.key) == key }?.value ?: 0
-            return names
-                .map { (key, name) ->
-                    TagSummary(name, countIn(counts[0], key), countIn(counts[1], key), countIn(counts[2], key))
-                }.sortedWith(
-                    compareByDescending<TagSummary> { it.total }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
-                )
-        }
-    }
-}
-
 data class TagsUiState(
     /** The tags shown: searched and sorted. */
     val tags: List<TagSummary> = emptyList(),

@@ -52,7 +52,7 @@ object Tags {
         val counts = LinkedHashMap<String, Int>()
         for (tag in tagsPerNote.flatten()) {
             val key = key(tag)
-            spelling.putIfAbsent(key, tag)
+            spelling.getOrPut(key) { tag }
             counts[key] = (counts[key] ?: 0) + 1
         }
         return counts.keys

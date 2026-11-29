@@ -1,9 +1,9 @@
 package com.mowtiie.writa.feature.notes
 
 import com.mowtiie.writa.core.database.NoteIds
-import java.time.Duration
-import java.time.OffsetDateTime
-import java.time.format.DateTimeParseException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 enum class SyncState {
     Synced,
@@ -40,17 +40,13 @@ data class Note(
         get() {
             val created = parseTimestamp(createdAt) ?: return false
             val updated = parseTimestamp(updatedAt) ?: return false
-            return Duration.between(created, updated) >= EDITED_AFTER
+            return updated - created >= EDITED_AFTER
         }
 
     private companion object {
-        val EDITED_AFTER: Duration = Duration.ofSeconds(1)
+        val EDITED_AFTER: Duration = 1.seconds
 
-        fun parseTimestamp(value: String?): OffsetDateTime? =
-            try {
-                value?.let(OffsetDateTime::parse)
-            } catch (_: DateTimeParseException) {
-                null
-            }
+        /** Timestamps carry an offset (`+00:00` from the server, `Z` from this device). */
+        fun parseTimestamp(value: String?): Instant? = value?.let(Instant::parseOrNull)
     }
 }

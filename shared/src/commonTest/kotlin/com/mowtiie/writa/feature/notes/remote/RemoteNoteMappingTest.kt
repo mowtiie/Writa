@@ -1,8 +1,8 @@
 package com.mowtiie.writa.feature.notes.remote
 
 import com.mowtiie.writa.feature.notes.Note
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class RemoteNoteMappingTest {
     @Test

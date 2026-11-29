@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Writa"
 include(":app")
+include(":shared")
