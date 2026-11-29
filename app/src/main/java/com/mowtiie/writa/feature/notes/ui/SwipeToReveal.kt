@@ -66,6 +66,8 @@ internal class RevealAction(
  * An item [inPlace] narrows from its end instead of sliding, so its start (an icon and a short name) stays in view,
  * and it stops at its buttons: there is no full swipe. That suits a short item that stays where it is after its
  * primary action, such as one that asks to confirm first.
+ *
+ * With [enabled] false the item cannot be swiped, for example while the list is selecting notes.
  */
 @Composable
 internal fun SwipeToReveal(
@@ -75,6 +77,7 @@ internal fun SwipeToReveal(
     onOpened: () -> Unit,
     modifier: Modifier = Modifier,
     inPlace: Boolean = false,
+    enabled: Boolean = true,
     content: @Composable (moved: Boolean, close: () -> Unit) -> Unit,
 ) {
     val state = remember { AnchoredDraggableState(RevealValue.Closed) }
@@ -168,6 +171,7 @@ internal fun SwipeToReveal(
                 .anchoredDraggable(
                     state = state,
                     orientation = Orientation.Horizontal,
+                    enabled = enabled,
                     flingBehavior = AnchoredDraggableDefaults.flingBehavior(state),
                 ),
         ) { content(moved, close) }

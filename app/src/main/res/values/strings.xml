@@ -91,7 +91,24 @@
     <string name="notes_action_trash">Move to trash</string>
     <string name="notes_action_retry">Try syncing again</string>
     <string name="notes_action_discard">Discard changes</string>
-    <string name="notes_trashed">Moved to trash</string>
+    <plurals name="notes_trashed">
+        <item quantity="one">Moved to trash</item>
+        <item quantity="other">%1$d notes moved to trash</item>
+    </plurals>
+    <string name="notes_select">Select</string>
+    <plurals name="notes_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="notes_selection_close">Clear selection</string>
+    <string name="notes_select_all">Select all</string>
+    <string name="notes_action_share">Share</string>
+    <string name="notes_action_copy">Copy text</string>
+    <string name="notes_copied">Copied</string>
+    <plurals name="notes_discard_confirm_many">
+        <item quantity="one">Your changes to this note will be lost. The server\'s copy comes back with the next refresh.</item>
+        <item quantity="other">Your changes to these %1$d notes will be lost. The server\'s copies come back with the next refresh.</item>
+    </plurals>
     <string name="notes_undo">Undo</string>
     <string name="notes_action_failed">Couldn\'t do that. Please try again.</string>
     <string name="notes_trash_confirm_title">Move to trash?</string>

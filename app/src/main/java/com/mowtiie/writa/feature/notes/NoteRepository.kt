@@ -156,6 +156,23 @@ class NoteRepository
 
         suspend fun restore(id: Long): Note? = change(id) { it.copy(deletedAt = null) }
 
+        // Several notes at once, written in one transaction with one upload. Each returns how many notes changed.
+
+        suspend fun setPinned(
+            ids: Collection<Long>,
+            pinned: Boolean,
+        ): Int = changeAll(ids) { it.copy(pinned = pinned) }
+
+        suspend fun setArchived(
+            ids: Collection<Long>,
+            archived: Boolean,
+        ): Int = changeAll(ids) { it.copy(archived = archived) }
+
+        suspend fun moveToTrash(ids: Collection<Long>): Int {
+            val now = clock.instant().toString()
+            return changeAll(ids) { it.copy(deletedAt = it.deletedAt ?: now) }
+        }
+
         /**
          * Renames [from] to [to] on every note that has it, archived and trashed ones included. If another tag already
          * has that name the two merge, and a note with both keeps one. Each changed note uploads like an edit, and
@@ -226,6 +243,21 @@ class NoteRepository
             id: Long,
             transform: (Note) -> Note,
         ): Note? = cache.get(id)?.let { save(transform(it)) }
+
+        private suspend fun changeAll(
+            ids: Collection<Long>,
+            transform: (Note) -> Note,
+        ): Int {
+            val edits =
+                ids.distinct().mapNotNull { id ->
+                    val stored = cache.get(id) ?: return@mapNotNull null
+                    val candidate = transform(stored).let { it.copy(tags = Tags.normalize(it.tags)) }
+                    val changed = changedParts(stored, candidate)
+                    if (changed == 0) null else candidate to changed
+                }
+            if (edits.isEmpty()) return 0
+            return cache.saveLocalAll(edits).also { if (it > 0) syncEngine.trigger() }
+        }
 
         private fun changedParts(
             stored: Note,
