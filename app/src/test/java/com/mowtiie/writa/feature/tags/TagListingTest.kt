@@ -13,9 +13,8 @@ class TagListingTest {
 
     private fun names(
         search: String = "",
-        filter: TagFilter? = null,
         sort: TagSort = TagSort.MOST_USED,
-    ) = all.shown(search, filter, sort).map { it.name }
+    ) = all.shown(search, sort).map { it.name }
 
     @Test
     fun mostUsedFirstThenByName() {
@@ -41,29 +40,11 @@ class TagListingTest {
     }
 
     @Test
-    fun eachFilterKeepsTheTagsWhoseNotesAreThere() {
-        assertEquals(listOf("home", "Work"), names(filter = TagFilter.IN_NOTES))
-        assertEquals(listOf("home", "old"), names(filter = TagFilter.ARCHIVED))
-        assertEquals(listOf("gone"), names(filter = TagFilter.TRASHED_ONLY))
-    }
-
-    @Test
-    fun searchAndFilterNarrowTogether() {
-        assertEquals(listOf("old"), names(search = "ol", filter = TagFilter.ARCHIVED, sort = TagSort.NAME_AZ))
-    }
-
-    @Test
     fun anEmptyScreenSaysWhy() {
-        assertNull(emptyReason(isLoaded = false, total = 0, shown = 0, search = "", filter = null))
-        assertNull(emptyReason(isLoaded = true, total = 3, shown = 1, search = "x", filter = null))
-        assertEquals(TagsEmpty.NoTags, emptyReason(true, total = 0, shown = 0, search = "", filter = null))
-        assertEquals(
-            TagsEmpty.NoMatchForSearch("x"),
-            emptyReason(true, total = 3, shown = 0, search = " x ", filter = TagFilter.ARCHIVED),
-        )
-        assertEquals(
-            TagsEmpty.NoMatchForFilter(TagFilter.ARCHIVED),
-            emptyReason(true, total = 3, shown = 0, search = "", filter = TagFilter.ARCHIVED),
-        )
+        assertNull(emptyReason(isLoaded = false, total = 0, shown = 0, search = ""))
+        assertNull(emptyReason(isLoaded = true, total = 3, shown = 1, search = "x"))
+        assertEquals(TagsEmpty.NoTags, emptyReason(true, total = 0, shown = 0, search = ""))
+        assertEquals(TagsEmpty.NoTags, emptyReason(true, total = 0, shown = 0, search = "x"))
+        assertEquals(TagsEmpty.NoMatchForSearch("x"), emptyReason(true, total = 3, shown = 0, search = " x "))
     }
 }

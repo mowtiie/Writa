@@ -73,10 +73,10 @@ class BackupRulesTest {
     }
 
     @Test
-    fun moreTagsThanANoteMayHaveAreCutOff() {
+    fun everyTagInABackupIsKept() {
         val note = interpret(raw(tags = List(25) { "tag$it" })).single()
 
-        assertEquals(Tags.MAX_TAGS_PER_NOTE, note.tags.size)
+        assertEquals(25, note.tags.size)
     }
 
     @Test

@@ -14,9 +14,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
@@ -114,8 +116,16 @@ class EditorScreenTest {
 
     private fun contentField() = rule.onAllNodes(isTextField)[1]
 
-    /** The tags page's search. The page takes the editor's place, so it's the only field while the page is open. */
-    private fun tagSearch() = rule.onAllNodes(isTextField)[0]
+    /**
+     * The tags page's search, opened from 🔍 in its top bar if it isn't open yet. The page takes the editor's place, so
+     * it's the only field while the page is open.
+     */
+    private fun tagSearch(): SemanticsNodeInteraction {
+        if (rule.onAllNodes(isTextField).fetchSemanticsNodes().isEmpty()) {
+            rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).performClick()
+        }
+        return rule.onAllNodes(isTextField)[0]
+    }
 
     /** Opens the tags page from the menu. Opening it is set-up, so the calls it made are cleared. */
     private fun openTagPicker() {
@@ -692,7 +702,6 @@ class EditorScreenTest {
         show(EditorUiState(draft = NoteDraft(tags = listOf("Home")), knownTags = listOf("Home", "Work")))
         openTagPicker()
 
-        rule.onNodeWithText(text(R.string.editor_tags_count, 1, 10)).assertIsDisplayed()
         rule.onNode(hasText("Home") and isCheckbox).assertIsOn()
         rule.onNode(hasText("Work") and isCheckbox).performClick()
 
@@ -723,15 +732,31 @@ class EditorScreenTest {
     }
 
     @Test
-    fun aFullNoteCannotTickMoreTagsAndSaysWhy() {
-        val ten = (1..10).map { "t$it" }
-        show(EditorUiState(draft = NoteDraft(tags = ten), knownTags = ten + "extra", tagLimitReached = true))
+    fun aNoteWithManyTagsCanStillTickMore() {
+        val many = (1..25).map { "t$it" }
+        show(EditorUiState(draft = NoteDraft(tags = many), knownTags = many + "extra"))
         openTagPicker()
 
-        rule.onNodeWithText(text(R.string.editor_tags_count, 10, 10)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.plurals.editor_error_tags_limit, 10)).assertIsDisplayed()
         rule.onNodeWithTag(TAG_CHOICES).performScrollToNode(hasText("extra"))
-        rule.onNode(hasText("extra") and isCheckbox).assertIsNotEnabled()
+        rule.onNode(hasText("extra") and isCheckbox).assertIsEnabled().performClick()
+
+        assertEquals(listOf("toggle:extra"), calls)
+    }
+
+    @Test
+    fun theSearchOpensInTheTopBarAndClosingItClearsIt() {
+        show(EditorUiState(knownTags = listOf("Home")))
+        openTagPicker()
+        rule.onAllNodes(isTextField).assertCountEquals(0)
+        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
+
+        tagSearch().performTextInput("gar")
+        rule.onNodeWithText(text(R.string.editor_tags_search)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
+
+        rule.onAllNodes(isTextField).assertCountEquals(0)
+        assertEquals("", state.tagInput)
+        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
     }
 
     @Test

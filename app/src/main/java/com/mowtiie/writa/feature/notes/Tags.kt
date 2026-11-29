@@ -2,7 +2,6 @@ package com.mowtiie.writa.feature.notes
 
 object Tags {
     const val MAX_TAG_LENGTH = 30
-    const val MAX_TAGS_PER_NOTE = 10
 
     private val whitespaceRun = Regex("\\s+")
 
@@ -31,7 +30,7 @@ object Tags {
         raw: String?,
     ): List<String> {
         val tag = clean(raw)
-        val rejected = tag.isEmpty() || tags.size >= MAX_TAGS_PER_NOTE || contains(tags, tag)
+        val rejected = tag.isEmpty() || contains(tags, tag)
         return if (rejected) tags else tags + tag
     }
 

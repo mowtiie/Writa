@@ -59,22 +59,21 @@ data class TagSummary(
 }
 
 data class TagsUiState(
-    /** The tags shown: searched, filtered and sorted. */
+    /** The tags shown: searched and sorted. */
     val tags: List<TagSummary> = emptyList(),
     /** False until the notes have been read once, so an empty list is not mistaken for no tags. */
     val isLoaded: Boolean = false,
-    /** Every tag, for the rename dialog's merge check: a name can clash with a tag that is filtered out. */
+    /** Every tag, for the rename dialog's merge check: a name can clash with a tag the search hides. */
     val allTags: List<String> = emptyList(),
     val search: String = "",
     val isSearchOpen: Boolean = false,
-    val filter: TagFilter? = null,
     val sort: TagSort = TagSort.MOST_USED,
     val empty: TagsEmpty? = null,
 )
 
 /**
  * The Tags screen: every tag on any note, archived and trashed ones included, since this is where tags get cleaned
- * up. Search, filter and whether the search is open survive the app being restored; the sort is a setting, kept
+ * up. The search and whether it is open survive the app being restored; the sort is a setting, kept
  * across launches. Renaming and deleting change every note that has the tag; they answer false if nothing could be
  * written.
  */
@@ -88,12 +87,6 @@ class TagsViewModel
     ) : ViewModel() {
         private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
         private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
-        private val filter =
-            MutableStateFlow(
-                savedState.get<String>(KEY_FILTER)?.let { name ->
-                    TagFilter.entries.find { it.name == name }
-                },
-            )
 
         private val everyTag: Flow<List<TagSummary>> =
             combine(repository.observeActive(), repository.observeArchived(), repository.observeTrashed()) {
@@ -107,23 +100,22 @@ class TagsViewModel
         private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
 
         val state: StateFlow<TagsUiState> =
-            combine(everyTag, search, searchOpen, filter, sort) { all, search, searchOpen, filter, sort ->
-                val shown = all.shown(search, filter, sort)
+            combine(everyTag, search, searchOpen, sort) { all, search, searchOpen, sort ->
+                val shown = all.shown(search, sort)
                 TagsUiState(
                     tags = shown,
                     isLoaded = true,
                     allTags = all.map { it.name },
                     search = search,
                     isSearchOpen = searchOpen,
-                    filter = filter,
                     sort = sort,
-                    empty = emptyReason(isLoaded = true, all.size, shown.size, search, filter),
+                    empty = emptyReason(isLoaded = true, all.size, shown.size, search),
                 )
             }.distinctUntilChanged()
                 .stateIn(
                     viewModelScope,
                     SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-                    TagsUiState(search = search.value, isSearchOpen = searchOpen.value, filter = filter.value),
+                    TagsUiState(search = search.value, isSearchOpen = searchOpen.value),
                 )
 
         fun onSearchOpen() {
@@ -142,13 +134,6 @@ class TagsViewModel
             savedState[KEY_SEARCH] = ""
             searchOpen.value = false
             search.value = ""
-        }
-
-        /** Picks [chosen], or clears the filter when it is the one already on. */
-        fun onFilterToggle(chosen: TagFilter) {
-            val next = if (filter.value == chosen) null else chosen
-            savedState[KEY_FILTER] = next?.name
-            filter.value = next
         }
 
         fun onSortSelected(sort: TagSort) {
@@ -177,6 +162,5 @@ class TagsViewModel
             const val STOP_TIMEOUT_MS = 5_000L
             const val KEY_SEARCH = "search"
             const val KEY_SEARCH_OPEN = "searchOpen"
-            const val KEY_FILTER = "filter"
         }
     }

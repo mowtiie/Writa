@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -98,6 +99,7 @@ import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
@@ -229,7 +231,7 @@ fun NotesScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NotesTopBar(
-    /** The tag view's title, or null for the app's name. */
+    /** The tag view's title, or null for "Notes". */
     title: String?,
     onSearch: () -> Unit,
     onSort: () -> Unit,
@@ -237,7 +239,7 @@ private fun NotesTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
-        title = { TopBarTitle(title ?: stringResource(R.string.app_name)) },
+        title = { TopBarTitle(title ?: stringResource(R.string.notes_title)) },
         // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
         navigationIcon = {
             if (title != null) {
@@ -263,15 +265,20 @@ private fun NotesTopBar(
     )
 }
 
-/** A top bar that is a search field, with ← to close it; also used by the Tags screen with its own [hint]. */
+/**
+ * A top bar that is a search field, with ← to close it. The Tags screen and the editor's Tags page use it with their
+ * own [hint]; with [onSubmit], the keyboard's action and a hardware Enter call it (the Tags page creates the typed tag).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SearchTopBar(
     search: String,
     onChange: (String) -> Unit,
     onClose: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: TopAppBarScrollBehavior?,
     hint: String = stringResource(R.string.notes_search_hint),
+    onSubmit: (() -> Unit)? = null,
+    colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -295,8 +302,12 @@ internal fun SearchTopBar(
                     },
                     placeholder = { Text(hint) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {}),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            autoCorrectEnabled = false,
+                            imeAction = if (onSubmit != null) ImeAction.Done else ImeAction.Search,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }, onSearch = {}),
                     colors =
                         TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -304,7 +315,11 @@ internal fun SearchTopBar(
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                         ),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focus)
+                            .then(if (onSubmit != null) Modifier.submitOnHardwareEnter(onSubmit) else Modifier),
                 )
             }
         },
@@ -317,6 +332,7 @@ internal fun SearchTopBar(
             }
         },
         scrollBehavior = scrollBehavior,
+        colors = colors,
     )
 }
 
