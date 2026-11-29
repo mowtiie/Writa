@@ -2,6 +2,7 @@ package com.mowtiie.writa.core.datastore
 
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.Sort
+import com.mowtiie.writa.feature.tags.TagSort
 
 enum class Theme(
     val key: String,
@@ -31,6 +32,8 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     val screenPrivacy: Boolean = false,
     val sort: Sort = Sort.NEWEST,
+    /** The Tags screen's order, kept apart from the notes'. */
+    val tagSort: TagSort = TagSort.MOST_USED,
     /** Format notes as Markdown. Off keeps them plain text everywhere, for people who write literal `*` and `#`. */
     val renderMarkdown: Boolean = true,
 )

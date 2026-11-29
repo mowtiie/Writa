@@ -8,6 +8,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -48,6 +51,7 @@ class TagsScreenTest {
         TagsUiState(
             tags = listOf(TagSummary("home", 3, 1, 1), TagSummary("work", 2, 0, 0)),
             isLoaded = true,
+            allTags = listOf("home", "work"),
         ),
     )
 
@@ -66,6 +70,11 @@ class TagsScreenTest {
                                 calls += "delete:$tag"
                                 succeed
                             },
+                            onSearchOpen = { calls += "searchOpen" },
+                            onSearchChange = { calls += "search:$it" },
+                            onSearchClose = { calls += "searchClose" },
+                            onFilterToggle = { calls += "filter:$it" },
+                            onSortSelected = { calls += "sort:$it" },
                         ),
                     navigation =
                         TagsNavigation(
@@ -137,10 +146,12 @@ class TagsScreenTest {
 
     @Test
     fun withoutTagsTheScreenSaysSo() {
-        state = TagsUiState(isLoaded = true)
+        state = TagsUiState(isLoaded = true, empty = TagsEmpty.NoTags)
         show()
 
         rule.onNodeWithText(text(R.string.tags_empty)).assertIsDisplayed()
+        // Nothing to filter without tags.
+        rule.onAllNodesWithText(text(R.string.tags_filter_archived)).assertCountEquals(0)
     }
 
     @Test
@@ -269,5 +280,75 @@ class TagsScreenTest {
         rule.waitForIdle()
 
         assertEquals(listOf("delete:home"), calls)
+    }
+
+    // ---------------------------- search, filter and sort ----------------------------
+
+    @Test
+    fun searchOpensFromTheTopBarAndClosesWithItsBackArrow() {
+        show()
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).performClick()
+        assertEquals(listOf("searchOpen"), calls)
+
+        rule.runOnUiThread { state = state.copy(isSearchOpen = true) }
+        rule.onNodeWithText(text(R.string.tags_search_hint)).assertIsDisplayed()
+        rule.onNode(hasSetTextAction()).performTextInput("ho")
+        rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
+
+        assertEquals(listOf("searchOpen", "search:ho", "searchClose"), calls)
+    }
+
+    @Test
+    fun theFilterChipsShowWhichIsOnAndPassOnATap() {
+        state = state.copy(filter = TagFilter.ARCHIVED)
+        show()
+
+        rule.onNodeWithText(text(R.string.tags_filter_archived)).assertIsSelected()
+        rule.onNodeWithText(text(R.string.tags_filter_in_notes)).assertIsNotSelected()
+        rule.onNodeWithText(text(R.string.tags_filter_trashed)).performClick()
+
+        assertEquals(listOf("filter:TRASHED_ONLY"), calls)
+    }
+
+    @Test
+    fun sortOpensADialogWithTheCurrentChoiceSelectedAndChoosingApplies() {
+        state = state.copy(sort = TagSort.NAME_AZ)
+        show()
+
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_sort)).performClick()
+        rule.onNodeWithText(text(R.string.tags_sort_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.tags_sort_name_az)).assertIsSelected()
+        rule.onNodeWithText(text(R.string.tags_sort_least_used)).performClick()
+
+        assertEquals(listOf("sort:LEAST_USED"), calls)
+        rule.onAllNodesWithText(text(R.string.tags_sort_title)).assertCountEquals(0)
+    }
+
+    @Test
+    fun anEmptySearchOrFilterSaysWhy() {
+        val expected =
+            mapOf(
+                TagsEmpty.NoMatchForSearch("zzz") to text(R.string.tags_empty_search, "zzz"),
+                TagsEmpty.NoMatchForFilter(TagFilter.IN_NOTES) to text(R.string.tags_empty_in_notes),
+                TagsEmpty.NoMatchForFilter(TagFilter.ARCHIVED) to text(R.string.tags_empty_archived),
+                TagsEmpty.NoMatchForFilter(TagFilter.TRASHED_ONLY) to text(R.string.tags_empty_trashed),
+            )
+        show()
+
+        for ((reason, message) in expected) {
+            rule.runOnUiThread { state = state.copy(tags = emptyList(), empty = reason) }
+            rule.onNodeWithText(message).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun renamingChecksForAClashWithEveryTagNotJustTheShownOnes() {
+        state = state.copy(tags = listOf(TagSummary("home", 3, 1, 1)), allTags = listOf("home", "work"))
+        show()
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+
+        renameTo("work")
+
+        rule.onNodeWithText(text(R.string.tag_merge_title, "work")).assertIsDisplayed()
     }
 }

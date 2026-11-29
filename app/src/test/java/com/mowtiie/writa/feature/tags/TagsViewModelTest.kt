@@ -1,5 +1,8 @@
 package com.mowtiie.writa.feature.tags
 
+import androidx.lifecycle.SavedStateHandle
+import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.datastore.testPreferences
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
@@ -25,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.rules.Timeout
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -58,8 +62,13 @@ class TagsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(): TagsViewModel {
-        val viewModel = TagsViewModel(repository)
+    private lateinit var settings: SettingsStore
+
+    private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()): TagsViewModel {
+        if (!::settings.isInitialized) {
+            settings = SettingsStore(testPreferences(backgroundScope, File(folder.root, "settings.preferences_pb")))
+        }
+        val viewModel = TagsViewModel(saved, repository, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.state.collect {} }
         return viewModel
     }
@@ -154,5 +163,87 @@ class TagsViewModelTest {
 
             assertEquals(listOf("work"), viewModel.awaitTags { it.size == 1 }.map { it.name })
             assertEquals(2, repository.observeActive().first().size)
+        }
+
+    // ---------------------------- search, filter and sort ----------------------------
+
+    private fun names(tags: List<TagSummary>) = tags.map { it.name }
+
+    @Test
+    fun searchNarrowsTheTagsAndAMissNamesTheSearch() =
+        runTest {
+            seed(1, listOf("home", "homework", "work"))
+            val viewModel = viewModel()
+            viewModel.awaitTags { it.size == 3 }
+
+            viewModel.onSearchChange("HOME")
+            assertEquals(listOf("home", "homework"), names(viewModel.awaitTags { it.size == 2 }))
+
+            viewModel.onSearchChange("zzz")
+            val state = viewModel.state.first { it.search == "zzz" }
+            assertTrue(state.tags.isEmpty())
+            assertEquals(TagsEmpty.NoMatchForSearch("zzz"), state.empty)
+            assertEquals(listOf("home", "homework", "work"), state.allTags.sorted())
+        }
+
+    @Test
+    fun theFilterShowsTagsByWhereTheirNotesAreAndTappingItAgainClearsIt() =
+        runTest {
+            seed(1, listOf("home"))
+            seed(2, listOf("home", "old"), archived = true)
+            seed(3, listOf("gone"), deletedAt = "2026-11-02T00:00:00Z")
+            val viewModel = viewModel()
+            viewModel.awaitTags { it.size == 3 }
+
+            viewModel.onFilterToggle(TagFilter.ARCHIVED)
+            assertEquals(listOf("home", "old"), names(viewModel.state.first { it.filter == TagFilter.ARCHIVED }.tags))
+
+            viewModel.onFilterToggle(TagFilter.TRASHED_ONLY)
+            assertEquals(listOf("gone"), names(viewModel.state.first { it.filter == TagFilter.TRASHED_ONLY }.tags))
+
+            viewModel.onFilterToggle(TagFilter.TRASHED_ONLY)
+            assertEquals(
+                3,
+                viewModel.state
+                    .first { it.filter == null }
+                    .tags.size,
+            )
+        }
+
+    @Test
+    fun theSortIsASettingKeptForNextTime() =
+        runTest {
+            seed(1, listOf("b", "a"))
+            seed(2, listOf("b"))
+            val viewModel = viewModel()
+            assertEquals(listOf("b", "a"), names(viewModel.awaitTags { it.size == 2 }))
+
+            viewModel.onSortSelected(TagSort.NAME_AZ)
+
+            assertEquals(listOf("a", "b"), names(viewModel.state.first { it.sort == TagSort.NAME_AZ }.tags))
+            assertEquals(TagSort.NAME_AZ, settings.settings.first().tagSort)
+        }
+
+    @Test
+    fun searchAndFilterSurviveTheProcessBeingKilledAndClosingTheSearchForgetsIt() =
+        runTest {
+            seed(1, listOf("home", "work"))
+            seed(2, listOf("old"), archived = true)
+            val saved = SavedStateHandle()
+            val first = viewModel(saved)
+            first.onSearchOpen()
+            first.onSearchChange("o")
+            first.onFilterToggle(TagFilter.IN_NOTES)
+
+            val restored = viewModel(saved)
+            val state = restored.state.first { it.isLoaded }
+            assertTrue(state.isSearchOpen)
+            assertEquals("o", state.search)
+            assertEquals(TagFilter.IN_NOTES, state.filter)
+            assertEquals(listOf("home", "work"), names(state.tags))
+
+            restored.onSearchClose()
+            val closed = restored.state.first { !it.isSearchOpen }
+            assertEquals("", closed.search)
         }
 }
