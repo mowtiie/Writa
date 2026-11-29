@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -55,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -461,9 +463,16 @@ private fun WritePage(
     }
 }
 
-/** Formatting for the content field. Each button works on the content's selection, even while another field has focus. */
+/**
+ * Formatting for the content field. Each button works on the content's selection, even while another field has focus.
+ * [fixed] stays in place at the start (for undo and redo); the formatting buttons scroll beside it, in groups with a
+ * divider between them.
+ */
 @Composable
-private fun FormatToolbar(onAction: (FormatAction) -> Unit) {
+private fun FormatToolbar(
+    onAction: (FormatAction) -> Unit,
+    fixed: @Composable RowScope.() -> Unit = {},
+) {
     // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
     // above it (with the keyboard open, the keyboard already covers that inset).
     Surface(
@@ -471,35 +480,63 @@ private fun FormatToolbar(onAction: (FormatAction) -> Unit) {
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 4.dp)
                     .semantics { isTraversalGroup = true },
         ) {
-            for (button in FormatButton.entries) {
-                IconButton(onClick = { onAction(button.action) }) {
-                    Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+            fixed()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            ) {
+                for ((index, group) in FormatButton.groups.withIndex()) {
+                    if (index > 0) ToolbarDivider()
+                    for (button in group) {
+                        IconButton(onClick = { onAction(button.action) }) {
+                            Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** A short line between groups of toolbar buttons. Decoration only: screen readers skip it. */
+@Composable
+private fun ToolbarDivider() {
+    VerticalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(horizontal = 4.dp).height(24.dp),
+    )
+}
+
+/** The toolbar's buttons in their order on screen, each with the group it belongs to. */
 private enum class FormatButton(
     val action: FormatAction,
     val icon: Int,
     val label: Int,
+    val group: Group,
 ) {
-    Bold(FormatAction.Bold, R.drawable.ic_format_bold, R.string.editor_format_bold),
-    Italic(FormatAction.Italic, R.drawable.ic_format_italic, R.string.editor_format_italic),
-    Heading(FormatAction.Heading, R.drawable.ic_format_heading, R.string.editor_format_heading),
-    BulletList(FormatAction.BulletList, R.drawable.ic_format_list, R.string.editor_format_list),
-    Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, R.string.editor_format_checklist),
-    Code(FormatAction.Code, R.drawable.ic_format_code, R.string.editor_format_code),
-    Link(FormatAction.Link, R.drawable.ic_format_link, R.string.editor_format_link),
+    Bold(FormatAction.Bold, R.drawable.ic_format_bold, R.string.editor_format_bold, Group.Text),
+    Italic(FormatAction.Italic, R.drawable.ic_format_italic, R.string.editor_format_italic, Group.Text),
+    Heading(FormatAction.Heading, R.drawable.ic_format_heading, R.string.editor_format_heading, Group.Text),
+    BulletList(FormatAction.BulletList, R.drawable.ic_format_list, R.string.editor_format_list, Group.Lists),
+    Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, R.string.editor_format_checklist, Group.Lists),
+    Code(FormatAction.Code, R.drawable.ic_format_code, R.string.editor_format_code, Group.Blocks),
+    Link(FormatAction.Link, R.drawable.ic_format_link, R.string.editor_format_link, Group.Blocks),
+    ;
+
+    /** Text styles; lists and their nesting; quotes, code and links. */
+    enum class Group { Text, Lists, Blocks }
+
+    companion object {
+        val groups: List<List<FormatButton>> = Group.entries.map { group -> entries.filter { it.group == group } }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
