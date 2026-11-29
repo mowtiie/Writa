@@ -1,14 +1,18 @@
 package com.mowtiie.writa.navigation
 
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mowtiie.writa.feature.about.AboutDestination
@@ -19,11 +23,12 @@ import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
 import com.mowtiie.writa.feature.trash.TrashDestination
+import kotlinx.coroutines.launch
 
 /** Where the archive can lead. */
 class ArchiveNavigation(
     val onOpenNote: (Long) -> Unit,
-    val onBack: () -> Unit,
+    val onOpenDrawer: () -> Unit,
 )
 
 /** Where the settings can lead. */
@@ -39,7 +44,12 @@ class SettingsNavigation(
 )
 
 /**
- * The one navigation graph. The app always starts on the notes: they are kept on this device, and a server is only
+ * The one navigation graph, inside the navigation drawer. Notes, Archive and Trash are the top level: the drawer
+ * switches between them, keeping at most one above the notes, so Back from the archive or the trash lands on the notes
+ * and Back from the notes leaves the app. Settings and About are pushed like any other screen. Which drawer item is
+ * selected follows the back stack.
+ *
+ * The app always starts on the notes: they are kept on this device, and a server is only
  * needed to back them up and sync them. Connecting one is a sheet in the settings, which moves on to signing in once
  * the server is saved. The graph follows [authState] from there: signing in returns to the settings, and changing the
  * server while signing in returns to them with the setup sheet open. Nothing is drawn until the state is known.
@@ -50,52 +60,100 @@ fun WritaNavHost(
     login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
-    archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onBack) },
-    trash: @Composable (onBack: () -> Unit) -> Unit = { TrashDestination(onBack = it) },
+    archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
+    trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
     settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
     about: @Composable (onBack: () -> Unit) -> Unit = { AboutDestination(onBack = it) },
 ) {
     if (authState == null) return
 
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = NotesRoute) {
-        composable<LoginRoute> { login { navController.popBackStack() } }
-        composable<NotesRoute> {
-            notes(
-                NotesNavigation(
-                    onOpenNote = { navController.navigate(EditorRoute(it)) },
-                    onCreateNote = { navController.navigate(EditorRoute()) },
-                    onOpenArchive = { navController.navigate(ArchiveRoute) },
-                    onOpenTrash = { navController.navigate(TrashRoute) },
-                    onOpenSettings = { navController.navigate(SettingsRoute) },
-                    onOpenAbout = { navController.navigate(AboutRoute) },
-                ),
-            )
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+    val current by navController.currentBackStackEntryAsState()
+    val place = current?.destination?.topLevelPlace()
+
+    AppDrawer(
+        drawerState = drawerState,
+        selected = place,
+        onSelect = { target ->
+            scope.launch { drawerState.close() }
+            if (target != place) navController.open(target)
+        },
+    ) {
+        NavHost(navController = navController, startDestination = NotesRoute) {
+            composable<LoginRoute> { login { navController.popBackStack() } }
+            composable<NotesRoute> {
+                notes(
+                    NotesNavigation(
+                        onOpenNote = { navController.navigate(EditorRoute(it)) },
+                        onCreateNote = { navController.navigate(EditorRoute()) },
+                        onOpenDrawer = openDrawer,
+                    ),
+                )
+            }
+            composable<EditorRoute> { editor { navController.popBackStack() } }
+            composable<ArchiveRoute> {
+                archive(
+                    ArchiveNavigation(
+                        onOpenNote = { navController.navigate(EditorRoute(it)) },
+                        onOpenDrawer = openDrawer,
+                    ),
+                )
+            }
+            composable<TrashRoute> { trash(openDrawer) }
+            composable<SettingsRoute> { entry ->
+                val setupRequested by entry.savedStateHandle.getStateFlow(OPEN_SETUP, false).collectAsState()
+                settings(
+                    SettingsNavigation(
+                        onBack = { navController.popBackStack() },
+                        onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
+                        setupRequested = setupRequested,
+                        onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
+                    ),
+                )
+            }
+            composable<AboutRoute> { about { navController.popBackStack() } }
         }
-        composable<EditorRoute> { editor { navController.popBackStack() } }
-        composable<ArchiveRoute> {
-            archive(
-                ArchiveNavigation(
-                    onOpenNote = { navController.navigate(EditorRoute(it)) },
-                    onBack = { navController.popBackStack() },
-                ),
-            )
-        }
-        composable<TrashRoute> { trash { navController.popBackStack() } }
-        composable<SettingsRoute> { entry ->
-            val setupRequested by entry.savedStateHandle.getStateFlow(OPEN_SETUP, false).collectAsState()
-            settings(
-                SettingsNavigation(
-                    onBack = { navController.popBackStack() },
-                    onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
-                    setupRequested = setupRequested,
-                    onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
-                ),
-            )
-        }
-        composable<AboutRoute> { about { navController.popBackStack() } }
     }
     LaunchedEffect(authState) { navController.follow(authState) }
+}
+
+/** The top-level place this screen is, or null for any other screen. */
+private fun NavDestination.topLevelPlace(): Place? =
+    when {
+        hasRoute(NotesRoute::class) -> Place.Notes
+        hasRoute(ArchiveRoute::class) -> Place.Archive
+        hasRoute(TrashRoute::class) -> Place.Trash
+        else -> null
+    }
+
+/**
+ * Goes to [place] from the drawer. The archive and the trash replace whatever top-level place is above the notes, so
+ * there is at most one; the notes pop back to the start. Settings and About are pushed on top.
+ */
+private fun NavController.open(place: Place) {
+    when (place) {
+        Place.Notes -> {
+            popBackStack<NotesRoute>(inclusive = false)
+        }
+
+        Place.Archive, Place.Trash -> {
+            navigate(if (place == Place.Archive) ArchiveRoute else TrashRoute) {
+                popUpTo<NotesRoute>()
+                launchSingleTop = true
+            }
+        }
+
+        Place.Settings -> {
+            navigate(SettingsRoute) { launchSingleTop = true }
+        }
+
+        Place.About -> {
+            navigate(AboutRoute) { launchSingleTop = true }
+        }
+    }
 }
 
 /**

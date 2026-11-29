@@ -115,7 +115,7 @@ class StateRestorationTest {
     fun theEmptyTrashQuestionIsStillAsked() {
         val note =
             Note(1, "Old", null, emptyList(), false, false, "2026-11-01T10:00:00+00:00", null, "2026-11-02T00:00:00Z")
-        show { TrashScreen(TrashUiState(listOf(note), isLoaded = true), TrashActions(), onBack = {}) }
+        show { TrashScreen(TrashUiState(listOf(note), isLoaded = true), TrashActions(), onOpenDrawer = {}) }
         rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
         rule.onNodeWithText(text(R.string.trash_menu_empty)).performClick()
 

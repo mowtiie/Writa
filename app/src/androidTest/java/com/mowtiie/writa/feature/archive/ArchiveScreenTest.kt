@@ -58,7 +58,7 @@ class ArchiveScreenTest {
                     state,
                     actions,
                     onOpenNote = { calls += "open:$it" },
-                    onBack = { calls += "back" },
+                    onOpenDrawer = { calls += "drawer" },
                 )
             }
         }
@@ -109,12 +109,12 @@ class ArchiveScreenTest {
     }
 
     @Test
-    fun backLeavesTheScreen() {
+    fun theMenuButtonOpensTheDrawer() {
         show(withNotes())
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
 
-        assertEquals(listOf("back"), calls)
+        assertEquals(listOf("drawer"), calls)
     }
 
     @Test

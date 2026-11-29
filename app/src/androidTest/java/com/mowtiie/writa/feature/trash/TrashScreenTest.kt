@@ -63,7 +63,7 @@ class TrashScreenTest {
 
     private fun show(initial: TrashUiState) {
         state = initial
-        rule.setContent { WritaTheme { TrashScreen(state, actions, onBack = { calls += "back" }) } }
+        rule.setContent { WritaTheme { TrashScreen(state, actions, onOpenDrawer = { calls += "drawer" }) } }
     }
 
     private fun withNotes() = TrashUiState(listOf(note(1), note(2)), isLoaded = true)
@@ -171,12 +171,12 @@ class TrashScreenTest {
     }
 
     @Test
-    fun backLeavesTheScreen() {
+    fun theMenuButtonOpensTheDrawer() {
         show(withNotes())
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
 
-        assertEquals(listOf("back"), calls)
+        assertEquals(listOf("drawer"), calls)
     }
 
     @Test

@@ -26,7 +26,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -94,6 +93,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
@@ -111,10 +111,7 @@ import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 class NotesNavigation(
     val onOpenNote: (Long) -> Unit = {},
     val onCreateNote: () -> Unit = {},
-    val onOpenArchive: () -> Unit = {},
-    val onOpenTrash: () -> Unit = {},
-    val onOpenSettings: () -> Unit = {},
-    val onOpenAbout: () -> Unit = {},
+    val onOpenDrawer: () -> Unit = {},
 )
 
 /** What the user can do on the list, apart from going elsewhere. */
@@ -236,9 +233,9 @@ private fun NotesTopBar(
     navigation: NotesNavigation,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
         title = { TopBarTitle(stringResource(R.string.app_name)) },
+        navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
         scrollBehavior = scrollBehavior,
         actions = {
             IconButton(onClick = onSearch) {
@@ -249,29 +246,6 @@ private fun NotesTopBar(
             }
             IconButton(onClick = onSort) {
                 Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.notes_menu_sort))
-            }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    val entries =
-                        listOf(
-                            R.string.notes_menu_archive to navigation.onOpenArchive,
-                            R.string.notes_menu_trash to navigation.onOpenTrash,
-                            R.string.notes_menu_settings to navigation.onOpenSettings,
-                            R.string.notes_menu_about to navigation.onOpenAbout,
-                        )
-                    for ((label, action) in entries) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(label)) },
-                            onClick = {
-                                menuOpen = false
-                                action()
-                            },
-                        )
-                    }
-                }
             }
         },
     )
