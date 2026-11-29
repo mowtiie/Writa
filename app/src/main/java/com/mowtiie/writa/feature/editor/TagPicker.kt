@@ -22,14 +22,15 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,7 +75,10 @@ internal fun TagRow(
                 selected = false,
                 onClick = { actions.onTagRemove(tag) },
                 label = { Text(tag) },
-                trailingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
+                // Chip-sized, like the Add tag chip's plus.
+                trailingIcon = {
+                    Icon(Icons.Default.Close, contentDescription = null, Modifier.size(InputChipDefaults.IconSize))
+                },
                 modifier = Modifier.semantics { contentDescription = remove },
             )
         }
@@ -157,7 +161,7 @@ private fun TagPicker(
                         color = countColor,
                     )
                 }
-                OutlinedTextField(
+                TextField(
                     value = state.tagInput,
                     onValueChange = actions.onTagInputChange,
                     placeholder = { Text(stringResource(R.string.editor_tags_search)) },

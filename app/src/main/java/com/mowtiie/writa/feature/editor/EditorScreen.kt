@@ -9,12 +9,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -45,10 +53,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,7 +69,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -175,20 +180,20 @@ fun EditorScreen(
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
     BackHandler(onBack = requestClose)
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             EditorTopBar(
                 state = state,
                 actions = actions,
                 onNavigateUp = requestClose,
                 onTrash = { showTrash = true },
-                scrollBehavior = scrollBehavior,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHost) },
+        snackbarHost = { SnackbarHost(snackbarHost, Modifier.navigationBarsPadding()) },
         containerColor = MaterialTheme.colorScheme.background,
+        // The pages reach the bottom edge: the format toolbar's colour runs behind the navigation bar, and each page
+        // keeps its own content clear of it.
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (state.load) {
@@ -248,7 +253,6 @@ private fun EditorTopBar(
     actions: EditorActions,
     onNavigateUp: () -> Unit,
     onTrash: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val editable = state.load == EditorLoad.Ready
@@ -275,8 +279,9 @@ private fun EditorTopBar(
             }
             val pinned = state.draft.pinned
             IconButton(onClick = actions.onPinToggle) {
+                // Filled and coloured when pinned, outlined when not: the state never rests on colour alone.
                 Icon(
-                    painter = painterResource(R.drawable.ic_pin),
+                    painter = painterResource(if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_outline),
                     contentDescription = stringResource(pinToggleLabel(pinned)),
                     tint = pinTint(pinned),
                 )
@@ -309,7 +314,12 @@ private fun EditorTopBar(
                 }
             }
         },
-        scrollBehavior = scrollBehavior,
+        // The same colour as the tab row below, scrolled or not, so the header reads as one band.
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background,
+            ),
     )
 }
 
@@ -403,11 +413,17 @@ private fun WritePage(
     LaunchedEffect(state.titleMissing) { if (state.titleMissing) titleFocus.requestFocus() }
     LaunchedEffect(Unit) { if (state.isNew && state.draft.title.isEmpty()) titleFocus.requestFocus() }
 
-    // The toolbar sits above the keyboard; the fields scroll in the space left.
-    Column(Modifier.fillMaxSize().imePadding()) {
+    // The toolbar sits above the keyboard; the fields scroll in the space left. Without the toolbar, the fields keep
+    // clear of the navigation bar themselves.
+    Column(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .then(if (markdown) Modifier else Modifier.navigationBarsPadding()),
+    ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
-            TextField(
+            OutlinedTextField(
                 value = state.draft.title,
                 onValueChange = actions.onTitleChange,
                 label = { Text(stringResource(R.string.editor_hint_title)) },
@@ -421,14 +437,17 @@ private fun WritePage(
                         .focusRequester(titleFocus)
                         .semantics { titleError?.let { error(it) } },
             )
+            // Chips keep a 48dp touch target, 8dp beyond their outline on each side, and an outlined field keeps 8dp
+            // above its border for the floating label. So the tags sit 16dp from both fields with 8dp of padding above
+            // them and none below.
             TagRow(state, actions, Modifier.padding(top = 8.dp))
-            TextField(
+            OutlinedTextField(
                 state = content,
                 label = { Text(stringResource(R.string.editor_hint_content)) },
                 inputTransformation = if (markdown) ListContinuationInput else null,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.padding(top = 16.dp).fillMaxWidth().focusRequester(contentFocus),
+                modifier = Modifier.fillMaxWidth().focusRequester(contentFocus),
             )
         }
         if (markdown) {
@@ -445,11 +464,17 @@ private fun WritePage(
 /** Formatting for the content field. Each button works on the content's selection, even while another field has focus. */
 @Composable
 private fun FormatToolbar(onAction: (FormatAction) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
+    // above it (with the keyboard open, the keyboard already covers that inset).
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 4.dp)
                     .semantics { isTraversalGroup = true },
@@ -512,10 +537,12 @@ private fun NotePreview(
 ) {
     val draft = state.draft
     val text = content.text.toString()
+    // Scrolls behind the navigation bar, with room to read the end of the note above it.
+    val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     MarkdownPreview(
         content = text,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + navigationBar),
         onTaskToggle = content::toggleTask,
     ) {
         if (draft.title.isNotBlank()) {
