@@ -16,9 +16,23 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
+/** A tag in the drawer, with how many notes in the list have it. */
+data class DrawerTag(
+    val name: String,
+    val count: Int,
+)
+
+/** What the drawer shows beyond its fixed places. */
+data class DrawerData(
+    /** The notes in the list: not archived or trashed. */
+    val noteCount: Int = 0,
+    val tags: List<DrawerTag> = emptyList(),
+)
+
 /**
- * What the drawer lists beyond its fixed places: the tags on the notes in the list (not archived or trashed), most
- * used first. A tag leaves the drawer with its last such note.
+ * What the drawer shows beyond its fixed places, counting only the notes in the list (not archived or trashed): how
+ * many there are, and their tags, most used first, each with its count. A tag leaves the drawer with its last such
+ * note.
  */
 @HiltViewModel
 class DrawerViewModel
@@ -26,21 +40,25 @@ class DrawerViewModel
     constructor(
         repository: NoteRepository,
     ) : ViewModel() {
-        val tags: StateFlow<List<String>> =
+        val data: StateFlow<DrawerData> =
             repository
                 .observeActive()
-                .map { notes -> Tags.usage(notes.map { it.tags }).keys.toList() }
-                .distinctUntilChanged()
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+                .map { notes ->
+                    DrawerData(
+                        noteCount = notes.size,
+                        tags = Tags.usage(notes.map { it.tags }).map { (name, count) -> DrawerTag(name, count) },
+                    )
+                }.distinctUntilChanged()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DrawerData())
 
         private companion object {
             const val STOP_TIMEOUT_MS = 5_000L
         }
     }
 
-/** The drawer's tags, from a [DrawerViewModel] kept for as long as the activity. */
+/** What the drawer shows, from a [DrawerViewModel] kept for as long as the activity. */
 @Composable
-fun drawerTags(viewModel: DrawerViewModel = hiltViewModel()): List<String> {
-    val tags by viewModel.tags.collectAsStateWithLifecycle()
-    return tags
+fun collectDrawerData(viewModel: DrawerViewModel = hiltViewModel()): DrawerData {
+    val data by viewModel.data.collectAsStateWithLifecycle()
+    return data
 }

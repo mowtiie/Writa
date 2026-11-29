@@ -59,9 +59,13 @@ class DrawerViewModelTest {
 
     private fun TestScope.viewModel(): DrawerViewModel {
         val viewModel = DrawerViewModel(repository)
-        backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.tags.collect {} }
+        backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.data.collect {} }
         return viewModel
     }
+
+    private suspend fun DrawerViewModel.awaitData(until: (DrawerData) -> Boolean) = data.first(until)
+
+    private fun DrawerData.counts() = tags.map { it.name to it.count }
 
     private fun seed(
         id: Long,
@@ -85,25 +89,66 @@ class DrawerViewModelTest {
     }
 
     @Test
-    fun theTagsAreListedMostUsedFirstThenByName() =
+    fun theTagsAreListedMostUsedFirstThenByNameWithTheirCounts() =
         runTest {
             seed(1, listOf("work", "home"))
             seed(2, listOf("Work", "zeta"))
             seed(3, listOf("alpha"))
 
-            val tags = viewModel().tags.first { it.isNotEmpty() }
+            val data = viewModel().awaitData { it.tags.isNotEmpty() }
 
-            assertEquals(listOf("work", "alpha", "home", "zeta"), tags)
+            assertEquals(listOf("work" to 2, "alpha" to 1, "home" to 1, "zeta" to 1), data.counts())
+            assertEquals(3, data.noteCount)
         }
 
     @Test
-    fun tagsOnlyOnArchivedOrTrashedNotesAreLeftOut() =
+    fun archivedAndTrashedNotesAreNotCountedAndTheirTagsAreLeftOut() =
         runTest {
             seed(1, listOf("work"))
-            seed(2, listOf("old"), archived = true)
+            seed(2, listOf("old", "work"), archived = true)
             seed(3, listOf("gone"), deletedAt = "2026-11-02T00:00:00Z")
 
-            assertEquals(listOf("work"), viewModel().tags.first { it.isNotEmpty() })
+            val data = viewModel().awaitData { it.noteCount > 0 }
+
+            assertEquals(listOf("work" to 1), data.counts())
+            assertEquals(1, data.noteCount)
+        }
+
+    @Test
+    fun countsFollowArchivingTrashingAndRestoring() =
+        runTest {
+            seed(1, listOf("work"))
+            seed(2, listOf("work", "home"))
+            val viewModel = viewModel()
+            viewModel.awaitData { it.noteCount == 2 }
+
+            repository.setArchived(2, true)
+            assertEquals(listOf("work" to 1), viewModel.awaitData { it.noteCount == 1 }.counts())
+
+            repository.setArchived(2, false)
+            repository.moveToTrash(1)
+            val data = viewModel.awaitData { it.noteCount == 1 && it.tags.size == 2 }
+            assertEquals(listOf("home" to 1, "work" to 1), data.counts())
+
+            repository.restore(1)
+            assertEquals(listOf("work" to 2, "home" to 1), viewModel.awaitData { it.noteCount == 2 }.counts())
+        }
+
+    @Test
+    fun countsFollowTagChangesAndPinningChangesNothing() =
+        runTest {
+            seed(1, listOf("work"))
+            seed(2, listOf("home"))
+            val viewModel = viewModel()
+            viewModel.awaitData { it.noteCount == 2 }
+
+            repository.setPinned(2, true)
+            val stored = repository.get(2)!!
+            repository.save(stored.copy(tags = listOf("work")))
+
+            val data = viewModel.awaitData { it.tags.size == 1 }
+            assertEquals(listOf("work" to 2), data.counts())
+            assertEquals(2, data.noteCount)
         }
 
     @Test
@@ -112,10 +157,10 @@ class DrawerViewModelTest {
             seed(1, listOf("work"))
             seed(2, listOf("home"))
             val viewModel = viewModel()
-            viewModel.tags.first { it.size == 2 }
+            viewModel.awaitData { it.tags.size == 2 }
 
             repository.moveToTrash(2)
 
-            assertEquals(listOf("work"), viewModel.tags.first { it.size == 1 })
+            assertEquals(listOf("work" to 1), viewModel.awaitData { it.tags.size == 1 }.counts())
         }
 }

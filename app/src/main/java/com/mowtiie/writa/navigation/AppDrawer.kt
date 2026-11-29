@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -60,13 +62,13 @@ internal sealed interface DrawerItem {
  * The one navigation drawer, around every screen so it doesn't come and go with them. It opens only from ☰: a swipe
  * would fight the system Back gesture and the notes' own swipe. Once open, a swipe, Back or a tap outside closes it.
  * [selected] is the top-level place or tag view showing, or null on any other screen, where the drawer can't be used
- * at all. [tags] are listed under their own heading, which is left out when there are none.
+ * at all. [data]'s tags are listed under their own heading, which is left out when there are none.
  */
 @Composable
 internal fun AppDrawer(
     drawerState: DrawerState,
     selected: DrawerItem?,
-    tags: List<String>,
+    data: DrawerData,
     onSelect: (DrawerItem) -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -76,7 +78,7 @@ internal fun AppDrawer(
         gesturesEnabled = selected != null && showing,
         drawerContent = {
             ModalDrawerSheet(drawerState) {
-                DrawerItems(selected, tags, onSelect)
+                DrawerItems(selected, data, onSelect)
             }
         },
     ) {
@@ -87,7 +89,7 @@ internal fun AppDrawer(
 @Composable
 private fun DrawerItems(
     selected: DrawerItem?,
-    tags: List<String>,
+    data: DrawerData,
     onSelect: (DrawerItem) -> Unit,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
@@ -97,26 +99,31 @@ private fun DrawerItems(
             fontFamily = FontFamily.Serif,
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
         )
-        for (place in listOf(Place.Notes, Place.Archive, Place.Trash)) PlaceItem(place, selected, onSelect)
+        // Counts only where they help: the archive and the trash are rarely visited, and a number there is noise.
+        PlaceItem(Place.Notes, selected, onSelect, count = data.noteCount)
+        PlaceItem(Place.Archive, selected, onSelect)
+        PlaceItem(Place.Trash, selected, onSelect)
         SectionDivider()
-        if (tags.isNotEmpty()) {
+        if (data.tags.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.drawer_tags),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp).semantics { heading() },
             )
-            for (tag in tags) {
+            for (tag in data.tags) {
                 Item(
-                    label = tag,
+                    label = tag.name,
                     icon = R.drawable.ic_label,
-                    selected = (selected as? DrawerItem.Tagged)?.sameTag(tag) == true,
-                    onClick = { onSelect(DrawerItem.Tagged(tag)) },
+                    selected = (selected as? DrawerItem.Tagged)?.sameTag(tag.name) == true,
+                    onClick = { onSelect(DrawerItem.Tagged(tag.name)) },
+                    count = tag.count,
                 )
             }
             SectionDivider()
         }
-        for (place in listOf(Place.Settings, Place.About)) PlaceItem(place, selected, onSelect)
+        PlaceItem(Place.Settings, selected, onSelect)
+        PlaceItem(Place.About, selected, onSelect)
     }
 }
 
@@ -128,25 +135,35 @@ private fun PlaceItem(
     place: Place,
     selected: DrawerItem?,
     onSelect: (DrawerItem) -> Unit,
+    count: Int? = null,
 ) = Item(
     label = stringResource(place.label),
     icon = place.icon,
     selected = selected == DrawerItem.At(place),
     onClick = { onSelect(DrawerItem.At(place)) },
+    count = count,
 )
 
+/** A drawer item; a [count] above zero shows at its end and is read out with the label ("home, 5 notes"). */
 @Composable
 private fun Item(
     label: String,
     @DrawableRes icon: Int,
     selected: Boolean,
     onClick: () -> Unit,
+    count: Int? = null,
 ) {
+    val shown = count?.takeIf { it > 0 }
+    val description = shown?.let { pluralStringResource(R.plurals.drawer_item_with_count, it, label, it) }
     NavigationDrawerItem(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         icon = { Icon(painterResource(icon), contentDescription = null) },
+        badge = shown?.let { { Text(it.toString()) } },
         selected = selected,
         onClick = onClick,
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+        modifier =
+            Modifier
+                .padding(NavigationDrawerItemDefaults.ItemPadding)
+                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
     )
 }

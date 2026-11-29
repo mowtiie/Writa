@@ -59,7 +59,7 @@ fun WritaNavHost(
     authState: AuthState?,
     login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
-    tags: @Composable () -> List<String> = { drawerTags() },
+    drawerData: @Composable () -> DrawerData = { collectDrawerData() },
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
@@ -86,7 +86,7 @@ fun WritaNavHost(
     AppDrawer(
         drawerState = drawerState,
         selected = showing,
-        tags = tags(),
+        data = drawerData(),
         onSelect = { target ->
             scope.launch { drawerState.close() }
             if (!target.isShowing(showing)) navController.open(target)
