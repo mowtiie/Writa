@@ -14,7 +14,7 @@ data class TextEdit(
 )
 
 /** What the formatting toolbar can do. */
-enum class FormatAction { Bold, Italic, Code, Link, Heading, BulletList, Checklist }
+enum class FormatAction { Bold, Italic, Strikethrough, Code, Link, Heading, BulletList, NumberedList, Checklist, Quote }
 
 /**
  * The formatting toolbar's actions on plain text. Inline actions wrap the selection, or insert an empty pair with the
@@ -25,13 +25,19 @@ object MarkdownFormatting {
     // `_` rather than `*` for italic, so italic and bold markers never run into each other.
     private const val BOLD = "**"
     private const val ITALIC = "_"
+    private const val STRIKETHROUGH = "~~"
     private const val CODE = "`"
     private const val FENCE = "```"
 
     private val heading = Regex("^#{1,6}[ \t]+")
     private val listMarker = Regex("^(?:[-*+]|\\d{1,9}[.)])[ \t]+(?:\\[[ xX]][ \t]+)?")
     private val bullet = Regex("^[-*+][ \t]+(?!\\[[ xX]])")
+    private val numbered = Regex("^\\d{1,9}[.)][ \t]+(?!\\[[ xX]])")
     private val checklistItem = Regex("^[-*+][ \t]+\\[[ xX]][ \t]+")
+    private val quote = Regex("^>[ \t]?")
+
+    /** A whole numbered item line: its indentation, number and delimiter. */
+    private val numberedItem = Regex("^([ \t]*)(\\d{1,9})([.)])[ \t]+")
 
     fun apply(
         action: FormatAction,
@@ -67,18 +73,51 @@ object MarkdownFormatting {
                 link(text, start, end)
             }
 
+            FormatAction.Strikethrough -> {
+                wrap(text, start, end, STRIKETHROUGH)
+            }
+
             FormatAction.Heading -> {
-                toggleLines(text, start, end, "# ", heading)
+                toggleLines(text, start, end, existing = heading, replaces = heading) { "# " }
             }
 
             FormatAction.BulletList -> {
-                toggleLines(text, start, end, "- ", bullet)
+                toggleLines(text, start, end, existing = bullet, replaces = listMarker) { "- " }
+            }
+
+            FormatAction.NumberedList -> {
+                val (first, delimiter) = numberingAfter(text, start)
+                toggleLines(text, start, end, existing = numbered, replaces = listMarker) { index ->
+                    "${first + index}$delimiter "
+                }
             }
 
             FormatAction.Checklist -> {
-                toggleLines(text, start, end, "- [ ] ", checklistItem)
+                toggleLines(text, start, end, existing = checklistItem, replaces = listMarker) { "- [ ] " }
+            }
+
+            FormatAction.Quote -> {
+                // A list marker stays: `> - item` is a list inside the quote.
+                toggleLines(text, start, end, existing = quote, replaces = null, blank = ">") { "> " }
             }
         }
+    }
+
+    /**
+     * Where a new numbered list starts: right after the numbered item on the line above, when there is one at the same
+     * indentation, so numbering a line below a list carries it on. Otherwise at 1, with a full stop.
+     */
+    private fun numberingAfter(
+        text: CharSequence,
+        position: Int,
+    ): Pair<Long, String> {
+        val first = lineStart(text, position)
+        if (first == 0) return 1L to "."
+        val line = text.subSequence(first, lineEnd(text, first)).toString()
+        val above = text.subSequence(lineStart(text, first - 1), first - 1).toString()
+        val match = numberedItem.find(above) ?: return 1L to "."
+        val (indent, number, delimiter) = match.destructured
+        return if (indent == line.takeWhile { it == ' ' || it == '\t' }) number.toLong() + 1 to delimiter else 1L to "."
     }
 
     private fun wrap(
@@ -151,15 +190,21 @@ object MarkdownFormatting {
     }
 
     /**
-     * Adds [prefix] to every touched line, or removes it when every non-blank touched line already has it. A line with
-     * a different list marker has that marker replaced, so a bullet becomes a checklist item and back.
+     * Adds a prefix to every touched line, or removes it when every non-blank touched line already has it ([existing]).
+     * When adding, a marker matching [replaces] is swapped for the new one rather than kept, so a bullet becomes a
+     * checklist item and back; with no [replaces], the prefix goes in front of whatever the line starts with.
+     *
+     * [prefix] gets the line's place among the non-blank touched lines, so numbers can count up. Blank lines in a
+     * selection of several lines stay blank, or get [blank] when it's set (a quote stays one block that way).
      */
     private fun toggleLines(
         text: CharSequence,
         start: Int,
         end: Int,
-        prefix: String,
         existing: Regex,
+        replaces: Regex?,
+        blank: String? = null,
+        prefix: (index: Int) -> String,
     ): TextEdit {
         val blockStart = lineStart(text, start)
         val blockEnd = lineEnd(text, end)
@@ -172,22 +217,22 @@ object MarkdownFormatting {
         var newOffset = blockStart
         var newStart = -1
         var newEnd = -1
+        var contentIndex = 0
         for ((index, line) in lines.withIndex()) {
             if (index > 0) out.append('\n')
             val indent = line.length - body(line).length
             val oldMarker =
-                (
-                    if (remove) {
-                        existing
-                    } else if (existing == heading) {
-                        heading
-                    } else {
-                        listMarker
-                    }
-                ).find(body(line))
+                (if (remove) existing else replaces)
+                    ?.find(body(line))
                     ?.value
                     .orEmpty()
-            val newMarker = if (remove || (line.isBlank() && lines.size > 1)) "" else prefix
+            val newMarker =
+                when {
+                    remove -> ""
+                    line.isBlank() && lines.size > 1 -> blank.orEmpty()
+                    else -> prefix(contentIndex)
+                }
+            if (line.isNotBlank()) contentIndex++
             out.append(line, 0, indent).append(newMarker).append(line, indent + oldMarker.length, line.length)
 
             // Move the selection with the text. A position in the indentation stays put; one at or inside the old
