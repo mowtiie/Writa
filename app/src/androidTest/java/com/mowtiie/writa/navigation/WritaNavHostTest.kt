@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,6 +46,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -67,6 +71,7 @@ class WritaNavHostTest {
     ) = context.getString(id, *args)
 
     private var authState by mutableStateOf<AuthState?>(null)
+    private var wide by mutableStateOf(false)
     private var drawer by mutableStateOf(
         DrawerData(noteCount = 3, tags = listOf(DrawerTag("home", 2), DrawerTag("work", 1))),
     )
@@ -93,79 +98,98 @@ class WritaNavHostTest {
 
     private fun show(initial: AuthState?) {
         authState = initial
-        rule.setContent {
-            WritaNavHost(
-                authState = authState,
-                login = { onBack ->
-                    Column {
-                        Text("login", Modifier.testTag(LOGIN))
-                        Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+        rule.setContent { AtTabletWidth { Host() } }
+    }
+
+    /** The app's navigation with stand-in screens, the drawer data and tag changes these tests control. */
+    @Composable
+    private fun Host() {
+        WritaNavHost(
+            authState = authState,
+            login = { onBack ->
+                Column {
+                    Text("login", Modifier.testTag(LOGIN))
+                    Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                }
+            },
+            drawerData = { drawer },
+            tagChanges = { fakeTagChanges },
+            wide = wide,
+            notes = { navigation ->
+                val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
+                FlowRow {
+                    Text("notes", Modifier.testTag(NOTES))
+                    Text("showing:${tag ?: "all"}", Modifier.testTag(SHOWING))
+                    Button(
+                        onClick = navigation.onOpenDrawer,
+                        modifier = Modifier.testTag(OPEN_DRAWER),
+                    ) { Text("drawer") }
+                    Button(onClick = navigation.onCreateNote, modifier = Modifier.testTag(NEW_NOTE)) {
+                        Text("new")
                     }
-                },
-                drawerData = { drawer },
-                tagChanges = { fakeTagChanges },
-                notes = { navigation ->
-                    val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
-                    FlowRow {
-                        Text("notes", Modifier.testTag(NOTES))
-                        Text("showing:${tag ?: "all"}", Modifier.testTag(SHOWING))
+                    Button(
+                        onClick = { navigation.onOpenNote(OPENED_ID) },
+                        modifier = Modifier.testTag(OPEN_NOTE),
+                    ) { Text("open") }
+                }
+            },
+            archive = { navigation ->
+                Column {
+                    Text("archive", Modifier.testTag(ARCHIVE))
+                    Button(onClick = { navigation.onOpenNote(OPENED_ID) }, modifier = Modifier.testTag(OPEN_NOTE)) {
+                        Text("open")
+                    }
+                    Button(
+                        onClick = navigation.onOpenDrawer,
+                        modifier = Modifier.testTag(OPEN_DRAWER),
+                    ) { Text("drawer") }
+                }
+            },
+            about = { onBack ->
+                Column {
+                    Text("about", Modifier.testTag(ABOUT))
+                    Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                }
+            },
+            settings = { navigation ->
+                Column {
+                    Text("settings", Modifier.testTag(SETTINGS))
+                    Button(onClick = navigation.onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
+                    Button(onClick = navigation.onSignIn, modifier = Modifier.testTag(SIGN_IN)) { Text("sign in") }
+                    if (navigation.setupRequested) {
                         Button(
-                            onClick = navigation.onOpenDrawer,
-                            modifier = Modifier.testTag(OPEN_DRAWER),
-                        ) { Text("drawer") }
-                        Button(onClick = navigation.onCreateNote, modifier = Modifier.testTag(NEW_NOTE)) { Text("new") }
-                        Button(onClick = { navigation.onOpenNote(OPENED_ID) }, modifier = Modifier.testTag(OPEN_NOTE)) {
-                            Text("open")
-                        }
+                            onClick = navigation.onSetupRequestHandled,
+                            modifier = Modifier.testTag(SETUP_REQUESTED),
+                        ) { Text("setup requested") }
                     }
-                },
-                archive = { navigation ->
-                    Column {
-                        Text("archive", Modifier.testTag(ARCHIVE))
-                        Button(onClick = { navigation.onOpenNote(OPENED_ID) }, modifier = Modifier.testTag(OPEN_NOTE)) {
-                            Text("open")
-                        }
-                        Button(
-                            onClick = navigation.onOpenDrawer,
-                            modifier = Modifier.testTag(OPEN_DRAWER),
-                        ) { Text("drawer") }
-                    }
-                },
-                about = { onBack ->
-                    Column {
-                        Text("about", Modifier.testTag(ABOUT))
-                        Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
-                    }
-                },
-                settings = { navigation ->
-                    Column {
-                        Text("settings", Modifier.testTag(SETTINGS))
-                        Button(onClick = navigation.onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
-                        Button(onClick = navigation.onSignIn, modifier = Modifier.testTag(SIGN_IN)) { Text("sign in") }
-                        if (navigation.setupRequested) {
-                            Button(
-                                onClick = navigation.onSetupRequestHandled,
-                                modifier = Modifier.testTag(SETUP_REQUESTED),
-                            ) { Text("setup requested") }
-                        }
-                    }
-                },
-                trash = { onOpenDrawer ->
-                    Column {
-                        Text("trash", Modifier.testTag(TRASH))
-                        Button(onClick = onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) { Text("drawer") }
-                    }
-                },
-                editor = { onClose ->
-                    val startTag = viewModel<TagProbe>().handle.get<String>(EditorRoute.TAG_KEY)
-                    Column {
-                        Text("editor", Modifier.testTag(EDITOR))
-                        Text("starts:${startTag ?: "untagged"}", Modifier.testTag(STARTS_WITH))
-                        Button(onClick = onClose, modifier = Modifier.testTag(CLOSE_EDITOR)) { Text("close") }
-                    }
-                },
-            )
-        }
+                }
+            },
+            trash = { onOpenDrawer ->
+                Column {
+                    Text("trash", Modifier.testTag(TRASH))
+                    Button(onClick = onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) { Text("drawer") }
+                }
+            },
+            editor = { onClose ->
+                val startTag = viewModel<TagProbe>().handle.get<String>(EditorRoute.TAG_KEY)
+                Column {
+                    Text("editor", Modifier.testTag(EDITOR))
+                    Text("starts:${startTag ?: "untagged"}", Modifier.testTag(STARTS_WITH))
+                    Button(onClick = onClose, modifier = Modifier.testTag(CLOSE_EDITOR)) { Text("close") }
+                }
+            },
+        )
+    }
+
+    /**
+     * Draws at a density that makes this phone's window 720dp wide, so with [wide] on the screen beside the drawer has
+     * the room a tablet would give it. Squeezed into a phone's 411dp, the closed modal drawer is measured in the narrow
+     * strip that is left and lands in the wrong place once the permanent drawer goes.
+     */
+    @Composable
+    private fun AtTabletWidth(content: @Composable () -> Unit) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(1f, density.fontScale), content = content)
     }
 
     private fun change(state: AuthState) {
@@ -879,6 +903,98 @@ class WritaNavHostTest {
 
         assertEquals(listOf("delete:home"), tagCalls)
         assertShowing(null)
+    }
+
+    // ---------------------------- wide windows ----------------------------
+
+    private fun pick(label: Int) {
+        rule.onNodeWithText(text(label)).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun inAWideWindowTheDrawerIsShownBesideTheNotesWithoutOpeningIt() {
+        wide = true
+        show(AuthState.SignedIn)
+
+        assertDrawerOpen(true)
+        assertOnly(NOTES)
+        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsSelected()
+        rule.onNodeWithText("home").assertIsDisplayed()
+    }
+
+    @Test
+    fun inAWideWindowTheDrawerSwitchesPlacesAndBackStillReturnsToTheNotes() {
+        wide = true
+        show(AuthState.SignedIn)
+
+        pick(R.string.drawer_archive)
+        assertOnly(ARCHIVE)
+        rule.onNodeWithText(text(R.string.drawer_archive)).assertIsSelected()
+        assertDrawerOpen(true)
+
+        pressBack()
+        assertOnly(NOTES)
+    }
+
+    @Test
+    fun inAWideWindowTheEditorAndSettingsFillTheWindow() {
+        wide = true
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(NEW_NOTE).performClick()
+        assertOnly(EDITOR)
+        assertDrawerOpen(false)
+        rule.onNodeWithTag(CLOSE_EDITOR).performClick()
+
+        pick(R.string.drawer_settings)
+        assertOnly(SETTINGS)
+        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsNotDisplayed()
+    }
+
+    @Test
+    fun theWindowChangingWidthKeepsTheScreenAndTheBackStack() {
+        show(AuthState.SignedIn)
+        goTo(R.string.drawer_trash)
+
+        rule.runOnUiThread { wide = true }
+        rule.waitForIdle()
+        assertOnly(TRASH)
+        assertDrawerOpen(true)
+
+        rule.runOnUiThread { wide = false }
+        rule.waitForIdle()
+        assertOnly(TRASH)
+        assertDrawerOpen(false)
+        pressBack()
+        assertOnly(NOTES)
+    }
+
+    @Test
+    fun aModalDrawerLeftOpenClosesWhenTheWindowWidens() {
+        show(AuthState.SignedIn)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.runOnUiThread { wide = true }
+        rule.waitForIdle()
+
+        // Only the permanent drawer: the modal one closed rather than covering the screen.
+        rule.onAllNodesWithText(text(R.string.drawer_settings)).assertCountEquals(1)
+    }
+
+    @Test
+    fun inAWideWindowTheMenuButtonIsHidden() {
+        rule.setContent {
+            WritaNavHost(
+                authState = AuthState.SignedIn,
+                drawerData = { DrawerData() },
+                tagChanges = { TagChanges() },
+                wide = true,
+                notes = { DrawerButton(it.onOpenDrawer) },
+            )
+        }
+
+        rule.onAllNodesWithContentDescription(text(R.string.drawer_open)).assertCountEquals(0)
     }
 
     /** Any content description: drawer items only have one when they carry a count. */

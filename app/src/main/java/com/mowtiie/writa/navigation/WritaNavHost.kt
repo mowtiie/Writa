@@ -1,6 +1,7 @@
 package com.mowtiie.writa.navigation
 
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.writa.feature.about.AboutDestination
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
@@ -62,6 +64,8 @@ fun WritaNavHost(
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
     drawerData: @Composable () -> DrawerData = { collectDrawerData() },
     tagChanges: @Composable () -> TagChanges = { rememberTagChanges() },
+    /** Whether the window is wide enough (Material's "expanded", 840dp) for the drawer to stay open. */
+    wide: Boolean = isWideWindow(),
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
@@ -90,6 +94,7 @@ fun WritaNavHost(
         selected = showing,
         data = drawerData(),
         tagChanges = tagChanges().following(navController, showing),
+        wide = wide,
         onSelect = { target ->
             scope.launch { drawerState.close() }
             if (!target.isShowing(showing)) navController.open(target)
@@ -150,6 +155,10 @@ private fun TagChanges.following(
         }
     },
 )
+
+@Composable
+private fun isWideWindow(): Boolean =
+    currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
 /** The top-level place or tag view this entry shows, or null for any other screen. */
 private fun NavBackStackEntry.drawerItem(): DrawerItem? =
