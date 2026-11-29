@@ -77,7 +77,6 @@ class TagsActions(
     val onSearchOpen: () -> Unit = {},
     val onSearchChange: (String) -> Unit = {},
     val onSearchClose: () -> Unit = {},
-    val onFilterToggle: (TagFilter) -> Unit = {},
     val onSortSelected: (TagSort) -> Unit = {},
 )
 
@@ -95,7 +94,6 @@ fun TagsDestination(
                 onSearchOpen = viewModel::onSearchOpen,
                 onSearchChange = viewModel::onSearchChange,
                 onSearchClose = viewModel::onSearchClose,
-                onFilterToggle = viewModel::onFilterToggle,
                 onSortSelected = viewModel::onSortSelected,
             )
         }
@@ -103,7 +101,7 @@ fun TagsDestination(
 }
 
 /**
- * Every tag, each with how many notes have it, to search, filter by where its notes are, and sort. Tapping a tag
+ * Every tag, each with how many notes have it and where those are, to search and sort. Tapping a tag
  * shows its notes; swiping it towards its start reveals Rename and Delete, as swiping a note does, and screen readers
  * get them as the tag's custom actions.
  */
@@ -150,8 +148,6 @@ fun TagsScreen(
                         scrollBehavior = scrollBehavior,
                     )
                 }
-                // Nothing to narrow without tags.
-                if (state.allTags.isNotEmpty()) FilterBar(state.filter, actions.onFilterToggle)
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -267,35 +263,6 @@ private fun whereText(tag: TagSummary): String? {
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
-/** The filter chips: one at a time, and tapping the one that is on turns it off. */
-@Composable
-private fun FilterBar(
-    selected: TagFilter?,
-    onToggle: (TagFilter) -> Unit,
-) {
-    val description = stringResource(R.string.tags_filter)
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = NoteListMargin),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = description },
-    ) {
-        items(TagFilter.entries) { filter ->
-            FilterChip(
-                selected = filter == selected,
-                onClick = { onToggle(filter) },
-                label = { Text(stringResource(filterLabel(filter))) },
-            )
-        }
-    }
-}
-
-private fun filterLabel(filter: TagFilter): Int =
-    when (filter) {
-        TagFilter.IN_NOTES -> R.string.tags_filter_in_notes
-        TagFilter.ARCHIVED -> R.string.tags_filter_archived
-        TagFilter.TRASHED_ONLY -> R.string.tags_filter_trashed
-    }
-
 @Composable
 private fun SortDialog(
     current: TagSort,
@@ -342,16 +309,6 @@ private fun EmptyTags(reason: TagsEmpty) {
 
             is TagsEmpty.NoMatchForSearch -> {
                 stringResource(R.string.tags_empty_search, reason.search)
-            }
-
-            is TagsEmpty.NoMatchForFilter -> {
-                stringResource(
-                    when (reason.filter) {
-                        TagFilter.IN_NOTES -> R.string.tags_empty_in_notes
-                        TagFilter.ARCHIVED -> R.string.tags_empty_archived
-                        TagFilter.TRASHED_ONLY -> R.string.tags_empty_trashed
-                    },
-                )
             }
         }
     Column(

@@ -38,19 +38,13 @@
     <string name="drawer_settings">Settings</string>
     <string name="drawer_about">About</string>
     <string name="drawer_tags">Tags</string>
+    <string name="notes_title">Notes</string>
     <string name="tags_title">Tags</string>
     <string name="tags_archived">%1$d archived</string>
     <string name="tags_trashed">%1$d in the trash</string>
     <string name="tags_empty">No tags yet. Add one to a note from its menu.</string>
     <string name="tags_empty_search">No tags match \"%1$s\"</string>
-    <string name="tags_empty_in_notes">No tags on notes in your list</string>
-    <string name="tags_empty_archived">No tags on archived notes</string>
-    <string name="tags_empty_trashed">No tags left only in the trash</string>
     <string name="tags_search_hint">Search tags</string>
-    <string name="tags_filter">Filter tags</string>
-    <string name="tags_filter_in_notes">In notes</string>
-    <string name="tags_filter_archived">Archived</string>
-    <string name="tags_filter_trashed">Trashed only</string>
     <string name="tags_sort_title">Sort tags by</string>
     <string name="tags_sort_most_used">Most used</string>
     <string name="tags_sort_name_az">Name A–Z</string>
@@ -249,7 +243,6 @@
     <string name="navigate_up">Navigate up</string>
     <string name="editor_hint_title">Title</string>
     <string name="editor_tags_title">Tags</string>
-    <string name="editor_tags_count">%1$d of %2$d</string>
     <string name="editor_tags_search">Search or create a tag</string>
     <string name="editor_tags_create">Create “%1$s”</string>
     <string name="editor_tags_empty">No tags yet. Type a name to create one.</string>
@@ -257,10 +250,6 @@
     <string name="editor_content_placeholder">Start writing…</string>
     <string name="editor_menu_tags">Tags</string>
     <string name="editor_error_empty_title">Title cannot be empty</string>
-    <plurals name="editor_error_tags_limit">
-        <item quantity="one">Up to %1$d tag per note</item>
-        <item quantity="other">Up to %1$d tags per note</item>
-    </plurals>
     <string name="editor_menu_save">Save</string>
     <string name="editor_mode_preview">Preview</string>
     <string name="editor_mode_write">Write</string>

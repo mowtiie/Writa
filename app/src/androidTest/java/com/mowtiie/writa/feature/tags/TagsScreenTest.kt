@@ -73,7 +73,6 @@ class TagsScreenTest {
                             onSearchOpen = { calls += "searchOpen" },
                             onSearchChange = { calls += "search:$it" },
                             onSearchClose = { calls += "searchClose" },
-                            onFilterToggle = { calls += "filter:$it" },
                             onSortSelected = { calls += "sort:$it" },
                         ),
                     navigation =
@@ -150,8 +149,6 @@ class TagsScreenTest {
         show()
 
         rule.onNodeWithText(text(R.string.tags_empty)).assertIsDisplayed()
-        // Nothing to filter without tags.
-        rule.onAllNodesWithText(text(R.string.tags_filter_archived)).assertCountEquals(0)
     }
 
     @Test
@@ -282,7 +279,7 @@ class TagsScreenTest {
         assertEquals(listOf("delete:home"), calls)
     }
 
-    // ---------------------------- search, filter and sort ----------------------------
+    // ---------------------------- search and sort ----------------------------
 
     @Test
     fun searchOpensFromTheTopBarAndClosesWithItsBackArrow() {
@@ -296,18 +293,6 @@ class TagsScreenTest {
         rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
 
         assertEquals(listOf("searchOpen", "search:ho", "searchClose"), calls)
-    }
-
-    @Test
-    fun theFilterChipsShowWhichIsOnAndPassOnATap() {
-        state = state.copy(filter = TagFilter.ARCHIVED)
-        show()
-
-        rule.onNodeWithText(text(R.string.tags_filter_archived)).assertIsSelected()
-        rule.onNodeWithText(text(R.string.tags_filter_in_notes)).assertIsNotSelected()
-        rule.onNodeWithText(text(R.string.tags_filter_trashed)).performClick()
-
-        assertEquals(listOf("filter:TRASHED_ONLY"), calls)
     }
 
     @Test
@@ -325,13 +310,10 @@ class TagsScreenTest {
     }
 
     @Test
-    fun anEmptySearchOrFilterSaysWhy() {
+    fun anEmptySearchSaysWhy() {
         val expected =
             mapOf(
                 TagsEmpty.NoMatchForSearch("zzz") to text(R.string.tags_empty_search, "zzz"),
-                TagsEmpty.NoMatchForFilter(TagFilter.IN_NOTES) to text(R.string.tags_empty_in_notes),
-                TagsEmpty.NoMatchForFilter(TagFilter.ARCHIVED) to text(R.string.tags_empty_archived),
-                TagsEmpty.NoMatchForFilter(TagFilter.TRASHED_ONLY) to text(R.string.tags_empty_trashed),
             )
         show()
 

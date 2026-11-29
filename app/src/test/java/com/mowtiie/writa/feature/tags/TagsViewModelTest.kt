@@ -187,30 +187,6 @@ class TagsViewModelTest {
         }
 
     @Test
-    fun theFilterShowsTagsByWhereTheirNotesAreAndTappingItAgainClearsIt() =
-        runTest {
-            seed(1, listOf("home"))
-            seed(2, listOf("home", "old"), archived = true)
-            seed(3, listOf("gone"), deletedAt = "2026-11-02T00:00:00Z")
-            val viewModel = viewModel()
-            viewModel.awaitTags { it.size == 3 }
-
-            viewModel.onFilterToggle(TagFilter.ARCHIVED)
-            assertEquals(listOf("home", "old"), names(viewModel.state.first { it.filter == TagFilter.ARCHIVED }.tags))
-
-            viewModel.onFilterToggle(TagFilter.TRASHED_ONLY)
-            assertEquals(listOf("gone"), names(viewModel.state.first { it.filter == TagFilter.TRASHED_ONLY }.tags))
-
-            viewModel.onFilterToggle(TagFilter.TRASHED_ONLY)
-            assertEquals(
-                3,
-                viewModel.state
-                    .first { it.filter == null }
-                    .tags.size,
-            )
-        }
-
-    @Test
     fun theSortIsASettingKeptForNextTime() =
         runTest {
             seed(1, listOf("b", "a"))
@@ -225,22 +201,20 @@ class TagsViewModelTest {
         }
 
     @Test
-    fun searchAndFilterSurviveTheProcessBeingKilledAndClosingTheSearchForgetsIt() =
+    fun theSearchSurvivesTheProcessBeingKilledAndClosingItForgetsIt() =
         runTest {
             seed(1, listOf("home", "work"))
             seed(2, listOf("old"), archived = true)
             val saved = SavedStateHandle()
             val first = viewModel(saved)
             first.onSearchOpen()
-            first.onSearchChange("o")
-            first.onFilterToggle(TagFilter.IN_NOTES)
+            first.onSearchChange("wo")
 
             val restored = viewModel(saved)
             val state = restored.state.first { it.isLoaded }
             assertTrue(state.isSearchOpen)
-            assertEquals("o", state.search)
-            assertEquals(TagFilter.IN_NOTES, state.filter)
-            assertEquals(listOf("home", "work"), names(state.tags))
+            assertEquals("wo", state.search)
+            assertEquals(listOf("work"), names(state.tags))
 
             restored.onSearchClose()
             val closed = restored.state.first { !it.isSearchOpen }

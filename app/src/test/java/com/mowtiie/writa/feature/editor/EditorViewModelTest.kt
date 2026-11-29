@@ -402,21 +402,14 @@ class EditorViewModelTest {
         }
 
     @Test
-    fun aTagThatDoesNotFitStaysInTheFieldWithAnError() =
+    fun aNoteCanHaveAsManyTagsAsWanted() =
         runTest {
             val viewModel = newNote()
-            repeat(10) { viewModel.onTagInputChange("t$it,") }
+            repeat(30) { viewModel.onTagInputChange("t$it,") }
+            repeat(10) { viewModel.onTagToggle("u$it") }
 
-            viewModel.onTagInputChange("eleventh")
-            viewModel.onTagCommit()
-
-            assertEquals(10, viewModel.state.value.draft.tags.size)
-            assertEquals("eleventh", viewModel.state.value.tagInput)
-            assertTrue(viewModel.state.value.tagLimitReached)
-
-            // Unticking a tag on the tags page makes room again.
-            viewModel.onTagToggle("t0")
-            assertFalse(viewModel.state.value.tagLimitReached)
+            assertEquals(40, viewModel.state.value.draft.tags.size)
+            assertEquals("", viewModel.state.value.tagInput)
         }
 
     @Test
@@ -432,18 +425,6 @@ class EditorViewModelTest {
 
             viewModel.onTagToggle("home")
             assertEquals(emptyList<String>(), viewModel.state.value.draft.tags)
-        }
-
-    @Test
-    fun aTagThatDoesNotFitIsNotTickedAndTheLimitIsExplained() =
-        runTest {
-            val viewModel = newNote()
-            repeat(10) { viewModel.onTagToggle("t$it") }
-
-            viewModel.onTagToggle("eleventh")
-
-            assertEquals(10, viewModel.state.value.draft.tags.size)
-            assertTrue(viewModel.state.value.tagLimitReached)
         }
 
     @Test

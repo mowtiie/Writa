@@ -18,32 +18,12 @@ data class NoteDraft(
             Tags.sameTags(tags, other.tags)
 }
 
-/** The outcome of turning the text typed into the tag search into tags. */
-data class TagCommit(
-    val tags: List<String>,
-    /** The first tag that did not fit, kept in the field so what the user typed is not lost. */
-    val rejected: String?,
-)
-
 object TagEntry {
     /** A comma ends a tag, so several can be pasted at once. Blanks and tags the note already has are dropped. */
     fun commit(
         tags: List<String>,
         typed: String,
-    ): TagCommit {
-        var result = tags
-        var rejected: String? = null
-        for (part in typed.split(',')) {
-            val tag = Tags.clean(part)
-            if (tag.isEmpty() || Tags.contains(result, tag)) continue
-            if (result.size >= Tags.MAX_TAGS_PER_NOTE) {
-                rejected = rejected ?: tag
-            } else {
-                result = result + tag
-            }
-        }
-        return TagCommit(result, rejected)
-    }
+    ): List<String> = typed.split(',').fold(tags, Tags::add)
 
     /**
      * The tags offered in the tag picker: the note's own first, then those of other notes (most used first), each
@@ -109,7 +89,6 @@ data class EditorUiState(
     val archived: Boolean = false,
     val knownTags: List<String> = emptyList(),
     val titleMissing: Boolean = false,
-    val tagLimitReached: Boolean = false,
     val isSaving: Boolean = false,
     val message: EditorMessage? = null,
     /** Where the cursor or selection is in the content, so it comes back after the app is restored. */

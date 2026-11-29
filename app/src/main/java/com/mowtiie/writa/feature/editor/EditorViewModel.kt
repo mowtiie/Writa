@@ -119,7 +119,7 @@ class EditorViewModel
         fun onPinToggle() = edit { it.copy(draft = it.draft.copy(pinned = !it.draft.pinned)) }
 
         fun onTagInputChange(text: String) {
-            edit { it.copy(tagInput = text, tagLimitReached = false) }
+            edit { it.copy(tagInput = text) }
             if (',' in text) onTagCommit()
         }
 
@@ -132,17 +132,12 @@ class EditorViewModel
         /** Adds what was typed in the tag picker's search as new tags. */
         fun onTagCommit() =
             edit {
-                val commit = TagEntry.commit(it.draft.tags, it.tagInput)
+                val tags = TagEntry.commit(it.draft.tags, it.tagInput)
                 val made =
-                    commit.tags.filterNot { tag ->
+                    tags.filterNot { tag ->
                         Tags.contains(it.draft.tags, tag) || Tags.contains(it.knownTags + it.pickerTags, tag)
                     }
-                it.copy(
-                    draft = it.draft.copy(tags = commit.tags),
-                    tagInput = commit.rejected.orEmpty(),
-                    tagLimitReached = commit.rejected != null,
-                    pickerTags = it.pickerTags + made,
-                )
+                it.copy(draft = it.draft.copy(tags = tags), tagInput = "", pickerTags = it.pickerTags + made)
             }
 
         /** Adds a tag from the picker, or takes it off when the note has it already. The search is left as it is. */
@@ -151,10 +146,7 @@ class EditorViewModel
                 onTagRemove(tag)
                 return
             }
-            edit {
-                val commit = TagEntry.commit(it.draft.tags, tag)
-                it.copy(draft = it.draft.copy(tags = commit.tags), tagLimitReached = commit.rejected != null)
-            }
+            edit { it.copy(draft = it.draft.copy(tags = TagEntry.commit(it.draft.tags, tag))) }
         }
 
         private fun onTagRemove(tag: String) =
@@ -168,12 +160,11 @@ class EditorViewModel
                                     Tags.key(t) == key
                                 },
                         ),
-                    tagLimitReached = false,
                 )
             }
 
         /** The picker is closed: what was typed in its search is a search, not a tag, so it is dropped. */
-        fun onTagPickerClosed() = edit { it.copy(tagInput = "", tagLimitReached = false, pickerTags = emptyList()) }
+        fun onTagPickerClosed() = edit { it.copy(tagInput = "", pickerTags = emptyList()) }
 
         fun onSave() = save(archived = _state.value.archived)
 

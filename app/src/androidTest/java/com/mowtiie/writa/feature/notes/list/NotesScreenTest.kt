@@ -351,7 +351,7 @@ class NotesScreenTest {
         // The note's own tags read "#home" too; the title is the heading.
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         rule.onNode(hasText(text(R.string.notes_tag_title, "home"), substring = false) and heading).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.app_name)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.notes_title)).assertCountEquals(0)
     }
 
     @Test
@@ -398,7 +398,7 @@ class NotesScreenTest {
     fun anOpenSearchReplacesTheTitleAndCanBeClosed() {
         show(NoteListUiState(isLoaded = true, isSearchOpen = true))
 
-        rule.onAllNodesWithText(text(R.string.app_name)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.notes_title)).assertCountEquals(0)
         rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
 
         assertEquals(listOf("searchClose"), calls)
@@ -417,7 +417,10 @@ class NotesScreenTest {
     fun theTitleIsAHeading() {
         show()
 
-        rule.onNodeWithText(text(R.string.app_name)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        rule
+            .onNodeWithText(
+                text(R.string.notes_title),
+            ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test
@@ -805,7 +808,7 @@ class NotesScreenTest {
             }
         }
 
-        rule.onNodeWithText(text(R.string.app_name)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.notes_title)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(R.string.notes_add_note)).assertIsDisplayed().performClick()
         rule.onNodeWithText("A fairly long note title", substring = true).performClick()
 

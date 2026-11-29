@@ -33,11 +33,11 @@ class TagsTest {
     }
 
     @Test
-    fun addStopsAtTheLimit() {
-        val full = (0 until Tags.MAX_TAGS_PER_NOTE).fold(emptyList<String>()) { tags, i -> Tags.add(tags, "t$i") }
+    fun addHasNoLimit() {
+        val many = (0 until 60).fold(emptyList<String>()) { tags, i -> Tags.add(tags, "t$i") }
 
-        assertEquals(Tags.MAX_TAGS_PER_NOTE, full.size)
-        assertEquals(full, Tags.add(full, "one more"))
+        assertEquals(60, many.size)
+        assertEquals(many + "one more", Tags.add(many, "one more"))
     }
 
     @Test
@@ -53,10 +53,10 @@ class TagsTest {
     }
 
     @Test
-    fun normalizeDropsEverythingOverThePerNoteLimit() {
-        val result = Tags.normalize((0 until Tags.MAX_TAGS_PER_NOTE + 5).map { "t$it" })
+    fun normalizeNeverDropsTagsForBeingMany() {
+        val many = (0 until 25).map { "t$it" }
 
-        assertEquals(Tags.MAX_TAGS_PER_NOTE, result.size)
+        assertEquals(many, Tags.normalize(many))
     }
 
     @Test

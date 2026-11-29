@@ -10,25 +10,19 @@ import org.junit.Test
 class EditorModelsTest {
     @Test
     fun aCommaEndsEachTagSoSeveralCanBePastedAtOnce() {
-        val commit = TagEntry.commit(emptyList(), "home, #work ,  ,Errands")
-
-        assertEquals(listOf("home", "work", "Errands"), commit.tags)
-        assertNull(commit.rejected)
+        assertEquals(listOf("home", "work", "Errands"), TagEntry.commit(emptyList(), "home, #work ,  ,Errands"))
     }
 
     @Test
     fun aTagTheNoteAlreadyHasIsDroppedWhateverItsCase() {
-        assertEquals(listOf("Home"), TagEntry.commit(listOf("Home"), "home").tags)
+        assertEquals(listOf("Home"), TagEntry.commit(listOf("Home"), "home"))
     }
 
     @Test
-    fun theFirstTagThatDoesNotFitIsKeptAndTheOthersAreStillAdded() {
-        val full = (1..9).map { "t$it" }
+    fun thereIsNoLimitToHowManyTagsANoteHas() {
+        val many = (1..40).map { "t$it" }
 
-        val commit = TagEntry.commit(full, "ten, eleven, twelve")
-
-        assertEquals(full + "ten", commit.tags)
-        assertEquals("eleven", commit.rejected)
+        assertEquals(many + listOf("ten", "eleven"), TagEntry.commit(many, "ten, eleven"))
     }
 
     @Test

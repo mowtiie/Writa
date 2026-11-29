@@ -29,7 +29,10 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -45,12 +48,14 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.feature.notes.list.SearchTopBar
 
 /**
  * The note's tags on a page of their own, opened from the editor's Tags menu item or its tag line. Every tag in use,
- * to tick on or off for this note, with a search that also creates a tag that does not exist yet. The note's own tags
- * come first, then the others most used first, in the order they had when the page opened. The back arrow or Back
- * returns to the note; the tags are part of the note's draft, saved with it.
+ * to tick on or off for this note, as many as wanted. 🔍 in the top bar turns it into a search, which also creates a
+ * tag that does not exist yet (Done or Enter). The note's own tags come first, then the others most used first, in
+ * the order they had when the page opened. Back closes the search first, then returns to the note; the tags are part
+ * of the note's draft, saved with it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,16 +64,13 @@ internal fun TagsPage(
     actions: EditorActions,
     onClose: () -> Unit,
 ) {
-    BackHandler(onBack = onClose)
-    val count = state.draft.tags.size
-    val full = count >= Tags.MAX_TAGS_PER_NOTE
-    val limitError =
-        if (state.tagLimitReached) {
-            pluralStringResource(R.plurals.editor_error_tags_limit, Tags.MAX_TAGS_PER_NOTE, Tags.MAX_TAGS_PER_NOTE)
-        } else {
-            null
-        }
-    val countColor = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    // The search stays open while there's text in it, also after the app is restored.
+    var searching by rememberSaveable { mutableStateOf(state.tagInput.isNotEmpty()) }
+    val closeSearch = {
+        searching = false
+        actions.onTagInputChange("")
+    }
+    BackHandler(onBack = { if (searching) closeSearch() else onClose() })
     val creatable = state.creatableTag
     // The order is fixed when the page opens, so a row does not jump away from the finger that ticked it.
     val opened = rememberSaveable { ArrayList(TagEntry.choices(state.knownTags, state.draft.tags, "").map(Tags::key)) }
@@ -78,24 +80,35 @@ internal fun TagsPage(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { TopBarTitle(stringResource(R.string.editor_tags_title)) },
-                navigationIcon = {
-                    val up = stringResource(R.string.navigate_up)
-                    TooltipIconButton(label = up, onClick = onClose) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
-                    }
-                },
-                actions = {
-                    Text(
-                        text = stringResource(R.string.editor_tags_count, count, Tags.MAX_TAGS_PER_NOTE),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = countColor,
-                        modifier = Modifier.padding(end = 16.dp),
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            if (searching) {
+                SearchTopBar(
+                    search = state.tagInput,
+                    onChange = actions.onTagInputChange,
+                    onClose = closeSearch,
+                    scrollBehavior = null,
+                    hint = stringResource(R.string.editor_tags_search),
+                    onSubmit = actions.onTagCommit,
+                    colors = colors,
+                )
+            } else {
+                TopAppBar(
+                    title = { TopBarTitle(stringResource(R.string.editor_tags_title)) },
+                    navigationIcon = {
+                        val up = stringResource(R.string.navigate_up)
+                        TooltipIconButton(label = up, onClick = onClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
+                        }
+                    },
+                    actions = {
+                        val search = stringResource(R.string.notes_menu_search)
+                        TooltipIconButton(label = search, onClick = { searching = true }) {
+                            Icon(painterResource(R.drawable.ic_search), contentDescription = search)
+                        }
+                    },
+                    colors = colors,
+                )
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -106,23 +119,6 @@ internal fun TagsPage(
                 .fillMaxSize()
                 .imePadding(),
         ) {
-            TextField(
-                value = state.tagInput,
-                onValueChange = actions.onTagInputChange,
-                placeholder = { Text(stringResource(R.string.editor_tags_search)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                isError = limitError != null,
-                supportingText = limitError?.let { { Text(it) } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { actions.onTagCommit() }),
-                modifier =
-                    Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                        .submitOnHardwareEnter(actions.onTagCommit)
-                        .semantics { limitError?.let { error(it) } },
-            )
             LazyColumn(
                 Modifier.weight(1f).testTag(TAG_CHOICES),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
@@ -131,12 +127,12 @@ internal fun TagsPage(
             ) {
                 if (creatable != null) {
                     item(key = "create") {
-                        CreateTagRow(creatable, enabled = !full, onClick = actions.onTagCommit)
+                        CreateTagRow(creatable, onClick = actions.onTagCommit)
                     }
                 }
                 items(choices, key = { Tags.key(it) }) { tag ->
                     val checked = Tags.contains(state.draft.tags, tag)
-                    TagChoiceRow(tag, checked, enabled = checked || !full, onToggle = { actions.onTagToggle(tag) })
+                    TagChoiceRow(tag, checked, onToggle = { actions.onTagToggle(tag) })
                 }
                 if (choices.isEmpty() && creatable == null) {
                     item(key = "empty") {
@@ -157,13 +153,11 @@ internal fun TagsPage(
 @Composable
 private fun CreateTagRow(
     tag: String,
-    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val primary = MaterialTheme.colorScheme.primary
     ListItem(
         onClick = onClick,
-        enabled = enabled,
         colors = rowColors().copy(contentColor = primary, leadingContentColor = primary),
         leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
         modifier = Modifier.padding(horizontal = RowMargin),
@@ -178,15 +172,13 @@ private fun CreateTagRow(
 private fun TagChoiceRow(
     tag: String,
     checked: Boolean,
-    enabled: Boolean,
     onToggle: () -> Unit,
 ) {
     ListItem(
         checked = checked,
         onCheckedChange = { onToggle() },
-        enabled = enabled,
         colors = rowColors(),
-        leadingContent = { Checkbox(checked = checked, onCheckedChange = null, enabled = enabled) },
+        leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
         modifier = Modifier.padding(horizontal = RowMargin),
     ) { Text(tag) }
 }
@@ -195,7 +187,7 @@ private fun TagChoiceRow(
 @Composable
 private fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-/** Lines a ticked row's rounded fill up with the search field above it. */
+/** The space between a ticked row's rounded fill and the screen's edges. */
 private val RowMargin = 16.dp
 
 /** The tags page's list, for tests that scroll it. */
