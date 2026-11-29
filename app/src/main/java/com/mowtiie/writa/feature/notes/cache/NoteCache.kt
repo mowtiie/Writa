@@ -250,6 +250,28 @@ class NoteCache
             }
 
         /**
+         * Stores each edited note (with the parts it changed) as [saveLocal] does, in one transaction, so a list
+         * redraws once. Notes that are gone or being deleted are skipped. Returns how many were stored.
+         */
+        suspend fun saveLocalAll(edits: List<Pair<Note, Int>>): Int =
+            locked {
+                val rows =
+                    edits.mapNotNull { (note, changed) ->
+                        val old = dao.get(resolve(note.id))
+                        if (old == null || old.pendingDelete) return@mapNotNull null
+                        val edited = note.copy(id = old.id, createdAt = old.createdAt, updatedAt = old.updatedAt)
+                        codec.encode(edited, old.position).copy(
+                            dirtyMask = old.dirtyMask or changed,
+                            baseUpdatedAt = baseForEdit(old),
+                            clientId = old.clientId,
+                            version = old.version + 1,
+                        )
+                    }
+                if (rows.isNotEmpty()) transactions.run { dao.insertAll(rows) }
+                rows.size
+            }
+
+        /**
          * Gives every note (in the list, archived or trashed) the tags [transform] makes of its own, in one
          * transaction, and marks the tags of each note that changed for upload, as an edit of that note would. The
          * edited date stays: only text changes move it. Returns how many notes changed.

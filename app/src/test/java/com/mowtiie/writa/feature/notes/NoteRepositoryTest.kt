@@ -475,6 +475,37 @@ class NoteRepositoryTest {
     }
 
     @Test
+    fun severalNotesArePinnedArchivedAndTrashedTogether() {
+        seedSynced(5)
+        seedSynced(6)
+        seedSynced(7)
+
+        assertEquals(2, runBlocking { repository.setPinned(listOf(5L, 6L), true) })
+        assertTrue(raw(5)!!.pinned && raw(6)!!.pinned)
+        assertFalse(raw(7)!!.pinned)
+        assertEquals(DirtyMask.PINNED, raw(6)!!.dirtyMask)
+
+        assertEquals(2, runBlocking { repository.setArchived(listOf(6L, 7L), true) })
+        assertEquals(listOf(6L, 7L), archived().map { it.id }.sorted())
+
+        assertEquals(1, runBlocking { repository.moveToTrash(listOf(5L)) })
+        assertEquals(listOf(NOW), trashed().map { it.deletedAt })
+        assertTrue(active().isEmpty())
+    }
+
+    @Test
+    fun aBatchSkipsNotesThatAreGoneOrAlreadyAsAsked() {
+        seedSynced(5)
+        seedSynced(6, deletedAt = "2026-11-02T00:00:00Z")
+
+        assertEquals(0, runBlocking { repository.setPinned(listOf(99L), true) })
+        assertEquals(1, runBlocking { repository.moveToTrash(listOf(5L, 6L, 99L)) })
+
+        assertEquals("2026-11-02T00:00:00Z", raw(6)!!.deletedAt)
+        assertEquals(0, raw(6)!!.dirtyMask)
+    }
+
+    @Test
     fun trashingStampsTheTimeAndMovesTheNoteToTheTrash() {
         seedSynced(5)
 

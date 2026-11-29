@@ -1,6 +1,9 @@
 package com.mowtiie.writa.feature.notes.list
 
+import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +16,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -74,13 +79,26 @@ class NotesScreenTest {
             onUndo = { calls += "undo" },
             onSetPinned = { id, pinned -> calls += "pin:$id:$pinned" },
             onArchive = { calls += "archive:$it" },
-            onMoveToTrash = { calls += "trash:$it" },
             onRetryFailed = { calls += "retry:$it" },
             onDiscardFailed = { calls += "discard:$it" },
             onMessageShown = {
                 calls += "messageShown"
                 state = state.copy(message = null)
             },
+            onToggleSelected = { key ->
+                calls += "toggle:$key"
+                state = state.copy(selected = if (key in state.selected) state.selected - key else state.selected + key)
+            },
+            onSelectAll = { calls += "selectAll" },
+            onClearSelection = {
+                calls += "clearSelection"
+                state = state.copy(selected = emptySet())
+            },
+            onPinSelected = { calls += "pinSelected" },
+            onArchiveSelected = { calls += "archiveSelected" },
+            onTrashSelected = { calls += "trashSelected" },
+            onRetrySelected = { calls += "retrySelected" },
+            onDiscardSelected = { calls += "discardSelected" },
         )
 
     private val navigation =
@@ -94,7 +112,17 @@ class NotesScreenTest {
     // Most of these tests are about a signed-in user; the ones without an account say so.
     private fun show(initial: NoteListUiState = NoteListUiState(isLoaded = true, isSyncing = true)) {
         state = initial
-        rule.setContent { WritaTheme { NotesScreen(state, actions, navigation) } }
+        rule.setContent {
+            backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+            WritaTheme { NotesScreen(state, actions, navigation) }
+        }
+    }
+
+    private var backDispatcher: OnBackPressedDispatcher? = null
+
+    private fun pressBack() {
+        rule.runOnUiThread { checkNotNull(backDispatcher).onBackPressed() }
+        rule.waitForIdle()
     }
 
     private fun note(
@@ -559,82 +587,167 @@ class NotesScreenTest {
         rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(1)
     }
 
+    // ---------------------------- selecting notes ----------------------------
+
+    private fun selected(count: Int) = context.resources.getQuantityString(R.plurals.notes_selected, count, count)
+
+    private fun openMore() = rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+
     @Test
-    fun aLongPressOpensTheMenuOfThatNote() {
+    fun aLongPressSelectsTheNoteAndShowsTheSelectionBar() {
         show(stateWith(note(1), note(2)))
 
         rule.onNodeWithText("Note 2").performTouchInput { longClick() }
 
-        rule.onNodeWithText(text(R.string.notes_action_pin)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_action_archive)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_action_trash)).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.notes_action_retry)).assertCountEquals(0)
+        assertEquals(listOf("toggle:2"), calls)
+        rule.onNodeWithText(selected(1)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(R.string.notes_add_note)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_search)).assertCountEquals(0)
+        rule.onNodeWithText("Note 2").assertIsOn()
+        rule.onNodeWithText("Note 1").assertIsOff()
     }
 
     @Test
-    fun theMenuPinsAndUnpins() {
-        show(stateWith(note(1), note(2, pinned = true)))
-
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_pin)).performClick()
-        rule.onNodeWithText("Note 2").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_unpin)).performClick()
-
-        assertEquals(listOf("pin:1:true", "pin:2:false"), calls)
-    }
-
-    @Test
-    fun theMenuArchives() {
+    fun aLongPressIsAnnouncedAsSelecting() {
         show(stateWith(note(1)))
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_archive)).performClick()
+        val label =
+            rule
+                .onNodeWithText("Note 1")
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnLongClick]
+                .label
 
-        assertEquals(listOf("archive:1"), calls)
+        assertEquals(text(R.string.notes_select), label)
     }
 
     @Test
-    fun movingToTheTrashFromTheMenuAsksFirst() {
-        show(stateWith(note(1)))
+    fun whileSelectingATapSelectsInsteadOfOpening() {
+        show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L)) })
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
+        rule.onNodeWithText("Note 2").performClick()
 
-        rule.onNodeWithText(text(R.string.notes_trash_confirm_title)).assertIsDisplayed()
-        assertTrue("nothing happens before the user confirms", calls.isEmpty())
-
-        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
-
-        assertEquals(listOf("trash:1"), calls)
+        assertEquals(listOf("toggle:2"), calls)
+        rule.onNodeWithText(selected(2)).assertIsDisplayed()
     }
 
     @Test
-    fun cancellingTheTrashConfirmationDoesNothing() {
-        show(stateWith(note(1)))
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
+    fun whileSelectingANoteCannotBeSwipedOpen() {
+        show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L)) })
 
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        swipeOpen("Note 2")
 
-        assertTrue(calls.isEmpty())
+        // Only the selection bar's Archive, no revealed button. With nothing dragging, the gesture may count as a
+        // tap or a long press on the note (selecting it), but never as one of the swipe's actions.
+        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(1)
+        assertTrue(calls.toString(), calls.all { it.startsWith("toggle:") })
+    }
+
+    @Test
+    fun closeAndBackEndTheSelection() {
+        show(stateWith(note(1)) { it.copy(selected = setOf(1L)) })
+
+        rule.onNodeWithContentDescription(text(R.string.notes_selection_close)).performClick()
+        assertEquals(listOf("clearSelection"), calls)
+
+        rule.runOnUiThread { state = state.copy(selected = setOf(1L)) }
+        rule.waitForIdle()
+        pressBack()
+        assertEquals(listOf("clearSelection", "clearSelection"), calls)
+        rule.onNodeWithContentDescription(text(R.string.notes_add_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun theBarActsOnTheSelection() {
+        show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L, 2L)) })
+
+        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
+
+        assertEquals(listOf("pinSelected", "archiveSelected", "trashSelected"), calls)
         rule.onAllNodesWithText(text(R.string.notes_trash_confirm_title)).assertCountEquals(0)
     }
 
     @Test
-    fun aFailedNoteCanBeRetriedOrDiscardedAfterConfirming() {
-        show(stateWith(note(1, syncState = SyncState.Failed)))
+    fun theBarUnpinsOnlyWhenEverySelectedNoteIsPinned() {
+        show(stateWith(note(1, pinned = true), note(2)) { it.copy(selected = setOf(1L, 2L)) })
+        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).assertIsDisplayed()
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
+        rule.runOnUiThread { state = state.copy(selected = setOf(1L)) }
+        rule.waitForIdle()
+
+        rule.onNodeWithContentDescription(text(R.string.notes_action_unpin)).assertIsDisplayed()
+    }
+
+    @Test
+    fun shareAndCopyAreOnlyOfferedForOneNote() {
+        show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L)) })
+        openMore()
+        rule.onNodeWithText(text(R.string.notes_action_share)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.notes_action_copy)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.notes_select_all)).performClick()
+        assertEquals(listOf("selectAll"), calls)
+
+        rule.runOnUiThread { state = state.copy(selected = setOf(1L, 2L)) }
+        rule.waitForIdle()
+
+        // Both selected and none failed: nothing left for the menu, so there is no ⋮.
+        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+    }
+
+    @Test
+    fun copyingPutsTheNoteOnTheClipboardAndEndsTheSelection() {
+        show(stateWith(note(1, title = "Shopping", content = "milk")) { it.copy(selected = setOf(1L)) })
+        openMore()
+
+        rule.onNodeWithText(text(R.string.notes_action_copy)).performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf("clearSelection"), calls)
+        val clip =
+            rule.runOnUiThread {
+                context.getSystemService(ClipboardManager::class.java).primaryClip
+            }
+        assertEquals("Shopping\n\nmilk", clip?.getItemAt(0)?.text.toString())
+    }
+
+    @Test
+    fun retryAndDiscardAreOfferedOnlyWhenEverySelectedNoteFailed() {
+        val failed = SyncState.Failed
+        show(stateWith(note(1, syncState = failed), note(2)) { it.copy(selected = setOf(1L, 2L)) })
+        // Not all of them failed, and both are selected: nothing for ⋮ to offer.
+        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+
+        rule.runOnUiThread {
+            state =
+                stateWith(
+                    note(1, syncState = failed),
+                    note(2, syncState = failed),
+                ) { it.copy(selected = setOf(1L, 2L)) }
+        }
+        rule.waitForIdle()
+        openMore()
         rule.onNodeWithText(text(R.string.notes_action_retry)).performClick()
-        assertEquals(listOf("retry:1"), calls)
+        assertEquals(listOf("retrySelected"), calls)
+    }
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_discard)).performClick()
-        rule.onNodeWithText(text(R.string.notes_discard_confirm_title)).assertIsDisplayed()
-        assertEquals(listOf("retry:1"), calls)
+    @Test
+    fun discardingTheSelectionAsksFirstAndSaysHowMany() {
+        val failed = SyncState.Failed
+        show(stateWith(note(1, syncState = failed), note(2, syncState = failed)) { it.copy(selected = setOf(1L, 2L)) })
+        openMore()
 
         rule.onNodeWithText(text(R.string.notes_action_discard)).performClick()
-        assertEquals(listOf("retry:1", "discard:1"), calls)
+
+        val message = context.resources.getQuantityString(R.plurals.notes_discard_confirm_many, 2, 2)
+        rule.onNodeWithText(message).assertIsDisplayed()
+        assertTrue(calls.isEmpty())
+        rule.onNodeWithText(text(R.string.notes_action_discard)).performClick()
+        assertEquals(listOf("discardSelected"), calls)
     }
 
     // ---------------------------- screen reader actions ----------------------------
@@ -711,11 +824,20 @@ class NotesScreenTest {
 
     // ---------------------------- snackbars ----------------------------
 
+    private fun trashedOne() = context.resources.getQuantityString(R.plurals.notes_trashed, 1, 1)
+
+    @Test
+    fun trashingSeveralNotesSaysHowMany() {
+        show(stateWith(note(3)) { it.copy(pendingDelete = PendingDelete(setOf(1L, 2L))) })
+
+        rule.onNodeWithText(context.resources.getQuantityString(R.plurals.notes_trashed, 2, 2)).assertIsDisplayed()
+    }
+
     @Test
     fun aSwipedNoteOffersUndoUntilTheViewModelEndsThePeriod() {
-        show(stateWith(note(2)) { it.copy(pendingDelete = PendingDelete(1)) })
+        show(stateWith(note(2)) { it.copy(pendingDelete = PendingDelete(setOf(1L))) })
 
-        rule.onNodeWithText(text(R.string.notes_trashed)).assertIsDisplayed()
+        rule.onNodeWithText(trashedOne()).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.notes_undo)).performClick()
 
         assertEquals(listOf("undo"), calls)
@@ -723,13 +845,13 @@ class NotesScreenTest {
 
     @Test
     fun theUndoSnackbarDisappearsWhenThePeriodIsOver() {
-        show(stateWith(note(2)) { it.copy(pendingDelete = PendingDelete(1)) })
-        rule.onNodeWithText(text(R.string.notes_trashed)).assertIsDisplayed()
+        show(stateWith(note(2)) { it.copy(pendingDelete = PendingDelete(setOf(1L))) })
+        rule.onNodeWithText(trashedOne()).assertIsDisplayed()
 
         rule.runOnUiThread { state = state.copy(pendingDelete = null) }
         rule.waitForIdle()
 
-        rule.onAllNodesWithText(text(R.string.notes_trashed)).assertCountEquals(0)
+        rule.onAllNodesWithText(trashedOne()).assertCountEquals(0)
     }
 
     @Test

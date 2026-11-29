@@ -1,5 +1,11 @@
 package com.mowtiie.writa.feature.notes.list
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -26,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -59,6 +66,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +75,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -109,6 +118,7 @@ import com.mowtiie.writa.feature.notes.ui.NoteListItem
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
+import kotlinx.coroutines.launch
 
 /** Where the list can take the user. */
 class NotesNavigation(
@@ -130,10 +140,18 @@ class NotesActions(
     val onUndo: () -> Unit = {},
     val onSetPinned: (Long, Boolean) -> Unit = { _, _ -> },
     val onArchive: (Long) -> Unit = {},
-    val onMoveToTrash: (Long) -> Unit = {},
     val onRetryFailed: (Long) -> Unit = {},
     val onDiscardFailed: (Long) -> Unit = {},
     val onMessageShown: () -> Unit = {},
+    /** Selects or unselects a note by its list key ([NoteListItem.key]). */
+    val onToggleSelected: (Long) -> Unit = {},
+    val onSelectAll: () -> Unit = {},
+    val onClearSelection: () -> Unit = {},
+    val onPinSelected: () -> Unit = {},
+    val onArchiveSelected: () -> Unit = {},
+    val onTrashSelected: () -> Unit = {},
+    val onRetrySelected: () -> Unit = {},
+    val onDiscardSelected: () -> Unit = {},
 )
 
 @Composable
@@ -155,10 +173,17 @@ fun NotesDestination(
                 onUndo = viewModel::onUndo,
                 onSetPinned = viewModel::setPinned,
                 onArchive = viewModel::archive,
-                onMoveToTrash = viewModel::moveToTrash,
                 onRetryFailed = viewModel::retryFailed,
                 onDiscardFailed = viewModel::discardFailed,
                 onMessageShown = viewModel::onMessageShown,
+                onToggleSelected = viewModel::onToggleSelected,
+                onSelectAll = viewModel::onSelectAll,
+                onClearSelection = viewModel::onClearSelection,
+                onPinSelected = viewModel::pinSelected,
+                onArchiveSelected = viewModel::archiveSelected,
+                onTrashSelected = viewModel::trashSelected,
+                onRetrySelected = viewModel::retrySelected,
+                onDiscardSelected = viewModel::discardSelected,
             )
         }
     if (state.schemaOutdated) {
@@ -180,28 +205,66 @@ fun NotesScreen(
     MessageSnackbar(snackbarHost, state.message, actions.onMessageShown)
 
     var showSort by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // Back leaves the selection before it leaves the screen.
+    BackHandler(enabled = state.isSelecting, onBack = actions.onClearSelection)
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copied = stringResource(R.string.notes_copied)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             Column {
-                if (state.isSearchOpen) {
-                    SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
-                } else {
-                    NotesTopBar(
-                        title = state.tag?.let { stringResource(R.string.notes_tag_title, it) },
-                        onSearch = actions.onSearchOpen,
-                        onSort = { showSort = true },
-                        navigation = navigation,
-                        scrollBehavior = scrollBehavior,
-                    )
+                when {
+                    state.isSelecting -> {
+                        SelectionTopBar(
+                            notes = state.selectedNotes,
+                            allSelected = state.selected.size == state.items.size,
+                            actions = actions,
+                            onShare = { note ->
+                                actions.onClearSelection()
+                                shareNote(context, note)
+                            },
+                            onCopy = { note ->
+                                actions.onClearSelection()
+                                copyNote(context, note)
+                                // Android 13 and later show their own confirmation.
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                                    scope.launch { snackbarHost.showSnackbar(copied) }
+                                }
+                            },
+                            onDiscard = { confirmDiscard = true },
+                            scrollBehavior = scrollBehavior,
+                        )
+                    }
+
+                    state.isSearchOpen -> {
+                        SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
+                    }
+
+                    else -> {
+                        NotesTopBar(
+                            title = state.tag?.let { stringResource(R.string.notes_tag_title, it) },
+                            onSearch = actions.onSearchOpen,
+                            onSort = { showSort = true },
+                            navigation = navigation,
+                            scrollBehavior = scrollBehavior,
+                        )
+                    }
                 }
                 state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = navigation.onCreateNote) {
-                Icon(painterResource(R.drawable.ic_plus), contentDescription = stringResource(R.string.notes_add_note))
+            if (!state.isSelecting) {
+                FloatingActionButton(onClick = navigation.onCreateNote) {
+                    Icon(
+                        painterResource(R.drawable.ic_plus),
+                        contentDescription = stringResource(R.string.notes_add_note),
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHost) },
@@ -212,6 +275,7 @@ fun NotesScreen(
                 isRefreshing = state.isRefreshing,
                 onRefresh = actions.onRefresh,
                 modifier = Modifier.fillMaxSize().padding(padding),
+                enabled = !state.isSelecting,
             ) {
                 NoteList(state, actions, navigation)
             }
@@ -224,6 +288,46 @@ fun NotesScreen(
     if (showSort) {
         SortDialog(current = state.sort, onSelected = { actions.onSortSelected(it) }, onDismiss = { showSort = false })
     }
+    if (confirmDiscard && state.isSelecting) {
+        val failed = state.selectedNotes.count { it.syncState == SyncState.Failed }
+        ConfirmDialog(
+            title = stringResource(R.string.notes_discard_confirm_title),
+            message = pluralStringResource(R.plurals.notes_discard_confirm_many, failed, failed),
+            confirmLabel = stringResource(R.string.notes_action_discard),
+            onConfirm = {
+                confirmDiscard = false
+                actions.onDiscardSelected()
+            },
+            onDismiss = { confirmDiscard = false },
+        )
+    }
+}
+
+/** A note as text to share or copy: its title, then its text as written (Markdown included). */
+private fun noteText(note: Note): String =
+    listOfNotNull(note.title.takeIf { it.isNotBlank() }, note.content?.takeIf { it.isNotBlank() })
+        .joinToString("\n\n")
+
+private fun shareNote(
+    context: Context,
+    note: Note,
+) {
+    val send =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, note.title)
+            putExtra(Intent.EXTRA_TEXT, noteText(note))
+        }
+    context.startActivity(Intent.createChooser(send, null))
+}
+
+private fun copyNote(
+    context: Context,
+    note: Note,
+) {
+    context
+        .getSystemService(ClipboardManager::class.java)
+        ?.setPrimaryClip(ClipData.newPlainText(note.title, noteText(note)))
 }
 
 // ---------------------------- the bars ----------------------------
@@ -262,6 +366,94 @@ private fun NotesTopBar(
                 Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
             }
         },
+    )
+}
+
+/**
+ * The top bar while notes are selected: ✕ ends the selection, the title counts the notes, and the actions apply to
+ * all of them. Share and Copy text are only for one note; Retry and Discard only when every selected note failed.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(
+    notes: List<Note>,
+    allSelected: Boolean,
+    actions: NotesActions,
+    onShare: (Note) -> Unit,
+    onCopy: (Note) -> Unit,
+    onDiscard: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val single = notes.singleOrNull()
+    val allFailed = notes.isNotEmpty() && notes.all { it.syncState == SyncState.Failed }
+    val allPinned = notes.isNotEmpty() && notes.all { it.pinned }
+    val barColor = MaterialTheme.colorScheme.surfaceContainer
+    TopAppBar(
+        navigationIcon = {
+            val close = stringResource(R.string.notes_selection_close)
+            TooltipIconButton(label = close, onClick = actions.onClearSelection) {
+                Icon(Icons.Default.Close, contentDescription = close)
+            }
+        },
+        title = {
+            TopBarTitle(
+                pluralStringResource(R.plurals.notes_selected, notes.size, notes.size),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        actions = {
+            // As in the editor, the pin is filled when the notes are pinned.
+            val pin = stringResource(if (allPinned) R.string.notes_action_unpin else R.string.notes_action_pin)
+            TooltipIconButton(label = pin, onClick = actions.onPinSelected) {
+                Icon(
+                    painterResource(if (allPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline),
+                    contentDescription = pin,
+                )
+            }
+            val archive = stringResource(R.string.notes_action_archive)
+            TooltipIconButton(label = archive, onClick = actions.onArchiveSelected) {
+                Icon(painterResource(R.drawable.ic_archive), contentDescription = archive)
+            }
+            val trash = stringResource(R.string.notes_action_trash)
+            TooltipIconButton(label = trash, onClick = actions.onTrashSelected) {
+                Icon(painterResource(R.drawable.ic_delete), contentDescription = trash)
+            }
+            val entries =
+                buildList<Pair<Int, () -> Unit>> {
+                    if (single != null) {
+                        add(R.string.notes_action_share to { onShare(single) })
+                        add(R.string.notes_action_copy to { onCopy(single) })
+                    }
+                    if (!allSelected) add(R.string.notes_select_all to actions.onSelectAll)
+                    if (allFailed) {
+                        add(R.string.notes_action_retry to actions.onRetrySelected)
+                        add(R.string.notes_action_discard to onDiscard)
+                    }
+                }
+            // The menu shares a box with its button so it opens under ⋮. Nothing to offer, no ⋮.
+            if (entries.isNotEmpty()) {
+                Box {
+                    val more = stringResource(R.string.notes_menu_more)
+                    TooltipIconButton(label = more, onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = more)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        for ((label, action) in entries) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(label)) },
+                                onClick = {
+                                    menuOpen = false
+                                    action()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
+        scrollBehavior = scrollBehavior,
     )
 }
 
@@ -424,7 +616,8 @@ private fun UndoSnackbar(
     pending: PendingDelete?,
     onUndo: () -> Unit,
 ) {
-    val message = stringResource(R.string.notes_trashed)
+    val count = pending?.noteIds?.size ?: 1
+    val message = pluralStringResource(R.plurals.notes_trashed, count, count)
     val undo = stringResource(R.string.notes_undo)
     LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
@@ -496,12 +689,14 @@ private fun NoteList(
         fun group(notes: List<NoteListItem>) {
             itemsIndexed(notes, key = { _, item -> item.key }) { index, item ->
                 SwipeableNote(
-                    note = item.note,
+                    item = item,
                     dates = dates,
                     shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
                     actions = actions,
                     navigation = navigation,
-                    closeRequested = openNote != item.note.id,
+                    // Selecting closes a swiped-open note.
+                    selected = if (state.isSelecting) item.key in state.selected else null,
+                    closeRequested = state.isSelecting || openNote != item.note.id,
                     onOpened = { openNote = item.note.id },
                 )
             }
@@ -606,21 +801,24 @@ private fun EmptyState(
 
 private val EMPTY_ICON_SIZE = 125.dp
 
-private enum class Confirm { Trash, Discard }
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+/**
+ * A note in the list that swipes open to Pin, Archive and Trash. A long press selects it; while the list is selecting
+ * ([selected] not null) a tap selects or unselects it and it cannot be swiped. Screen readers get the same actions as
+ * custom actions on the note.
+ */
 @Composable
 private fun SwipeableNote(
-    note: Note,
+    item: NoteListItem,
     dates: NoteDates,
     shapes: ListItemShapes,
     actions: NotesActions,
     navigation: NotesNavigation,
+    selected: Boolean?,
     closeRequested: Boolean,
     onOpened: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf<Confirm?>(null) }
+    val note = item.note
+    var confirmDiscard by remember { mutableStateOf(false) }
 
     val pin = stringResource(if (note.pinned) R.string.notes_action_unpin else R.string.notes_action_pin)
     val archive = stringResource(R.string.notes_action_archive)
@@ -628,6 +826,7 @@ private fun SwipeableNote(
     val retry = stringResource(R.string.notes_action_retry)
     val discard = stringResource(R.string.notes_action_discard)
     val failed = note.syncState == SyncState.Failed
+    val selecting = selected != null
 
     SwipeToReveal(
         actions =
@@ -639,110 +838,80 @@ private fun SwipeableNote(
         primary = RevealAction(trash, R.drawable.ic_delete) { actions.onSwipeDelete(note.id) },
         closeRequested = closeRequested,
         onOpened = onOpened,
+        enabled = !selecting,
     ) { moved, close ->
-        Box {
-            NoteListItem(
-                note = note,
-                dates = dates,
-                // While swiped, the note is rounded all round, as Material's swipe-to-reveal shows it.
-                shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
-                // A tap on a swiped-open note closes it rather than opening the note.
-                onClick = { if (moved) close() else navigation.onOpenNote(note.id) },
-                onLongClick = { menuOpen = true },
-                // The Pinned heading already says it.
-                showPinned = false,
-                modifier =
-                    Modifier
-                        .semantics {
-                            customActions =
-                                buildList {
-                                    add(
-                                        CustomAccessibilityAction(trash) {
-                                            actions.onSwipeDelete(note.id)
-                                            true
-                                        },
-                                    )
-                                    add(
-                                        CustomAccessibilityAction(pin) {
-                                            actions.onSetPinned(note.id, !note.pinned)
-                                            true
-                                        },
-                                    )
-                                    add(
-                                        CustomAccessibilityAction(archive) {
-                                            actions.onArchive(note.id)
-                                            true
-                                        },
-                                    )
-                                    if (failed) {
-                                        add(
-                                            CustomAccessibilityAction(retry) {
-                                                actions.onRetryFailed(note.id)
-                                                true
-                                            },
-                                        )
-                                        add(
-                                            CustomAccessibilityAction(discard) {
-                                                confirm = Confirm.Discard
-                                                true
-                                            },
-                                        )
-                                    }
-                                }
-                        },
-            )
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                val entries =
-                    buildList {
-                        add(pin to { actions.onSetPinned(note.id, !note.pinned) })
-                        add(archive to { actions.onArchive(note.id) })
-                        add(trash to { confirm = Confirm.Trash })
-                        if (failed) {
-                            add(retry to { actions.onRetryFailed(note.id) })
-                            add(discard to { confirm = Confirm.Discard })
-                        }
-                    }
-                for ((label, action) in entries) {
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            menuOpen = false
-                            action()
-                        },
-                    )
+        NoteListItem(
+            note = note,
+            dates = dates,
+            // While swiped, the note is rounded all round, as Material's swipe-to-reveal shows it.
+            shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
+            onClick = {
+                when {
+                    selecting -> actions.onToggleSelected(item.key)
+
+                    // A tap on a swiped-open note closes it rather than opening the note.
+                    moved -> close()
+
+                    else -> navigation.onOpenNote(note.id)
                 }
-            }
-        }
+            },
+            onLongClick = { actions.onToggleSelected(item.key) },
+            onLongClickLabel = stringResource(R.string.notes_select),
+            selected = selected,
+            // The Pinned heading already says it.
+            showPinned = false,
+            modifier =
+                Modifier
+                    .semantics {
+                        customActions =
+                            buildList {
+                                add(
+                                    CustomAccessibilityAction(trash) {
+                                        actions.onSwipeDelete(note.id)
+                                        true
+                                    },
+                                )
+                                add(
+                                    CustomAccessibilityAction(pin) {
+                                        actions.onSetPinned(note.id, !note.pinned)
+                                        true
+                                    },
+                                )
+                                add(
+                                    CustomAccessibilityAction(archive) {
+                                        actions.onArchive(note.id)
+                                        true
+                                    },
+                                )
+                                if (failed) {
+                                    add(
+                                        CustomAccessibilityAction(retry) {
+                                            actions.onRetryFailed(note.id)
+                                            true
+                                        },
+                                    )
+                                    add(
+                                        CustomAccessibilityAction(discard) {
+                                            confirmDiscard = true
+                                            true
+                                        },
+                                    )
+                                }
+                            }
+                    },
+        )
     }
 
-    confirm?.let { which ->
+    if (confirmDiscard) {
         ConfirmDialog(
-            title =
-                stringResource(
-                    if (which ==
-                        Confirm.Trash
-                    ) {
-                        R.string.notes_trash_confirm_title
-                    } else {
-                        R.string.notes_discard_confirm_title
-                    },
-                ),
-            message =
-                stringResource(
-                    if (which ==
-                        Confirm.Trash
-                    ) {
-                        R.string.notes_trash_confirm_message
-                    } else {
-                        R.string.notes_discard_confirm_message
-                    },
-                ),
-            confirmLabel = if (which == Confirm.Trash) trash else discard,
+            title = stringResource(R.string.notes_discard_confirm_title),
+            message = stringResource(R.string.notes_discard_confirm_message),
+            confirmLabel = discard,
             onConfirm = {
-                confirm = null
-                if (which == Confirm.Trash) actions.onMoveToTrash(note.id) else actions.onDiscardFailed(note.id)
+                confirmDiscard = false
+                actions.onDiscardFailed(note.id)
             },
-            onDismiss = { confirm = null },
+            onDismiss = { confirmDiscard = false },
         )
     }
 }

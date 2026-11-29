@@ -488,7 +488,7 @@ class NoteListViewModelTest {
 
             val state = viewModel.state.value
             assertEquals(listOf("t2"), state.items.map { it.note.title })
-            assertEquals(PendingDelete(1), state.pendingDelete)
+            assertEquals(PendingDelete(setOf(1L)), state.pendingDelete)
             assertTrue(trashed().isEmpty())
         }
 
@@ -531,7 +531,7 @@ class NoteListViewModelTest {
             // The first timer would have ended here, in the middle of the second note's undo period.
             scheduler.advanceTimeBy(period / 2 + period / 4)
             runCurrent()
-            assertEquals(PendingDelete(2), viewModel.state.value.pendingDelete)
+            assertEquals(PendingDelete(setOf(2L)), viewModel.state.value.pendingDelete)
             assertTrue(trashed().isEmpty())
 
             scheduler.advanceTimeBy(period / 4)
@@ -556,7 +556,7 @@ class NoteListViewModelTest {
 
             scheduler.advanceTimeBy(period / 2 + period / 4)
             runCurrent()
-            assertEquals(PendingDelete(2), viewModel.state.value.pendingDelete)
+            assertEquals(PendingDelete(setOf(2L)), viewModel.state.value.pendingDelete)
         }
 
     @Test
@@ -617,7 +617,7 @@ class NoteListViewModelTest {
             runCurrent()
 
             assertEquals(listOf("t1"), trashed().map { it.title })
-            assertEquals(PendingDelete(2), viewModel.state.value.pendingDelete)
+            assertEquals(PendingDelete(setOf(2L)), viewModel.state.value.pendingDelete)
             assertTrue(
                 viewModel.state.value.items
                     .isEmpty(),
@@ -729,7 +729,7 @@ class NoteListViewModelTest {
     // ---------------------------- actions on a note ----------------------------
 
     @Test
-    fun pinningArchivingAndTrashingChangeTheList() =
+    fun pinningAndArchivingChangeTheList() =
         runTest {
             seed(note(1), position = 0)
             seed(note(2), position = 1)
@@ -759,16 +759,6 @@ class NoteListViewModelTest {
                     .map { it.note.title },
             )
             assertEquals(listOf("t1"), repository.observeArchived().first().map { it.title })
-
-            viewModel.moveToTrash(2)
-            assertEquals(
-                listOf("t3"),
-                viewModel.state
-                    .first { it.items.size == 1 }
-                    .items
-                    .map { it.note.title },
-            )
-            assertEquals(listOf("t2"), trashed().map { it.title })
         }
 
     @Test
@@ -816,6 +806,234 @@ class NoteListViewModelTest {
             assertEquals(NoteListMessage.ActionFailed, viewModel.state.first { it.message != null }.message)
             viewModel.onMessageShown()
             assertNull(viewModel.state.first { it.message == null }.message)
+        }
+
+    // ---------------------------- the selection ----------------------------
+
+    private fun seedThree() {
+        seed(note(1), position = 0)
+        seed(note(2), position = 1)
+        seed(note(3), position = 2)
+    }
+
+    private suspend fun NoteListViewModel.selectedOnce(keys: Set<Long>) = state.first { it.selected == keys }
+
+    @Test
+    fun selectingAddsAndRemovesNotesAndQuickTapsAreAllCounted() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            assertFalse(viewModel.loaded().isSelecting)
+
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(3)
+            val state = viewModel.selectedOnce(setOf(1L, 3L))
+            assertTrue(state.isSelecting)
+            assertEquals(listOf("t1", "t3"), state.selectedNotes.map { it.title })
+
+            viewModel.onToggleSelected(1)
+            viewModel.selectedOnce(setOf(3L))
+            viewModel.onToggleSelected(3)
+            assertFalse(viewModel.selectedOnce(emptySet()).isSelecting)
+        }
+
+    @Test
+    fun selectAllAndClearingTheSelection() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.onToggleSelected(2)
+            viewModel.onSelectAll()
+            viewModel.selectedOnce(setOf(1L, 2L, 3L))
+            viewModel.onClearSelection()
+            viewModel.selectedOnce(emptySet())
+        }
+
+    @Test
+    fun theSelectionSurvivesTheProcessBeingKilled() =
+        runTest {
+            seedThree()
+            val saved = SavedStateHandle()
+            val first = viewModel(saved)
+            first.loaded()
+            first.onToggleSelected(2)
+            first.selectedOnce(setOf(2L))
+
+            val restored = viewModel(SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) }))
+
+            restored.selectedOnce(setOf(2L))
+        }
+
+    @Test
+    fun aNoteThatLeavesTheListLeavesTheSelection() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            viewModel.loaded()
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(2)
+            viewModel.selectedOnce(setOf(1L, 2L))
+
+            repository.setArchived(2, true)
+
+            viewModel.selectedOnce(setOf(1L))
+        }
+
+    @Test
+    fun changingOrClosingTheSearchEndsTheSelection() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            viewModel.loaded()
+            viewModel.onSearchOpen()
+            viewModel.onToggleSelected(1)
+            viewModel.selectedOnce(setOf(1L))
+
+            viewModel.onSearchChange("t")
+            viewModel.selectedOnce(emptySet())
+
+            viewModel.onToggleSelected(1)
+            viewModel.selectedOnce(setOf(1L))
+            viewModel.onSearchClose()
+            viewModel.selectedOnce(emptySet())
+        }
+
+    @Test
+    fun pinningTheSelectionPinsTheRestOrUnpinsWhenAllArePinned() =
+        runTest {
+            seed(note(1, pinned = true), position = 0)
+            seed(note(2), position = 1)
+            seed(note(3), position = 2)
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(2)
+            viewModel.selectedOnce(setOf(1L, 2L))
+            viewModel.pinSelected()
+            val pinned = viewModel.state.first { s -> s.items.count { it.note.pinned } == 2 }
+            assertFalse("an action ends the selection", pinned.isSelecting)
+
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(2)
+            viewModel.selectedOnce(setOf(1L, 2L))
+            viewModel.pinSelected()
+            viewModel.state.first { s -> s.items.none { it.note.pinned } }
+        }
+
+    @Test
+    fun archivingTheSelectionArchivesEveryNoteInIt() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            viewModel.loaded()
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(3)
+            viewModel.selectedOnce(setOf(1L, 3L))
+
+            viewModel.archiveSelected()
+
+            val state = viewModel.state.first { it.items.size == 1 }
+            assertEquals(listOf("t2"), state.items.map { it.note.title })
+            assertFalse(state.isSelecting)
+            assertEquals(
+                listOf("t1", "t3"),
+                repository
+                    .observeArchived()
+                    .first()
+                    .map { it.title }
+                    .sorted(),
+            )
+        }
+
+    @Test
+    fun trashingTheSelectionHidesItWithOneUndo() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            viewModel.loaded()
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(2)
+            viewModel.selectedOnce(setOf(1L, 2L))
+
+            viewModel.trashSelected()
+            runCurrent()
+
+            val hidden = viewModel.state.value
+            assertEquals(listOf("t3"), hidden.items.map { it.note.title })
+            assertEquals(PendingDelete(setOf(1L, 2L)), hidden.pendingDelete)
+            assertFalse(hidden.isSelecting)
+            assertTrue(trashed().isEmpty())
+
+            viewModel.onUndo()
+            assertEquals(
+                3,
+                viewModel.state
+                    .first { it.items.size == 3 }
+                    .items.size,
+            )
+            assertTrue(trashed().isEmpty())
+        }
+
+    @Test
+    fun aTrashedSelectionGoesToTheTrashWhenTheUndoPeriodEnds() =
+        runTest {
+            seedThree()
+            val viewModel = viewModel()
+            viewModel.loaded()
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(2)
+            viewModel.selectedOnce(setOf(1L, 2L))
+
+            viewModel.trashSelected()
+            runCurrent()
+            scheduler.advanceTimeBy(NoteListViewModel.UNDO_DURATION_MS)
+            runCurrent()
+
+            assertNull(viewModel.state.value.pendingDelete)
+            assertEquals(listOf("t1", "t2"), trashed().map { it.title }.sorted())
+        }
+
+    @Test
+    fun retryingOrDiscardingTheSelectionOnlyTouchesNotesThatFailed() =
+        runTest {
+            seed(note(1), position = 0) { it.copy(dirtyMask = DirtyMask.TEXT, syncFailed = true) }
+            seed(note(2), position = 1)
+            seed(note(3), position = 2) { it.copy(dirtyMask = DirtyMask.TEXT, syncFailed = true) }
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.onToggleSelected(1)
+            viewModel.onToggleSelected(2)
+            viewModel.selectedOnce(setOf(1L, 2L))
+            viewModel.retrySelected()
+            val retried =
+                viewModel.state.first { s ->
+                    s.items
+                        .first { it.note.id == 1L }
+                        .note.syncState ==
+                        SyncState.Pending
+                }
+            assertEquals(
+                SyncState.Failed,
+                retried.items
+                    .first { it.note.id == 3L }
+                    .note.syncState,
+            )
+
+            viewModel.onToggleSelected(2)
+            viewModel.onToggleSelected(3)
+            viewModel.selectedOnce(setOf(2L, 3L))
+            viewModel.discardSelected()
+            assertEquals(
+                listOf(1L, 2L),
+                viewModel.state
+                    .first { it.items.size == 2 }
+                    .items
+                    .map { it.note.id },
+            )
         }
 
     private fun seed(

@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notes.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,10 +20,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
@@ -128,6 +131,9 @@ internal fun ConfirmDialog(
  * short preview with its date and sync state as supporting text, so it never takes more than three lines below the
  * title. A pinned note ends with a pin. Tapping calls [onClick]; a long press calls [onLongClick].
  *
+ * While the list is selecting notes, [selected] is not null: the note starts with a check circle, is filled when
+ * selected, and screen readers hear it as a checked or unchecked toggle; a tap still calls [onClick].
+ *
  * [shapes] come from [ListItemDefaults.segmentedShapes], so the notes on a screen read as one group.
  */
 @Composable
@@ -140,6 +146,8 @@ internal fun NoteListItem(
     modifier: Modifier = Modifier,
     // The notes list shows pinned notes under their own heading instead; the archive and the trash show the pin.
     showPinned: Boolean = true,
+    selected: Boolean? = null,
+    onLongClickLabel: String = stringResource(R.string.notes_actions),
 ) {
     val renderMarkdown = LocalRenderMarkdown.current
     val snippet =
@@ -147,56 +155,49 @@ internal fun NoteListItem(
             val content = note.content.orEmpty()
             if (renderMarkdown) MarkdownPlain.snippet(content) else content
         }
-    SegmentedListItem(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onLongClickLabel = stringResource(R.string.notes_actions),
-        shapes = shapes,
-        colors = noteListItemColors(),
-        modifier = modifier.fillMaxWidth(),
-        overlineContent =
-            if (note.tags.isNotEmpty()) {
-                {
-                    Text(
-                        text = tagsLine(note.tags),
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else {
-                null
-            },
-        supportingContent = {
-            Column {
-                if (snippet.isNotEmpty()) {
-                    Text(
-                        text = snippet,
-                        fontFamily = FontFamily.Serif,
-                        maxLines = SNIPPET_LINES,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+    val overline: (@Composable () -> Unit)? =
+        if (note.tags.isNotEmpty()) {
+            {
                 Text(
-                    text = footerOf(note, dates),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 4.dp),
+                    text = tagsLine(note.tags),
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        },
-        trailingContent =
-            if (note.pinned && showPinned) {
-                {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_pin),
-                        contentDescription = stringResource(R.string.notes_pinned),
-                        modifier = Modifier.size(PinSize),
-                    )
-                }
-            } else {
-                null
-            },
-    ) {
+        } else {
+            null
+        }
+    val supporting: @Composable () -> Unit = {
+        Column {
+            if (snippet.isNotEmpty()) {
+                Text(
+                    text = snippet,
+                    fontFamily = FontFamily.Serif,
+                    maxLines = SNIPPET_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = footerOf(note, dates),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+    val trailing: (@Composable () -> Unit)? =
+        if (note.pinned && showPinned) {
+            {
+                Icon(
+                    painter = painterResource(R.drawable.ic_pin),
+                    contentDescription = stringResource(R.string.notes_pinned),
+                    modifier = Modifier.size(PinSize),
+                )
+            }
+        } else {
+            null
+        }
+    val title: @Composable () -> Unit = {
         Text(
             text = note.title,
             fontFamily = FontFamily.Serif,
@@ -204,12 +205,66 @@ internal fun NoteListItem(
             overflow = TextOverflow.Ellipsis,
         )
     }
+    if (selected == null) {
+        SegmentedListItem(
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
+            shapes = shapes,
+            colors = noteListItemColors(),
+            modifier = modifier.fillMaxWidth(),
+            overlineContent = overline,
+            supportingContent = supporting,
+            trailingContent = trailing,
+            content = title,
+        )
+    } else {
+        SegmentedListItem(
+            checked = selected,
+            onCheckedChange = { onClick() },
+            onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
+            shapes = shapes,
+            colors = noteListItemColors(),
+            modifier = modifier.fillMaxWidth(),
+            leadingContent = { SelectionMark(selected) },
+            overlineContent = overline,
+            supportingContent = supporting,
+            trailingContent = trailing,
+            content = title,
+        )
+    }
 }
+
+/** A filled check when selected, an empty ring when not. The item's own semantics say which, so it has no label. */
+@Composable
+private fun SelectionMark(selected: Boolean) {
+    if (selected) {
+        Icon(
+            Icons.Filled.CheckCircle,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(SelectionMarkSize),
+        )
+    } else {
+        Box(
+            Modifier
+                .size(SelectionMarkSize)
+                .padding(2.dp)
+                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        )
+    }
+}
+
+private val SelectionMarkSize = 24.dp
 
 /** Filled rows that stand out from the screen's background, like the groups in the settings. */
 @Composable
 internal fun noteListItemColors() =
-    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    )
 
 /** The space between a list of notes and the screen's edges, as in the settings. */
 internal val NoteListMargin = 16.dp
