@@ -5,6 +5,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,15 +22,20 @@ import com.mowtiie.writa.R
 /** The app's navigation drawer, provided around the screens that can open it; null where there is none. */
 val LocalDrawerState = staticCompositionLocalOf<DrawerState?> { null }
 
+/** True while the drawer stays open beside the screen (a wide window): there is nothing for ☰ to open. */
+val LocalDrawerAlwaysShown = compositionLocalOf { false }
+
 /**
  * ☰, the top bar's way into the navigation drawer. When the drawer it opened closes again without leaving the
- * screen, focus comes back here, so keyboard and screen reader users carry on where they were.
+ * screen, focus comes back here, so keyboard and screen reader users carry on where they were. Nothing is shown while
+ * the drawer is always open ([LocalDrawerAlwaysShown]).
  */
 @Composable
 fun DrawerButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalDrawerAlwaysShown.current) return
     val drawer = LocalDrawerState.current
     val focus = remember { FocusRequester() }
     var opened by remember { mutableStateOf(false) }

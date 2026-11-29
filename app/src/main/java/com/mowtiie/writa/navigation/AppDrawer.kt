@@ -2,8 +2,12 @@ package com.mowtiie.writa.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
@@ -15,6 +19,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +43,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalDrawerState
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.ui.RevealAction
@@ -77,6 +83,10 @@ internal sealed interface DrawerItem {
  *
  * Swiping a tag towards its start reveals Rename and Delete, as swiping a note does; screen readers get them as the
  * tag's custom actions. [tagChanges] carries them out.
+ *
+ * In a [wide] window the drawer stays open beside the top-level screens instead, and ☰ is hidden; other screens (the
+ * editor, Settings) still fill the window. The modal drawer and [content] keep their place in either case, so
+ * changing the window's width keeps the screens and their state.
  */
 @Composable
 internal fun AppDrawer(
@@ -85,21 +95,44 @@ internal fun AppDrawer(
     data: DrawerData,
     tagChanges: TagChanges,
     onSelect: (DrawerItem) -> Unit,
+    wide: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val permanent = wide && selected != null
+    LaunchedEffect(permanent) { if (permanent) drawerState.snapTo(DrawerValue.Closed) }
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = selected != null && showing,
-        drawerContent = {
-            ModalDrawerSheet(drawerState) {
-                DrawerItems(selected, data, tagChanges, drawerShowing = showing, onSelect = onSelect)
+    Row(Modifier.fillMaxSize()) {
+        if (permanent) {
+            PermanentDrawerSheet(Modifier.width(PermanentWidth)) {
+                DrawerItems(selected, data, tagChanges, drawerShowing = true, onSelect = onSelect)
             }
-        },
-    ) {
-        CompositionLocalProvider(LocalDrawerState provides drawerState, content = content)
+        }
+        Box(Modifier.weight(1f)) {
+            ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = !permanent && selected != null && showing,
+                drawerContent = {
+                    // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
+                    // would rest on screen. Only its items are left out while the permanent sheet shows them.
+                    ModalDrawerSheet(drawerState) {
+                        if (!permanent) {
+                            DrawerItems(selected, data, tagChanges, drawerShowing = showing, onSelect = onSelect)
+                        }
+                    }
+                },
+            ) {
+                CompositionLocalProvider(
+                    LocalDrawerState provides drawerState,
+                    LocalDrawerAlwaysShown provides permanent,
+                    content = content,
+                )
+            }
+        }
     }
 }
+
+/** Material's standard drawer width, also used for the drawer that stays open. */
+private val PermanentWidth = 360.dp
 
 @Composable
 private fun DrawerItems(
