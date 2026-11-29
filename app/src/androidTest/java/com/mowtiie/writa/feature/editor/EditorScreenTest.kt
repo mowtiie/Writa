@@ -322,7 +322,8 @@ class EditorScreenTest {
 
     // ---------------------------- formatting ----------------------------
 
-    private fun format(label: Int) = rule.onNodeWithContentDescription(text(label)).performClick()
+    // The toolbar scrolls sideways, so a button may need bringing into view first.
+    private fun format(label: Int) = rule.onNodeWithContentDescription(text(label)).performScrollTo().performClick()
 
     // The content field reports its text a frame after it changes, so tests wait for idle before reading `state`.
 
@@ -354,9 +355,12 @@ class EditorScreenTest {
             listOf(
                 R.string.editor_format_bold,
                 R.string.editor_format_italic,
+                R.string.editor_format_strikethrough,
                 R.string.editor_format_heading,
                 R.string.editor_format_list,
+                R.string.editor_format_numbered_list,
                 R.string.editor_format_checklist,
+                R.string.editor_format_quote,
                 R.string.editor_format_code,
                 R.string.editor_format_link,
             )

@@ -232,9 +232,12 @@
     <string name="editor_mode_write">Write</string>
     <string name="editor_format_bold">Bold</string>
     <string name="editor_format_italic">Italic</string>
+    <string name="editor_format_strikethrough">Strikethrough</string>
     <string name="editor_format_heading">Heading</string>
     <string name="editor_format_list">Bulleted list</string>
+    <string name="editor_format_numbered_list">Numbered list</string>
     <string name="editor_format_checklist">Checklist</string>
+    <string name="editor_format_quote">Quote</string>
     <string name="editor_format_code">Code</string>
     <string name="editor_format_link">Link</string>
     <string name="editor_preview_empty">Nothing to preview yet.</string>

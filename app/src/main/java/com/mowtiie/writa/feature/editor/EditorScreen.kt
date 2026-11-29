@@ -524,9 +524,22 @@ private enum class FormatButton(
 ) {
     Bold(FormatAction.Bold, R.drawable.ic_format_bold, R.string.editor_format_bold, Group.Text),
     Italic(FormatAction.Italic, R.drawable.ic_format_italic, R.string.editor_format_italic, Group.Text),
+    Strikethrough(
+        FormatAction.Strikethrough,
+        R.drawable.ic_format_strikethrough,
+        R.string.editor_format_strikethrough,
+        Group.Text,
+    ),
     Heading(FormatAction.Heading, R.drawable.ic_format_heading, R.string.editor_format_heading, Group.Text),
     BulletList(FormatAction.BulletList, R.drawable.ic_format_list, R.string.editor_format_list, Group.Lists),
+    NumberedList(
+        FormatAction.NumberedList,
+        R.drawable.ic_format_list_numbered,
+        R.string.editor_format_numbered_list,
+        Group.Lists,
+    ),
     Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, R.string.editor_format_checklist, Group.Lists),
+    Quote(FormatAction.Quote, R.drawable.ic_format_quote, R.string.editor_format_quote, Group.Blocks),
     Code(FormatAction.Code, R.drawable.ic_format_code, R.string.editor_format_code, Group.Blocks),
     Link(FormatAction.Link, R.drawable.ic_format_link, R.string.editor_format_link, Group.Blocks),
     ;

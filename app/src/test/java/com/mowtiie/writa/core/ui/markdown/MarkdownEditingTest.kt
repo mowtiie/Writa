@@ -80,6 +80,14 @@ class MarkdownEditingTest {
     }
 
     @Test
+    fun strikethroughWrapsInTildesAndUnwrapsAgain() {
+        assertEquals("Buy ~~«milk»~~ now", format(FormatAction.Strikethrough, "Buy «milk» now"))
+        assertEquals("Buy «milk» now", format(FormatAction.Strikethrough, "Buy ~~«milk»~~ now"))
+        assertEquals("~~|~~", format(FormatAction.Strikethrough, "|"))
+        assertEquals("**~~«x»~~**", format(FormatAction.Strikethrough, "**«x»**"))
+    }
+
+    @Test
     fun codeWrapsOneLineInBackticksAndSeveralInAFence() {
         assertEquals("run `«ls -la»`", format(FormatAction.Code, "run «ls -la»"))
         assertEquals("```\n«a = 1\nb = 2»\n```", format(FormatAction.Code, "«a = 1\nb = 2»"))
@@ -129,6 +137,64 @@ class MarkdownEditingTest {
     @Test
     fun aCursorInsideAMarkerMovesPastTheNewOne() {
         assertEquals("- [ ] |milk", format(FormatAction.Checklist, "-| milk"))
+    }
+
+    // ---------------------------- numbered list ----------------------------
+
+    @Test
+    fun numberedListCountsUpOverTheSelectedLines() {
+        assertEquals("1. «milk\n2. eggs\n3. bread»", format(FormatAction.NumberedList, "«milk\neggs\nbread»"))
+        assertEquals("1. |", format(FormatAction.NumberedList, "|"))
+    }
+
+    @Test
+    fun numberedListSkipsBlankLinesWithoutCountingThem() {
+        assertEquals("1. «milk\n\n2. eggs»", format(FormatAction.NumberedList, "«milk\n\neggs»"))
+    }
+
+    @Test
+    fun numberedListOnNumberedLinesRemovesTheNumbers() {
+        assertEquals("«milk\neggs»", format(FormatAction.NumberedList, "1. «milk\n2. eggs»"))
+        assertEquals("mi|lk", format(FormatAction.NumberedList, "7) mi|lk"))
+    }
+
+    @Test
+    fun numberedListSwapsOtherListMarkers() {
+        assertEquals("1. mi|lk", format(FormatAction.NumberedList, "- mi|lk"))
+        assertEquals("1. mi|lk", format(FormatAction.NumberedList, "- [x] mi|lk"))
+        assertEquals("- mi|lk", format(FormatAction.BulletList, "3. mi|lk"))
+    }
+
+    @Test
+    fun numberedListCarriesOnFromTheItemAbove() {
+        assertEquals("1. milk\n2. eggs\n3. br|ead", format(FormatAction.NumberedList, "1. milk\n2. eggs\nbr|ead"))
+        assertEquals("1) milk\n2) «eggs\n3) bread»", format(FormatAction.NumberedList, "1) milk\n«eggs\nbread»"))
+    }
+
+    @Test
+    fun numberedListStartsAgainBelowSomethingElse() {
+        assertEquals("milk\n1. eg|gs", format(FormatAction.NumberedList, "milk\neg|gs"))
+        // A nested item above doesn't continue a list one level out.
+        assertEquals("1. a\n   1. b\n1. c|", format(FormatAction.NumberedList, "1. a\n   1. b\nc|"))
+    }
+
+    // ---------------------------- quote ----------------------------
+
+    @Test
+    fun quotePrefixesEveryLineAndKeepsBlankLinesInsideTheQuote() {
+        assertEquals("> «one\n>\n> two»", format(FormatAction.Quote, "«one\n\ntwo»"))
+        assertEquals("> |", format(FormatAction.Quote, "|"))
+    }
+
+    @Test
+    fun quoteOnQuotedLinesRemovesIt() {
+        assertEquals("«one\n\ntwo»", format(FormatAction.Quote, "> «one\n>\n> two»"))
+        assertEquals("tw|o", format(FormatAction.Quote, ">tw|o"))
+    }
+
+    @Test
+    fun quoteKeepsListMarkers() {
+        assertEquals("> - «milk\n> - eggs»", format(FormatAction.Quote, "- «milk\n- eggs»"))
     }
 
     @Test
