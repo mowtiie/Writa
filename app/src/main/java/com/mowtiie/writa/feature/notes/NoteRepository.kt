@@ -173,6 +173,15 @@ class NoteRepository
             return changeAll(ids) { it.copy(deletedAt = it.deletedAt ?: now) }
         }
 
+        suspend fun restore(ids: Collection<Long>): Int = changeAll(ids) { it.copy(deletedAt = null) }
+
+        /** Deletes [ids] for good, as [deletePermanently] does each. Returns how many were deleted. */
+        suspend fun deletePermanently(ids: Collection<Long>): Int {
+            val deleted = ids.distinct().count { cache.deleteLocal(it) }
+            if (deleted > 0) syncEngine.trigger()
+            return deleted
+        }
+
         /**
          * Renames [from] to [to] on every note that has it, archived and trashed ones included. If another tag already
          * has that name the two merge, and a note with both keeps one. Each changed note uploads like an edit, and

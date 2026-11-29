@@ -494,6 +494,20 @@ class NoteRepositoryTest {
     }
 
     @Test
+    fun severalNotesAreRestoredOrDeletedForGoodTogether() {
+        seedSynced(5, deletedAt = "2026-11-02T00:00:00Z")
+        seedSynced(6, deletedAt = "2026-11-02T00:00:00Z")
+        seedSynced(7, deletedAt = "2026-11-02T00:00:00Z")
+
+        assertEquals(1, runBlocking { repository.restore(listOf(5L)) })
+        assertEquals(listOf(5L), active().map { it.id })
+
+        assertEquals(2, runBlocking { repository.deletePermanently(listOf(6L, 7L, 99L)) })
+        assertTrue(trashed().isEmpty())
+        assertTrue(raw(6)!!.pendingDelete && raw(7)!!.pendingDelete)
+    }
+
+    @Test
     fun aBatchSkipsNotesThatAreGoneOrAlreadyAsAsked() {
         seedSynced(5)
         seedSynced(6, deletedAt = "2026-11-02T00:00:00Z")

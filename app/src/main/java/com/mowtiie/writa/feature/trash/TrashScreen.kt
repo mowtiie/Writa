@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,8 +27,8 @@ import com.mowtiie.writa.feature.notes.ui.NoteCollection
 
 /** What the user can do in the trash. */
 class TrashActions(
-    val onRestore: (Long) -> Unit = {},
-    val onDeleteForever: (Long) -> Unit = {},
+    val onRestore: (List<Long>) -> Unit = {},
+    val onDeleteForever: (List<Long>) -> Unit = {},
     val onEmptyTrash: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
 )
@@ -59,13 +60,6 @@ fun TrashScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
 
-    val restore = stringResource(R.string.trash_restore)
-    val deleteForever = stringResource(R.string.trash_delete_forever)
-    val deleteForeverConfirmation =
-        Confirmation(
-            title = stringResource(R.string.trash_delete_forever_title),
-            message = stringResource(R.string.trash_delete_forever_message),
-        )
     NoteCollection(
         title = stringResource(R.string.trash_title),
         emptyText = stringResource(R.string.trash_empty),
@@ -74,10 +68,21 @@ fun TrashScreen(
         actionFailed = state.actionFailed,
         onMessageShown = actions.onMessageShown,
         onOpenDrawer = onOpenDrawer,
-        actionsFor = { note ->
+        actionsFor = { notes ->
+            val ids = notes.map { it.id }
+            val count = notes.size
             listOf(
-                NoteAction(restore) { actions.onRestore(note.id) },
-                NoteAction(deleteForever, deleteForeverConfirmation) { actions.onDeleteForever(note.id) },
+                NoteAction(stringResource(R.string.trash_restore), R.drawable.ic_restore_from_trash) {
+                    actions.onRestore(ids)
+                },
+                NoteAction(
+                    stringResource(R.string.trash_delete_forever),
+                    R.drawable.ic_delete,
+                    Confirmation(
+                        title = pluralStringResource(R.plurals.trash_delete_forever_title_many, count, count),
+                        message = pluralStringResource(R.plurals.trash_delete_forever_message_many, count, count),
+                    ),
+                ) { actions.onDeleteForever(ids) },
             )
         },
         topBarActions = {

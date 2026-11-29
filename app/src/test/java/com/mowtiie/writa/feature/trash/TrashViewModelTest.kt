@@ -97,31 +97,15 @@ class TrashViewModelTest {
         }
 
     @Test
-    fun restoringBringsTheNoteBackToTheMainList() =
-        runTest {
-            seed(1)
-            val viewModel = viewModel()
-            viewModel.loaded()
-
-            viewModel.onRestore(1)
-            advanceUntilIdle()
-
-            assertTrue(
-                viewModel.state.value.notes
-                    .isEmpty(),
-            )
-            assertEquals(listOf(1L), repository.observeActive().first().map { it.id })
-        }
-
-    @Test
-    fun deletingForeverRemovesOnlyThatNote() =
+    fun restoringBringsTheNotesBackToTheMainList() =
         runTest {
             seed(1)
             seed(2)
+            seed(3)
             val viewModel = viewModel()
             viewModel.loaded()
 
-            viewModel.onDeleteForever(1)
+            viewModel.onRestore(listOf(1L, 3L))
             advanceUntilIdle()
 
             assertEquals(
@@ -129,6 +113,34 @@ class TrashViewModelTest {
                 viewModel.state.value.notes
                     .map { it.id },
             )
+            assertEquals(
+                listOf(1L, 3L),
+                repository
+                    .observeActive()
+                    .first()
+                    .map { it.id }
+                    .sorted(),
+            )
+        }
+
+    @Test
+    fun deletingForeverRemovesOnlyThoseNotes() =
+        runTest {
+            seed(1)
+            seed(2)
+            seed(3)
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.onDeleteForever(listOf(1L, 2L))
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(3L),
+                viewModel.state.value.notes
+                    .map { it.id },
+            )
+            assertFalse(viewModel.state.value.actionFailed)
         }
 
     @Test
@@ -156,7 +168,7 @@ class TrashViewModelTest {
             val viewModel = viewModel()
             viewModel.loaded()
 
-            viewModel.onRestore(99)
+            viewModel.onRestore(listOf(99L))
             advanceUntilIdle()
 
             assertTrue(viewModel.state.value.actionFailed)

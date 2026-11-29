@@ -102,38 +102,49 @@ class TrashScreenTest {
         rule.onAllNodesWithText(text(R.string.trash_empty)).assertCountEquals(0)
     }
 
+    private fun selected(count: Int) = context.resources.getQuantityString(R.plurals.notes_selected, count, count)
+
     @Test
-    fun tappingANoteOffersToRestoreIt() {
+    fun tappingANoteSelectsItAndTheBarRestores() {
         show(withNotes())
 
         rule.onNodeWithText("Note 2").performClick()
-        rule.onNodeWithText(text(R.string.trash_restore)).performClick()
-
-        assertEquals(listOf("restore:2"), calls)
-    }
-
-    @Test
-    fun aLongPressOffersTheSameActions() {
-        show(withNotes())
-
+        rule.onNodeWithText(selected(1)).assertIsDisplayed()
         rule.onNodeWithText("Note 1").performTouchInput { longClick() }
+        rule.onNodeWithText(selected(2)).assertIsDisplayed()
 
-        rule.onNodeWithText(text(R.string.trash_restore)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.trash_delete_forever)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.trash_restore)).performClick()
+
+        assertEquals(listOf("restore:[1, 2]"), calls)
+        rule.onNodeWithText(text(R.string.trash_title)).assertIsDisplayed()
     }
 
     @Test
-    fun deletingForeverAsksFirst() {
+    fun deletingForeverAsksFirstWithTheNumberOfNotes() {
         show(withNotes())
-
         rule.onNodeWithText("Note 1").performClick()
-        rule.onNodeWithText(text(R.string.trash_delete_forever)).performClick()
-        rule.onNodeWithText(text(R.string.trash_delete_forever_title)).assertIsDisplayed()
+        rule.onNodeWithText("Note 2").performClick()
+
+        rule.onNodeWithContentDescription(text(R.string.trash_delete_forever)).performClick()
+        val title = context.resources.getQuantityString(R.plurals.trash_delete_forever_title_many, 2, 2)
+        rule.onNodeWithText(title).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onAllNodesWithText(text(R.string.trash_delete_forever))[0].performClick()
+        rule.onNodeWithText(text(R.string.trash_delete_forever)).performClick()
 
-        assertEquals(listOf("delete:1"), calls)
+        assertEquals(listOf("delete:[1, 2]"), calls)
+    }
+
+    @Test
+    fun trashedNotesCannotBeSharedOrCopied() {
+        show(withNotes())
+        rule.onNodeWithText("Note 1").performClick()
+
+        openMenu()
+
+        rule.onNodeWithText(text(R.string.notes_select_all)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.notes_action_share)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(R.string.notes_action_copy)).assertCountEquals(0)
     }
 
     @Test

@@ -1,16 +1,14 @@
 package com.mowtiie.writa.feature.notes.ui
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItemDefaults
@@ -19,38 +17,46 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
-import com.mowtiie.writa.core.ui.AlertDialog
-import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
+import kotlinx.coroutines.launch
 
-/** Something the user can do to a note in a collection, optionally after being asked to confirm. */
+/**
+ * Something the user can do to notes, optionally after being asked to confirm. In a selection bar, an action with an
+ * [icon] is a button and one without is in the ⋮ menu.
+ */
 internal class NoteAction(
     val label: String,
+    @param:DrawableRes val icon: Int? = null,
     val confirmation: Confirmation? = null,
+    /** Running it leaves the selection as it is, as Select all does; any other action ends it. */
+    val keepsSelection: Boolean = false,
     val run: () -> Unit,
 )
 
@@ -60,10 +66,14 @@ internal class Confirmation(
 )
 
 /**
- * A screen that lists some of the notes, such as the archive or the trash. Tapping a note calls [onOpen], or shows
- * its actions when there is none; a long press always shows them, and screen readers get them as custom actions.
+ * A screen that lists some of the notes, such as the archive or the trash. A long press selects a note; while any are
+ * selected, a tap selects or unselects one and the top bar acts on all of them ([actionsFor] the selected notes),
+ * with Select all, and with Share and Copy text for one note when [canShare]. Without a selection, a tap calls
+ * [onOpen], or selects the note when there is none. Screen readers get each note's actions as custom actions.
+ *
+ * The selection is kept by note id, survives the process being killed, and only includes listed notes.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteCollection(
     title: String,
@@ -73,9 +83,10 @@ internal fun NoteCollection(
     actionFailed: Boolean,
     onMessageShown: () -> Unit,
     onOpenDrawer: () -> Unit,
-    actionsFor: @Composable (Note) -> List<NoteAction>,
+    actionsFor: @Composable (List<Note>) -> List<NoteAction>,
     modifier: Modifier = Modifier,
     onOpen: ((Note) -> Unit)? = null,
+    canShare: Boolean = false,
     topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
@@ -87,23 +98,88 @@ internal fun NoteCollection(
         }
     }
 
-    var menuFor by remember { mutableStateOf<Note?>(null) }
+    var selection by rememberSaveable(saver = SelectionSaver) { mutableStateOf(emptySet()) }
+    val selected = notes.filter { it.id in selection }
+    val selecting = selected.isNotEmpty()
+    val toggle: (Note) -> Unit = { note ->
+        val current = selected.mapTo(LinkedHashSet()) { it.id }
+        selection = if (note.id in current) current - note.id else current + note.id
+    }
+    BackHandler(enabled = selecting) { selection = emptySet() }
+
     var confirming by remember { mutableStateOf<NoteAction?>(null) }
+    // An action ends the selection; one that asks first keeps it until the user confirms.
     val request: (NoteAction) -> Unit = { action ->
-        if (action.confirmation != null) confirming = action else action.run()
+        when {
+            action.confirmation != null -> {
+                confirming = action
+            }
+
+            action.keepsSelection -> {
+                action.run()
+            }
+
+            else -> {
+                selection = emptySet()
+                action.run()
+            }
+        }
     }
     val dates = remember { NoteDates() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copied = stringResource(R.string.notes_copied)
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { TopBarTitle(title) },
-                navigationIcon = { DrawerButton(onOpenDrawer) },
-                actions = topBarActions,
-                scrollBehavior = scrollBehavior,
-            )
+            if (selecting) {
+                val single = selected.singleOrNull()
+                val actions =
+                    actionsFor(selected) +
+                        buildList {
+                            if (canShare && single != null) {
+                                add(
+                                    NoteAction(
+                                        stringResource(R.string.notes_action_share),
+                                    ) { shareNote(context, single) },
+                                )
+                                add(
+                                    NoteAction(stringResource(R.string.notes_action_copy)) {
+                                        if (copyNote(
+                                                context,
+                                                single,
+                                            )
+                                        ) {
+                                            scope.launch { snackbarHost.showSnackbar(copied) }
+                                        }
+                                    },
+                                )
+                            }
+                            if (selected.size < notes.size) {
+                                add(
+                                    NoteAction(stringResource(R.string.notes_select_all), keepsSelection = true) {
+                                        selection = notes.mapTo(LinkedHashSet()) { it.id }
+                                    },
+                                )
+                            }
+                        }
+                SelectionTopBar(
+                    count = selected.size,
+                    actions = actions,
+                    onAction = request,
+                    onClose = { selection = emptySet() },
+                    scrollBehavior = scrollBehavior,
+                )
+            } else {
+                TopAppBar(
+                    title = { TopBarTitle(title) },
+                    navigationIcon = { DrawerButton(onOpenDrawer) },
+                    actions = topBarActions,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHost) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -117,13 +193,15 @@ internal fun NoteCollection(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
-                    val actions = actionsFor(note)
+                    val actions = actionsFor(listOf(note))
                     NoteListItem(
                         note = note,
                         dates = dates,
                         shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
-                        onClick = { if (onOpen != null) onOpen(note) else menuFor = note },
-                        onLongClick = { menuFor = note },
+                        onClick = { if (selecting || onOpen == null) toggle(note) else onOpen(note) },
+                        onLongClick = { toggle(note) },
+                        onLongClickLabel = stringResource(R.string.notes_select),
+                        selected = if (selecting) note.id in selection else null,
                         modifier =
                             Modifier
                                 .semantics {
@@ -142,17 +220,6 @@ internal fun NoteCollection(
         }
     }
 
-    menuFor?.let { note ->
-        ActionsDialog(
-            title = note.title,
-            actions = actionsFor(note),
-            onSelect = {
-                menuFor = null
-                request(it)
-            },
-            onDismiss = { menuFor = null },
-        )
-    }
     confirming?.let { action ->
         action.confirmation?.let { confirmation ->
             ConfirmDialog(
@@ -161,6 +228,7 @@ internal fun NoteCollection(
                 confirmLabel = action.label,
                 onConfirm = {
                     confirming = null
+                    selection = emptySet()
                     action.run()
                 },
                 onDismiss = { confirming = null },
@@ -168,6 +236,12 @@ internal fun NoteCollection(
         }
     }
 }
+
+private val SelectionSaver =
+    Saver<MutableState<Set<Long>>, LongArray>(
+        save = { it.value.toLongArray() },
+        restore = { mutableStateOf(it.toSet()) },
+    )
 
 @Composable
 private fun EmptyLabel(text: String) {
@@ -180,28 +254,4 @@ private fun EmptyLabel(text: String) {
             textAlign = TextAlign.Center,
         )
     }
-}
-
-@Composable
-private fun ActionsDialog(
-    title: String,
-    actions: List<NoteAction>,
-    onSelect: (NoteAction) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, maxLines = 2) },
-        text = {
-            DialogContent {
-                for (action in actions) {
-                    TextButton(onClick = { onSelect(action) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(action.label, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
-    )
 }

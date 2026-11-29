@@ -10,8 +10,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -117,40 +119,90 @@ class ArchiveScreenTest {
         assertEquals(listOf("drawer"), calls)
     }
 
+    private fun selected(count: Int) = context.resources.getQuantityString(R.plurals.notes_selected, count, count)
+
+    private fun longPress(title: String) = rule.onNodeWithText(title).performTouchInput { longClick() }
+
     @Test
-    fun aLongPressOffersToUnarchive() {
+    fun aLongPressSelectsAndTheBarUnarchives() {
         show(withNotes())
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.archive_unarchive)).performClick()
+        longPress("Note 1")
+        rule.onNodeWithText(selected(1)).assertIsDisplayed()
+        rule.onNodeWithText("Note 1").assertIsOn()
+        rule.onNodeWithContentDescription(text(R.string.archive_unarchive)).performClick()
 
-        assertEquals(listOf("unarchive:1"), calls)
-        rule.onAllNodesWithText(text(R.string.archive_unarchive)).assertCountEquals(0)
+        assertEquals(listOf("unarchive:[1]"), calls)
+        rule.onNodeWithText(text(R.string.archive_title)).assertIsDisplayed()
     }
 
     @Test
-    fun movingToTheTrashAsksFirst() {
+    fun whileSelectingATapSelectsInsteadOfOpening() {
         show(withNotes())
+        longPress("Note 1")
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
-        rule.onNodeWithText(text(R.string.notes_trash_confirm_title)).assertIsDisplayed()
+        rule.onNodeWithText("Note 2").performClick()
+
+        assertTrue(calls.isEmpty())
+        rule.onNodeWithText(selected(2)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.archive_unarchive)).performClick()
+        assertEquals(listOf("unarchive:[1, 2]"), calls)
+    }
+
+    @Test
+    fun movingSeveralToTheTrashAsksFirstWithTheirNumber() {
+        show(withNotes())
+        longPress("Note 1")
+        rule.onNodeWithText("Note 2").performClick()
+
+        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
+        val title = context.resources.getQuantityString(R.plurals.notes_trash_confirm_title_many, 2, 2)
+        rule.onNodeWithText(title).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onAllNodesWithText(text(R.string.notes_action_trash))[0].performClick()
+        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
 
-        assertEquals(listOf("trash:1"), calls)
+        assertEquals(listOf("trash:[1, 2]"), calls)
+        rule.onAllNodesWithText(selected(2)).assertCountEquals(0)
     }
 
     @Test
-    fun cancellingTheConfirmationDoesNothing() {
+    fun cancellingTheConfirmationKeepsTheSelection() {
         show(withNotes())
+        longPress("Note 1")
 
-        rule.onNodeWithText("Note 1").performTouchInput { longClick() }
-        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
         rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())
+        rule.onNodeWithText(selected(1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun oneSelectedNoteCanBeSharedOrCopiedAndAllCanBeSelected() {
+        show(withNotes())
+        longPress("Note 1")
+
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+        rule.onNodeWithText(text(R.string.notes_action_share)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.notes_action_copy)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.notes_select_all)).performClick()
+
+        rule.onNodeWithText(selected(2)).assertIsDisplayed()
+        // Two selected, both of them: no Share, Copy or Select all, so no ⋮.
+        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+    }
+
+    @Test
+    fun closingTheBarEndsTheSelection() {
+        show(withNotes())
+        longPress("Note 1")
+
+        rule.onNodeWithContentDescription(text(R.string.notes_selection_close)).performClick()
+
+        rule.onNodeWithText(text(R.string.archive_title)).assertIsDisplayed()
+        rule.onNodeWithText("Note 1").performClick()
+        assertEquals(listOf("open:1"), calls)
     }
 
     @Test

@@ -109,37 +109,57 @@ class ArchiveViewModelTest {
         }
 
     @Test
-    fun unarchivingMovesTheNoteBackToTheMainList() =
+    fun unarchivingMovesTheNotesBackToTheMainList() =
         runTest {
             seed(1)
+            seed(2)
+            seed(3)
             val viewModel = viewModel()
             viewModel.state.first { it.isLoaded }
 
-            viewModel.onUnarchive(1)
+            viewModel.onUnarchive(listOf(1L, 2L))
             advanceUntilIdle()
 
-            assertTrue(
+            assertEquals(
+                listOf(3L),
                 viewModel.state.value.notes
-                    .isEmpty(),
+                    .map { it.id },
             )
-            assertEquals(listOf(1L), repository.observeActive().first().map { it.id })
+            assertEquals(
+                listOf(1L, 2L),
+                repository
+                    .observeActive()
+                    .first()
+                    .map { it.id }
+                    .sorted(),
+            )
         }
 
     @Test
-    fun movingToTheTrashTakesTheNoteOutOfTheArchive() =
+    fun movingToTheTrashTakesTheNotesOutOfTheArchive() =
         runTest {
             seed(1)
+            seed(2)
+            seed(3)
             val viewModel = viewModel()
             viewModel.state.first { it.isLoaded }
 
-            viewModel.onMoveToTrash(1)
+            viewModel.onMoveToTrash(listOf(2L, 3L))
             advanceUntilIdle()
 
-            assertTrue(
+            assertEquals(
+                listOf(1L),
                 viewModel.state.value.notes
-                    .isEmpty(),
+                    .map { it.id },
             )
-            assertEquals(listOf(1L), repository.observeTrashed().first().map { it.id })
+            assertEquals(
+                listOf(2L, 3L),
+                repository
+                    .observeTrashed()
+                    .first()
+                    .map { it.id }
+                    .sorted(),
+            )
         }
 
     @Test
@@ -148,7 +168,7 @@ class ArchiveViewModelTest {
             val viewModel = viewModel()
             viewModel.state.first { it.isLoaded }
 
-            viewModel.onUnarchive(99)
+            viewModel.onUnarchive(listOf(99L))
             advanceUntilIdle()
 
             assertTrue(viewModel.state.value.actionFailed)
