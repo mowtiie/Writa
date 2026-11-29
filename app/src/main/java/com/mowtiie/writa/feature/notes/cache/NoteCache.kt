@@ -249,6 +249,29 @@ class NoteCache
                 decoded(row)
             }
 
+        /**
+         * Gives every note (in the list, archived or trashed) the tags [transform] makes of its own, in one
+         * transaction, and marks the tags of each note that changed for upload, as an edit of that note would. The
+         * edited date stays: only text changes move it. Returns how many notes changed.
+         */
+        suspend fun retagAll(transform: (List<String>) -> List<String>): Int =
+            locked {
+                val rows =
+                    dao.everything().filterNot { it.pendingDelete }.mapNotNull { row ->
+                        val note = decoded(row)
+                        val tags = transform(note.tags)
+                        if (tags == note.tags) return@mapNotNull null
+                        codec.encode(note.copy(tags = tags), row.position).copy(
+                            dirtyMask = row.dirtyMask or DirtyMask.TAGS,
+                            baseUpdatedAt = baseForEdit(row),
+                            clientId = row.clientId,
+                            version = row.version + 1,
+                        )
+                    }
+                if (rows.isNotEmpty()) transactions.run { dao.insertAll(rows) }
+                rows.size
+            }
+
         /** The first edit of a synced note remembers which server version it was made on, to spot conflicts. */
         private fun baseForEdit(old: NoteEntity): String? =
             when {

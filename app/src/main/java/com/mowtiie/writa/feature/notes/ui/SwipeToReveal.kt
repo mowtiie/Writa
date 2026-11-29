@@ -62,6 +62,10 @@ internal class RevealAction(
  *
  * [content] learns whether the item is moved (it then takes the revealed shape) and gets a way to close it, for a tap
  * on the open item.
+ *
+ * An item [inPlace] narrows from its end instead of sliding, so its start (an icon and a short name) stays in view,
+ * and it stops at its buttons: there is no full swipe. That suits a short item that stays where it is after its
+ * primary action, such as one that asks to confirm first.
  */
 @Composable
 internal fun SwipeToReveal(
@@ -70,6 +74,7 @@ internal fun SwipeToReveal(
     closeRequested: Boolean,
     onOpened: () -> Unit,
     modifier: Modifier = Modifier,
+    inPlace: Boolean = false,
     content: @Composable (moved: Boolean, close: () -> Unit) -> Unit,
 ) {
     val state = remember { AnchoredDraggableState(RevealValue.Closed) }
@@ -102,12 +107,12 @@ internal fun SwipeToReveal(
         val density = LocalDensity.current
         val width = constraints.maxWidth.toFloat()
         val revealPx = with(density) { revealWidth.toPx() }
-        LaunchedEffect(width, revealPx, toStart) {
+        LaunchedEffect(width, revealPx, toStart, inPlace) {
             state.updateAnchors(
                 DraggableAnchors {
                     RevealValue.Closed at 0f
                     RevealValue.Open at toStart * revealPx
-                    RevealValue.Dismissed at toStart * width
+                    if (!inPlace) RevealValue.Dismissed at toStart * width
                 },
             )
         }
@@ -152,9 +157,14 @@ internal fun SwipeToReveal(
             }
         }
 
+        val placed =
+            if (inPlace) {
+                Modifier.width(with(density) { (width - abs(offset)).coerceAtLeast(0f).toDp() })
+            } else {
+                Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) }
+            }
         Box(
-            Modifier
-                .absoluteOffset { IntOffset(offset.roundToInt(), 0) }
+            placed
                 .anchoredDraggable(
                     state = state,
                     orientation = Orientation.Horizontal,

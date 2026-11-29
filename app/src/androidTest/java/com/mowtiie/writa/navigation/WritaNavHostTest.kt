@@ -16,16 +16,21 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -33,7 +38,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -46,19 +54,37 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalTestApi::class)
 class WritaNavHostTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun text(id: Int) = context.getString(id)
+    private fun text(
+        id: Int,
+        vararg args: Any,
+    ) = context.getString(id, *args)
 
     private var authState by mutableStateOf<AuthState?>(null)
     private var drawer by mutableStateOf(
         DrawerData(noteCount = 3, tags = listOf(DrawerTag("home", 2), DrawerTag("work", 1))),
     )
+
+    /** What the drawer asked to rename or delete, and whether those changes succeed. */
+    private val tagCalls = mutableListOf<String>()
+    private var tagChangesSucceed = true
+    private val fakeTagChanges =
+        TagChanges(
+            rename = { from, to ->
+                tagCalls += "rename:$from:$to"
+                tagChangesSucceed
+            },
+            delete = { tag ->
+                tagCalls += "delete:$tag"
+                tagChangesSucceed
+            },
+        )
 
     /** Stands in for the list's ViewModel, which reads the tag view's tag from its saved state. */
     class TagProbe(
@@ -77,6 +103,7 @@ class WritaNavHostTest {
                     }
                 },
                 drawerData = { drawer },
+                tagChanges = { fakeTagChanges },
                 notes = { navigation ->
                     val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
                     FlowRow {
@@ -484,6 +511,7 @@ class WritaNavHostTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
+                tagChanges = { TagChanges() },
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
         }
@@ -683,6 +711,174 @@ class WritaNavHostTest {
         rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 4)).assertIsDisplayed()
         rule.onNodeWithContentDescription(countText("home", 3)).assertIsDisplayed()
         rule.onAllNodesWithText("work").assertCountEquals(0)
+    }
+
+    // ---------------------------- managing tags ----------------------------
+
+    private fun tagItem(name: String) = rule.onNode(hasText(name) and hasClickAction())
+
+    private fun openDrawer() {
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.waitForIdle()
+    }
+
+    private fun swipeOpen(name: String) {
+        tagItem(name).performTouchInput { swipeLeft(startX = right - 8f, endX = left + 8f) }
+        rule.waitForIdle()
+    }
+
+    private fun renameTo(name: String) {
+        rule.onNode(hasSetTextAction()).performTextReplacement(name)
+        rule.onNode(hasText(text(R.string.tag_rename)) and hasClickAction() and !hasSetTextAction()).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun swipingATagRevealsRenameAndDeleteAndTheDrawerStaysOpen() {
+        show(AuthState.SignedIn)
+        openDrawer()
+
+        swipeOpen("home")
+
+        rule.onNodeWithContentDescription(text(R.string.tag_rename)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.tag_delete)).assertIsDisplayed()
+        assertDrawerOpen(true)
+    }
+
+    @Test
+    fun onlyOneTagIsSwipedOpenAtATime() {
+        show(AuthState.SignedIn)
+        openDrawer()
+
+        swipeOpen("home")
+        swipeOpen("work")
+
+        rule.onAllNodesWithContentDescription(text(R.string.tag_rename)).assertCountEquals(1)
+    }
+
+    @Test
+    fun tappingASwipedTagClosesItWithoutOpeningIt() {
+        show(AuthState.SignedIn)
+        openDrawer()
+        swipeOpen("home")
+
+        tagItem("home").performClick()
+        rule.waitForIdle()
+
+        rule.onAllNodesWithContentDescription(text(R.string.tag_rename)).assertCountEquals(0)
+        assertShowing(null)
+        assertDrawerOpen(true)
+    }
+
+    @Test
+    fun screenReadersGetRenameAndDeleteAsActionsOfTheTag() {
+        show(AuthState.SignedIn)
+        openDrawer()
+
+        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_delete))
+
+        rule.onNodeWithText(text(R.string.tag_delete_title, "home")).assertIsDisplayed()
+    }
+
+    @Test
+    fun renamingATagAsksForTheNameAndPassesItOn() {
+        show(AuthState.SignedIn)
+        openDrawer()
+        swipeOpen("home")
+
+        rule.onNodeWithContentDescription(text(R.string.tag_rename)).performClick()
+        rule.onNodeWithText(text(R.string.tag_rename_title)).assertIsDisplayed()
+        renameTo("house")
+
+        assertEquals(listOf("rename:home:house"), tagCalls)
+        rule.onAllNodesWithText(text(R.string.tag_rename_title)).assertCountEquals(0)
+    }
+
+    @Test
+    fun renamingTheTagBeingViewedMovesTheViewToTheNewName() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+        openDrawer()
+
+        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+        renameTo("house")
+
+        assertShowing("house")
+        pressBack()
+        assertDrawerOpen(false)
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun renamingToAnExistingTagAsksBeforeMergingIntoIt() {
+        show(AuthState.SignedIn)
+        openDrawer()
+        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+
+        renameTo("WORK")
+
+        assertTrue(tagCalls.isEmpty())
+        rule.onNodeWithText(text(R.string.tag_merge_title, "work")).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.tag_merge_confirm)).performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("rename:home:work"), tagCalls)
+    }
+
+    @Test
+    fun aNameThatIsEmptyOrUnchangedCannotBeSaved() {
+        show(AuthState.SignedIn)
+        openDrawer()
+        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+        val save = rule.onNode(hasText(text(R.string.tag_rename)) and hasClickAction() and !hasSetTextAction())
+
+        save.assertIsNotEnabled()
+        rule.onNode(hasSetTextAction()).performTextReplacement(" # ")
+        save.assertIsNotEnabled()
+    }
+
+    @Test
+    fun aRenameThatFailsKeepsTheDialogOpenAndSaysSo() {
+        tagChangesSucceed = false
+        show(AuthState.SignedIn)
+        openDrawer()
+        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+
+        renameTo("house")
+
+        rule.onNodeWithText(text(R.string.tag_change_failed)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.tag_rename_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun deletingATagAsksFirstAndCancelKeepsIt() {
+        show(AuthState.SignedIn)
+        openDrawer()
+        swipeOpen("home")
+
+        rule.onNodeWithContentDescription(text(R.string.tag_delete)).performClick()
+        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.waitForIdle()
+
+        assertTrue(tagCalls.isEmpty())
+    }
+
+    @Test
+    fun deletingTheTagBeingViewedGoesBackToAllNotes() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+        openDrawer()
+        swipeOpen("home")
+
+        rule.onNodeWithContentDescription(text(R.string.tag_delete)).performClick()
+        rule
+            .onNode(
+                hasText(text(R.string.tag_delete)) and hasClickAction() and !hasContentDescriptionPrefix(),
+            ).performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf("delete:home"), tagCalls)
+        assertShowing(null)
     }
 
     /** Any content description: drawer items only have one when they carry a count. */

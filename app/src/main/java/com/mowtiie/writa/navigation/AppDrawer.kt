@@ -18,11 +18,20 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -31,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.LocalDrawerState
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.feature.notes.ui.RevealAction
+import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 
 /** A place the drawer leads to. The first three are top-level: the drawer switches between them. */
 internal enum class Place(
@@ -63,12 +74,16 @@ internal sealed interface DrawerItem {
  * would fight the system Back gesture and the notes' own swipe. Once open, a swipe, Back or a tap outside closes it.
  * [selected] is the top-level place or tag view showing, or null on any other screen, where the drawer can't be used
  * at all. [data]'s tags are listed under their own heading, which is left out when there are none.
+ *
+ * Swiping a tag towards its start reveals Rename and Delete, as swiping a note does; screen readers get them as the
+ * tag's custom actions. [tagChanges] carries them out.
  */
 @Composable
 internal fun AppDrawer(
     drawerState: DrawerState,
     selected: DrawerItem?,
     data: DrawerData,
+    tagChanges: TagChanges,
     onSelect: (DrawerItem) -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -78,7 +93,7 @@ internal fun AppDrawer(
         gesturesEnabled = selected != null && showing,
         drawerContent = {
             ModalDrawerSheet(drawerState) {
-                DrawerItems(selected, data, onSelect)
+                DrawerItems(selected, data, tagChanges, drawerShowing = showing, onSelect = onSelect)
             }
         },
     ) {
@@ -90,8 +105,16 @@ internal fun AppDrawer(
 private fun DrawerItems(
     selected: DrawerItem?,
     data: DrawerData,
+    tagChanges: TagChanges,
+    drawerShowing: Boolean,
     onSelect: (DrawerItem) -> Unit,
 ) {
+    // At most one tag is swiped open, and none once the drawer closes.
+    var openTag by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(drawerShowing) { if (!drawerShowing) openTag = null }
+    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
         Text(
             text = stringResource(R.string.app_name),
@@ -112,18 +135,87 @@ private fun DrawerItems(
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp).semantics { heading() },
             )
             for (tag in data.tags) {
-                Item(
-                    label = tag.name,
-                    icon = R.drawable.ic_label,
-                    selected = (selected as? DrawerItem.Tagged)?.sameTag(tag.name) == true,
-                    onClick = { onSelect(DrawerItem.Tagged(tag.name)) },
-                    count = tag.count,
-                )
+                key(Tags.key(tag.name)) {
+                    TagItem(
+                        tag = tag,
+                        selected = (selected as? DrawerItem.Tagged)?.sameTag(tag.name) == true,
+                        closeRequested = openTag != tag.name,
+                        onOpened = { openTag = tag.name },
+                        onSelect = { onSelect(DrawerItem.Tagged(tag.name)) },
+                        onRename = {
+                            openTag = null
+                            renaming = tag.name
+                        },
+                        onDelete = {
+                            openTag = null
+                            deleting = tag.name
+                        },
+                    )
+                }
             }
             SectionDivider()
         }
         PlaceItem(Place.Settings, selected, onSelect)
         PlaceItem(Place.About, selected, onSelect)
+    }
+
+    renaming?.let { tag ->
+        RenameTagDialog(
+            tag = tag,
+            existing = data.tags.map { it.name },
+            onRename = { to -> tagChanges.rename(tag, to) },
+            onDismiss = { renaming = null },
+        )
+    }
+    deleting?.let { tag ->
+        DeleteTagDialog(tag = tag, onDelete = { tagChanges.delete(tag) }, onDismiss = { deleting = null })
+    }
+}
+
+/** A tag in the drawer: swiped towards its start it shows Rename and Delete; a tap while it's open closes it. */
+@Composable
+private fun TagItem(
+    tag: DrawerTag,
+    selected: Boolean,
+    closeRequested: Boolean,
+    onOpened: () -> Unit,
+    onSelect: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val rename = stringResource(R.string.tag_rename)
+    val delete = stringResource(R.string.tag_delete)
+    SwipeToReveal(
+        actions = listOf(RevealAction(rename, R.drawable.ic_edit, onRename)),
+        primary = RevealAction(delete, R.drawable.ic_delete, onDelete),
+        closeRequested = closeRequested,
+        onOpened = onOpened,
+        inPlace = true,
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+    ) { moved, close ->
+        Item(
+            label = tag.name,
+            icon = R.drawable.ic_label,
+            selected = selected,
+            onClick = { if (moved) close() else onSelect() },
+            count = tag.count,
+            moved = moved,
+            padded = false,
+            modifier =
+                Modifier.semantics {
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(rename) {
+                                onRename()
+                                true
+                            },
+                            CustomAccessibilityAction(delete) {
+                                onDelete()
+                                true
+                            },
+                        )
+                },
+        )
     }
 }
 
@@ -144,7 +236,10 @@ private fun PlaceItem(
     count = count,
 )
 
-/** A drawer item; a [count] above zero shows at its end and is read out with the label ("home, 5 notes"). */
+/**
+ * A drawer item; a [count] above zero shows at its end and is read out with the label ("home, 5 notes"). While
+ * [moved] by a swipe it gets a filled background, so the buttons behind it don't show through.
+ */
 @Composable
 private fun Item(
     label: String,
@@ -152,6 +247,9 @@ private fun Item(
     selected: Boolean,
     onClick: () -> Unit,
     count: Int? = null,
+    moved: Boolean = false,
+    padded: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     val shown = count?.takeIf { it > 0 }
     val description = shown?.let { pluralStringResource(R.plurals.drawer_item_with_count, it, label, it) }
@@ -161,9 +259,17 @@ private fun Item(
         badge = shown?.let { { Text(it.toString()) } },
         selected = selected,
         onClick = onClick,
+        colors =
+            if (moved) {
+                NavigationDrawerItemDefaults.colors(
+                    unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+            } else {
+                NavigationDrawerItemDefaults.colors()
+            },
         modifier =
-            Modifier
-                .padding(NavigationDrawerItemDefaults.ItemPadding)
+            modifier
+                .then(if (padded) Modifier.padding(NavigationDrawerItemDefaults.ItemPadding) else Modifier)
                 .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
     )
 }

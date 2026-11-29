@@ -19,6 +19,7 @@ import com.mowtiie.writa.feature.about.AboutDestination
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
 import com.mowtiie.writa.feature.editor.EditorDestination
+import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -60,6 +61,7 @@ fun WritaNavHost(
     login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
     drawerData: @Composable () -> DrawerData = { collectDrawerData() },
+    tagChanges: @Composable () -> TagChanges = { rememberTagChanges() },
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
@@ -87,6 +89,7 @@ fun WritaNavHost(
         drawerState = drawerState,
         selected = showing,
         data = drawerData(),
+        tagChanges = tagChanges().following(navController, showing),
         onSelect = { target ->
             scope.launch { drawerState.close() }
             if (!target.isShowing(showing)) navController.open(target)
@@ -122,6 +125,31 @@ fun WritaNavHost(
     }
     LaunchedEffect(authState) { navController.follow(authState) }
 }
+
+/**
+ * [TagChanges] that keep a tag view in step: renaming the tag shown moves the view to the new name, and deleting it
+ * goes back to all notes.
+ */
+private fun TagChanges.following(
+    navController: NavController,
+    showing: DrawerItem?,
+) = TagChanges(
+    rename = { from, to ->
+        rename(from, to).also { done ->
+            val name = Tags.clean(to)
+            if (done && name.isNotEmpty() && showing is DrawerItem.Tagged && showing.sameTag(from)) {
+                navController.navigate(TagRoute(name)) { popUpTo<NotesRoute>() }
+            }
+        }
+    },
+    delete = { tag ->
+        delete(tag).also { done ->
+            if (done && showing is DrawerItem.Tagged && showing.sameTag(tag)) {
+                navController.popBackStack<NotesRoute>(inclusive = false)
+            }
+        }
+    },
+)
 
 /** The top-level place or tag view this entry shows, or null for any other screen. */
 private fun NavBackStackEntry.drawerItem(): DrawerItem? =
