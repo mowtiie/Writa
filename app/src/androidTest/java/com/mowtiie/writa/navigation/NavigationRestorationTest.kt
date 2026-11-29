@@ -75,6 +75,7 @@ class NavigationRestorationTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
+                tagChanges = { TagChanges() },
                 notes = { navigation ->
                     Column {
                         Text("notes", Modifier.testTag("notes"))
@@ -106,6 +107,7 @@ class NavigationRestorationTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData(noteCount = 1, tags = listOf(DrawerTag("home", 1))) },
+                tagChanges = { TagChanges() },
                 notes = { navigation ->
                     val tag = viewModel<Probe>().handle.get<String>(TagRoute.TAG_KEY)
                     Column {
@@ -136,6 +138,7 @@ class NavigationRestorationTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
+                tagChanges = { TagChanges() },
                 notes = { navigation ->
                     Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }
                 },

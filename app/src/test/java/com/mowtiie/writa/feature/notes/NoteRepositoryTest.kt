@@ -515,6 +515,107 @@ class NoteRepositoryTest {
         assertNull(runBlocking { repository.restore(404) })
     }
 
+    // ---------------------------- renaming and deleting tags ----------------------------
+
+    private fun tagsOf(id: Long) = runBlocking { repository.get(id) }!!.tags
+
+    @Test
+    fun renamingATagChangesItOnEveryNoteThatHasItWhereverTheNoteIs() {
+        seedSynced(1, tags = listOf("home", "x"))
+        seedSynced(2, tags = listOf("Home"), archived = true)
+        seedSynced(3, tags = listOf("home"), deletedAt = "2026-11-02T00:00:00Z")
+        seedSynced(4, tags = listOf("work"))
+
+        val changed = runBlocking { repository.renameTag("home", "  #house ") }
+
+        assertEquals(3, changed)
+        assertEquals(listOf("house", "x"), tagsOf(1))
+        assertEquals(listOf("house"), tagsOf(2))
+        assertEquals(listOf("house"), tagsOf(3))
+        assertEquals(listOf("work"), tagsOf(4))
+    }
+
+    @Test
+    fun aRenamedTagIsUploadedAsATagChangeOncePerNoteAndKeepsTheEditedDate() {
+        seedSynced(1, tags = listOf("home"))
+        seedSynced(2, tags = listOf("home"))
+        seedSynced(3, tags = listOf("work"))
+
+        runBlocking { repository.renameTag("home", "house") }
+
+        val queued = pending()
+        assertEquals(setOf(1L, 2L), queued.map { it.note.id }.toSet())
+        assertEquals(2, queued.size)
+        assertEquals(DirtyMask.TAGS, raw(1)!!.dirtyMask)
+        assertEquals(0, raw(3)!!.dirtyMask)
+        assertEquals(T1, runBlocking { repository.get(1) }!!.updatedAt)
+    }
+
+    @Test
+    fun renamingToAnExistingTagMergesThemAndANoteWithBothKeepsOne() {
+        seedSynced(1, tags = listOf("home", "work"))
+        seedSynced(2, tags = listOf("home"))
+
+        runBlocking { repository.renameTag("home", "work") }
+
+        assertEquals(listOf("work"), tagsOf(1))
+        assertEquals(listOf("work"), tagsOf(2))
+    }
+
+    @Test
+    fun renamingOnlyTheCaseOfATagRespellsIt() {
+        seedSynced(1, tags = listOf("home"))
+
+        assertEquals(1, runBlocking { repository.renameTag("home", "Home") })
+        assertEquals(listOf("Home"), tagsOf(1))
+    }
+
+    @Test
+    fun renamingToNothingChangesNothing() {
+        seedSynced(1, tags = listOf("home"))
+
+        assertEquals(0, runBlocking { repository.renameTag("home", " # ") })
+        assertEquals(listOf("home"), tagsOf(1))
+        assertTrue(pending().isEmpty())
+    }
+
+    @Test
+    fun deletingATagRemovesItFromEveryNoteButKeepsTheNotes() {
+        seedSynced(1, tags = listOf("home", "x"))
+        seedSynced(2, tags = listOf("HOME"), archived = true)
+        seedSynced(3, tags = listOf("work"))
+
+        val changed = runBlocking { repository.deleteTag("home") }
+
+        assertEquals(2, changed)
+        assertEquals(listOf("x"), tagsOf(1))
+        assertEquals(emptyList<String>(), tagsOf(2))
+        assertEquals(listOf(1L, 3L), active().map { it.id }.sorted())
+        assertEquals(listOf(2L), archived().map { it.id })
+        assertEquals(DirtyMask.TAGS, raw(2)!!.dirtyMask)
+    }
+
+    @Test
+    fun aRenamedTagIsUploadedWithOneTagsOnlyRequestPerNote() {
+        seedSynced(1, tags = listOf("home"))
+        seedSynced(2, tags = listOf("home"))
+        server.enqueue(list(row(1, tags = "[\"house\"]")))
+        server.enqueue(list(row(2, tags = "[\"house\"]")))
+
+        runBlocking { repository.renameTag("home", "house") }
+        val requests = listOf(awaitRequest(), awaitRequest())
+
+        assertEquals(listOf("PATCH", "PATCH"), requests.map { it.method })
+        assertEquals(setOf("id=eq.1", "id=eq.2"), requests.map { it.requestUrl!!.query!!.substringBefore('&') }.toSet())
+        for (request in requests) {
+            val body = request.body.readUtf8()
+            assertTrue(body, body.contains("house"))
+            assertFalse(body, body.contains("title"))
+        }
+        runBlocking { withTimeout(WAIT_MS) { while (pending().isNotEmpty()) delay(POLL_MS) } }
+        assertEquals(2, server.requestCount)
+    }
+
     // ---------------------------- deleting and failed notes ----------------------------
 
     @Test

@@ -1,0 +1,165 @@
+package com.mowtiie.writa.navigation
+
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.feature.notes.Tags
+import kotlinx.coroutines.launch
+
+/**
+ * Renames [tag]. A name that another tag in [existing] already has (whatever its case) merges the two, after asking;
+ * the merged tag keeps that tag's spelling. The dialog stays open, saying so, if [onRename] couldn't write the change.
+ */
+@Composable
+internal fun RenameTagDialog(
+    tag: String,
+    existing: List<String>,
+    onRename: suspend (String) -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(tag, TextRange(0, tag.length)))
+    }
+    var merging by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val name = Tags.clean(field.text)
+
+    val run: (String) -> Unit = { target ->
+        busy = true
+        failed = false
+        scope.launch {
+            if (onRename(target)) {
+                onDismiss()
+            } else {
+                busy = false
+                failed = true
+            }
+        }
+    }
+    val submit = {
+        val other = existing.firstOrNull { Tags.key(it) == Tags.key(name) && Tags.key(it) != Tags.key(tag) }
+        if (other != null) merging = other else run(name)
+    }
+    val canSave = !busy && name.isNotEmpty() && name != tag
+
+    val target = merging
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.tag_merge_title, target)) },
+            text = {
+                DialogContent {
+                    Text(stringResource(R.string.tag_merge_message, tag, target))
+                    if (failed) FailedText()
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { run(target) },
+                    enabled = !busy,
+                ) { Text(stringResource(R.string.tag_merge_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        )
+        return
+    }
+
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tag_rename_title)) },
+        text = {
+            DialogContent {
+                OutlinedTextField(
+                    value = field,
+                    onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
+                    label = { Text(stringResource(R.string.tag_rename_label)) },
+                    prefix = { Text("#") },
+                    singleLine = true,
+                    enabled = !busy,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canSave) submit() }),
+                    modifier = Modifier.focusRequester(focus),
+                )
+                if (failed) FailedText()
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = submit, enabled = canSave) { Text(stringResource(R.string.tag_rename)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+    )
+}
+
+/** Asks before removing [tag] from every note; the notes stay. Stays open, saying so, if [onDelete] fails. */
+@Composable
+internal fun DeleteTagDialog(
+    tag: String,
+    onDelete: suspend () -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tag_delete_title, tag)) },
+        text = {
+            DialogContent {
+                Text(stringResource(R.string.tag_delete_message))
+                if (failed) FailedText()
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    busy = true
+                    failed = false
+                    scope.launch {
+                        if (onDelete()) {
+                            onDismiss()
+                        } else {
+                            busy = false
+                            failed = true
+                        }
+                    }
+                },
+                enabled = !busy,
+            ) { Text(stringResource(R.string.tag_delete), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+    )
+}
+
+@Composable
+private fun FailedText() {
+    Text(
+        stringResource(R.string.tag_change_failed),
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}

@@ -156,6 +156,46 @@ class NoteRepository
 
         suspend fun restore(id: Long): Note? = change(id) { it.copy(deletedAt = null) }
 
+        /**
+         * Renames [from] to [to] on every note that has it, archived and trashed ones included. If another tag already
+         * has that name the two merge, and a note with both keeps one. Each changed note uploads like an edit, and
+         * keeps its edited date. Returns how many notes changed; nothing happens if [to] cleans down to nothing.
+         */
+        suspend fun renameTag(
+            from: String,
+            to: String,
+        ): Int {
+            val target = Tags.clean(to)
+            if (target.isEmpty()) return 0
+            val key = Tags.key(from)
+            return retag { tags ->
+                if (tags.none { Tags.key(it) == key }) {
+                    tags
+                } else {
+                    Tags.normalize(
+                        tags.map {
+                            if (Tags.key(it) ==
+                                key
+                            ) {
+                                target
+                            } else {
+                                it
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        /** Removes [tag] from every note that has it; the notes themselves stay. Returns how many notes changed. */
+        suspend fun deleteTag(tag: String): Int {
+            val key = Tags.key(tag)
+            return retag { tags -> tags.filterNot { Tags.key(it) == key } }
+        }
+
+        private suspend fun retag(transform: (List<String>) -> List<String>): Int =
+            cache.retagAll(transform).also { if (it > 0) syncEngine.trigger() }
+
         /** Deletes a note for good: at once if the server never saw it, otherwise when the delete is uploaded. */
         suspend fun deletePermanently(id: Long): Boolean {
             val deleted = cache.deleteLocal(id)

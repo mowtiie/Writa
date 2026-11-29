@@ -19,6 +19,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.QueueDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -162,5 +163,36 @@ class DrawerViewModelTest {
             repository.moveToTrash(2)
 
             assertEquals(listOf("work" to 1), viewModel.awaitData { it.tags.size == 1 }.counts())
+        }
+
+    @Test
+    fun renamingATagShowsUpInTheDrawer() =
+        runTest {
+            seed(1, listOf("home"))
+            seed(2, listOf("home", "work"))
+            val viewModel = viewModel()
+            viewModel.awaitData { it.tags.size == 2 }
+
+            assertTrue(viewModel.rename("home", "house"))
+
+            assertEquals(
+                listOf("house" to 2, "work" to 1),
+                viewModel.awaitData { d -> d.tags.any { it.name == "house" } }.counts(),
+            )
+        }
+
+    @Test
+    fun deletingATagTakesItOutOfTheDrawerAndKeepsTheNotes() =
+        runTest {
+            seed(1, listOf("home"))
+            seed(2, listOf("work"))
+            val viewModel = viewModel()
+            viewModel.awaitData { it.tags.size == 2 }
+
+            assertTrue(viewModel.delete("home"))
+
+            val data = viewModel.awaitData { it.tags.size == 1 }
+            assertEquals(listOf("work" to 1), data.counts())
+            assertEquals(2, data.noteCount)
         }
 }

@@ -39,6 +39,16 @@
     <string name="drawer_settings">Settings</string>
     <string name="drawer_about">About</string>
     <string name="drawer_tags">Tags</string>
+    <string name="tag_rename">Rename</string>
+    <string name="tag_delete">Delete</string>
+    <string name="tag_rename_title">Rename tag</string>
+    <string name="tag_rename_label">Name</string>
+    <string name="tag_merge_title">Merge into #%1$s?</string>
+    <string name="tag_merge_message">Notes tagged #%1$s will be tagged #%2$s instead, and the two become one tag.</string>
+    <string name="tag_merge_confirm">Merge</string>
+    <string name="tag_delete_title">Delete #%1$s?</string>
+    <string name="tag_delete_message">The tag is removed from every note that has it, archived and trashed ones too. The notes themselves stay.</string>
+    <string name="tag_change_failed">Couldn\'t change the tag. Please try again.</string>
     <plurals name="drawer_item_with_count">
         <item quantity="one">%1$s, %2$d note</item>
         <item quantity="other">%1$s, %2$d notes</item>
