@@ -85,11 +85,15 @@ class SetupScreenTest {
     // ---------------------------- content ----------------------------
 
     @Test
-    fun theScreenExplainsWhatToEnter() {
+    fun theSheetIsJustAHeadingAndTheFields() {
         show()
 
-        rule.onNodeWithText(text(R.string.setup_title)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.setup_description)).assertIsDisplayed()
+        rule
+            .onNodeWithText(text(R.string.setup_title))
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        rule.onNodeWithText(text(R.string.setup_url_label)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.setup_key_label)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.setup_connect)).assertIsDisplayed()
     }
 
