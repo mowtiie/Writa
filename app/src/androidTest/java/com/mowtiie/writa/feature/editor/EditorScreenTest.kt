@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -77,8 +78,8 @@ class EditorScreenTest {
             onTagInputChange = { state = state.copy(tagInput = it) },
             onTagCommit = { calls += "commit" },
             onTagToggle = { calls += "toggle:$it" },
+            onTagPickerOpened = { calls += "pickerOpened" },
             onTagPickerClosed = { calls += "pickerClosed" },
-            onTagRemove = { calls += "remove:$it" },
             onSave = { calls += "save" },
             onArchiveToggle = { calls += "archive" },
             onTrash = { calls += "trash" },
@@ -108,12 +109,19 @@ class EditorScreenTest {
 
     private fun contentField() = rule.onAllNodes(isTextField)[1]
 
-    /** The tag picker's search, which exists only while the picker is open. */
-    private fun tagSearch() = rule.onAllNodes(isTextField)[2]
+    /** The tags page's search. The page takes the editor's place, so it's the only field while the page is open. */
+    private fun tagSearch() = rule.onAllNodes(isTextField)[0]
 
+    /** Opens the tags page from the menu. Opening it is set-up, so the calls it made are cleared. */
     private fun openTagPicker() {
-        rule.onNodeWithText(text(R.string.editor_add_tag)).performClick()
-        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+        rule.onNodeWithText(text(R.string.editor_menu_tags)).performClick()
+        rule
+            .onNodeWithText(
+                text(R.string.editor_tags_title),
+            ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        assertEquals(listOf("pickerOpened"), calls.takeLast(1))
+        calls.clear()
     }
 
     // ---------------------------- what is shown ----------------------------
@@ -126,7 +134,10 @@ class EditorScreenTest {
         rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(R.string.editor_menu_pin)).assertIsDisplayed()
         rule.onAllNodesWithContentDescription(text(R.string.editor_menu_delete)).assertCountEquals(0)
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+        // The menu is there for Tags, without Archive.
+        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+        rule.onNodeWithText(text(R.string.editor_menu_tags)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.editor_menu_archive)).assertCountEquals(0)
     }
 
     @Test
@@ -537,21 +548,43 @@ class EditorScreenTest {
     // ---------------------------- tags ----------------------------
 
     @Test
-    fun eachTagIsAChipThatRemovesItself() {
+    fun theNotesTagsShowAsALineThatOpensTheTagsPage() {
         show(EditorUiState(draft = NoteDraft(tags = listOf("home", "work"))))
 
-        rule.onNodeWithText("home").assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.editor_remove_tag, "work")).performClick()
+        rule.onNodeWithText("#home  #work").performClick()
 
-        assertEquals(listOf("remove:work"), calls)
+        assertEquals(listOf("pickerOpened"), calls)
+        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
     }
 
     @Test
-    fun theTagsTakeOneRowWithAnAddTagChipAndNoField() {
+    fun withoutTagsTheEditorHasJustTheTitleAndTheContent() {
         show()
 
-        rule.onNodeWithText(text(R.string.editor_add_tag)).assertIsDisplayed()
         rule.onAllNodes(isTextField).assertCountEquals(2)
+        rule.onAllNodesWithText("#", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun theFieldsAreLabelledForScreenReaders() {
+        show()
+
+        titleField().assert(hasContentDescription(text(R.string.editor_hint_title)))
+        contentField().assert(hasContentDescription(text(R.string.editor_hint_content)))
+    }
+
+    @Test
+    fun theContentKeepsItsUndoHistoryAcrossTheTagsPage() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy"), contentSelection = TextRange(3)))
+        contentField().performTextInput(" milk")
+        rule.waitForIdle()
+
+        openTagPicker()
+        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.editor_undo)).performClick()
+        rule.waitForIdle()
+
+        assertEquals("Buy", state.draft.content)
     }
 
     @Test
@@ -610,14 +643,16 @@ class EditorScreenTest {
     }
 
     @Test
-    fun doneClosesThePickerAndDropsItsSearch() {
+    fun theBackArrowClosesTheTagsPageAndDropsItsSearch() {
         show()
         openTagPicker()
 
-        rule.onNodeWithText(text(R.string.editor_tags_done)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
 
-        rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls.contains("pickerClosed") }
-        rule.onAllNodesWithText(text(R.string.editor_tags_title)).assertCountEquals(0)
+        assertTrue(calls.contains("pickerClosed"))
+        rule.onNodeWithText(text(R.string.editor_title_new)).assertIsDisplayed()
+        // Leaving the tags page doesn't leave the note.
+        assertTrue("close" !in calls)
     }
 
     private fun text(

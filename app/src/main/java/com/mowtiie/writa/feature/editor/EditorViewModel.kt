@@ -139,7 +139,7 @@ class EditorViewModel
             }
         }
 
-        fun onTagRemove(tag: String) =
+        private fun onTagRemove(tag: String) =
             edit {
                 val key = Tags.key(tag)
                 it.copy(

@@ -341,7 +341,8 @@ class EditorViewModelTest {
             assertEquals("eleventh", viewModel.state.value.tagInput)
             assertTrue(viewModel.state.value.tagLimitReached)
 
-            viewModel.onTagRemove("t0")
+            // Unticking a tag on the tags page makes room again.
+            viewModel.onTagToggle("t0")
             assertFalse(viewModel.state.value.tagLimitReached)
         }
 

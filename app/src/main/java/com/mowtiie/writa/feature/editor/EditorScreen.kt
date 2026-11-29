@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.editor
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +28,10 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.UndoState
@@ -43,6 +46,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -60,6 +64,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -75,11 +80,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
@@ -87,6 +94,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -125,7 +133,6 @@ class EditorActions(
     val onTagToggle: (String) -> Unit = {},
     val onTagPickerOpened: () -> Unit = {},
     val onTagPickerClosed: () -> Unit = {},
-    val onTagRemove: (String) -> Unit = {},
     val onSave: () -> Unit = {},
     val onArchiveToggle: () -> Unit = {},
     val onTrash: () -> Unit = {},
@@ -152,7 +159,6 @@ fun EditorDestination(
                 onTagToggle = viewModel::onTagToggle,
                 onTagPickerOpened = viewModel::onTagPickerOpened,
                 onTagPickerClosed = viewModel::onTagPickerClosed,
-                onTagRemove = viewModel::onTagRemove,
                 onSave = viewModel::onSave,
                 onArchiveToggle = viewModel::onArchiveToggle,
                 onTrash = viewModel::onTrash,
@@ -187,39 +193,29 @@ fun EditorScreen(
 
     var showDiscard by rememberSaveable { mutableStateOf(false) }
     var showTrash by rememberSaveable { mutableStateOf(false) }
+    var tagsOpen by rememberSaveable { mutableStateOf(false) }
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
-    BackHandler(onBack = requestClose)
+    BackHandler(enabled = !tagsOpen, onBack = requestClose)
+    val openTags = {
+        actions.onTagPickerOpened()
+        tagsOpen = true
+    }
 
-    Scaffold(
-        topBar = {
-            EditorTopBar(
-                state = state,
-                actions = actions,
-                onNavigateUp = requestClose,
-                onTrash = { showTrash = true },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHost, Modifier.navigationBarsPadding()) },
-        containerColor = MaterialTheme.colorScheme.background,
-        // The pages reach the bottom edge: the format toolbar's colour runs behind the navigation bar, and each page
-        // keeps its own content clear of it.
-        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-    ) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-            when (state.load) {
-                EditorLoad.Loading -> {
-                    LoadingNote()
-                }
+    val ready = state.load == EditorLoad.Ready
+    // Held here rather than in the pages, so the text and its undo history survive a visit to the tags page.
+    val content = if (ready) rememberContentField(state, actions) else null
 
-                EditorLoad.Unavailable -> {
-                    UnavailableNote()
-                }
-
-                EditorLoad.Ready -> {
-                    EditorPages(state, actions)
-                }
-            }
-        }
+    if (tagsOpen && ready) {
+        TagsPage(
+            state = state,
+            actions = actions,
+            onClose = {
+                tagsOpen = false
+                actions.onTagPickerClosed()
+            },
+        )
+    } else {
+        EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
     }
 
     if (showDiscard) {
@@ -258,11 +254,57 @@ fun EditorScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun EditorScaffold(
+    state: EditorUiState,
+    actions: EditorActions,
+    content: TextFieldState?,
+    snackbarHost: SnackbarHostState,
+    onNavigateUp: () -> Unit,
+    onTrash: () -> Unit,
+    onOpenTags: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            EditorTopBar(
+                state = state,
+                actions = actions,
+                onNavigateUp = onNavigateUp,
+                onTrash = onTrash,
+                onOpenTags = onOpenTags,
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHost, Modifier.navigationBarsPadding()) },
+        containerColor = MaterialTheme.colorScheme.background,
+        // The pages reach the bottom edge: the format toolbar's colour runs behind the navigation bar, and each page
+        // keeps its own content clear of it.
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+    ) { padding ->
+        Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
+            when (state.load) {
+                EditorLoad.Loading -> {
+                    LoadingNote()
+                }
+
+                EditorLoad.Unavailable -> {
+                    UnavailableNote()
+                }
+
+                EditorLoad.Ready -> {
+                    if (content != null) EditorPages(state, actions, content, onOpenTags)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun EditorTopBar(
     state: EditorUiState,
     actions: EditorActions,
     onNavigateUp: () -> Unit,
     onTrash: () -> Unit,
+    onOpenTags: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val editable = state.load == EditorLoad.Ready
@@ -303,18 +345,22 @@ private fun EditorTopBar(
                         contentDescription = stringResource(R.string.editor_menu_delete),
                     )
                 }
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            }
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.notes_menu_more))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.editor_menu_tags)) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenTags()
+                    },
+                )
+                // Only a saved note can be archived.
+                if (!state.isNew) {
                     DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    archiveToggleLabel(state.archived),
-                                ),
-                            )
-                        },
+                        text = { Text(stringResource(archiveToggleLabel(state.archived))) },
                         enabled = !state.isSaving,
                         onClick = {
                             menuOpen = false
@@ -341,11 +387,12 @@ private fun EditorTopBar(
 private fun EditorPages(
     state: EditorUiState,
     actions: EditorActions,
+    content: TextFieldState,
+    onOpenTags: () -> Unit,
 ) {
-    val content = rememberContentField(state, actions)
     if (!LocalRenderMarkdown.current) {
         // Plain text: just the fields, as before Markdown support.
-        WithoutPersonalizedLearning { WritePage(state, actions, content, markdown = false) }
+        WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags, markdown = false) }
         return
     }
     val pager = rememberPagerState(initialPage = state.mode.ordinal) { EditorMode.entries.size }
@@ -366,7 +413,7 @@ private fun EditorPages(
         )
         HorizontalPager(pager, Modifier.weight(1f).testTag("editor_pages"), key = { it }) { page ->
             when (EditorMode.entries[page]) {
-                EditorMode.Write -> WithoutPersonalizedLearning { WritePage(state, actions, content) }
+                EditorMode.Write -> WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
                 EditorMode.Preview -> NotePreview(state, content)
             }
         }
@@ -416,6 +463,7 @@ private fun WritePage(
     state: EditorUiState,
     actions: EditorActions,
     content: TextFieldState,
+    onOpenTags: () -> Unit,
     markdown: Boolean = true,
 ) {
     val titleFocus = remember { FocusRequester() }
@@ -433,33 +481,18 @@ private fun WritePage(
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
-            OutlinedTextField(
-                value = state.draft.title,
-                onValueChange = actions.onTitleChange,
-                label = { Text(stringResource(R.string.editor_hint_title)) },
-                isError = titleError != null,
-                supportingText = titleError?.let { { Text(it) } },
-                maxLines = TITLE_MAX_LINES,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .focusRequester(titleFocus)
-                        .semantics { titleError?.let { error(it) } },
+            TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
+            if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
+            // The one line on the page: it parts the note's title and tags from its text.
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 16.dp),
             )
-            // Chips keep a 48dp touch target, 8dp beyond their outline on each side, and an outlined field keeps 8dp
-            // above its border for the floating label. So the tags sit 16dp from both fields with 8dp of padding above
-            // them and none below.
-            TagRow(state, actions, Modifier.padding(top = 8.dp))
-            OutlinedTextField(
-                state = content,
-                label = { Text(stringResource(R.string.editor_hint_content)) },
-                inputTransformation = if (markdown) ListContinuationInput else null,
-                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            ContentField(
+                content = content,
+                markdown = markdown,
                 modifier =
                     Modifier
-                        .fillMaxWidth()
                         .focusRequester(contentFocus)
                         .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
             )
@@ -506,6 +539,110 @@ private fun WritePage(
             )
         }
     }
+}
+
+/**
+ * The note's title, without a box: large serif type, as Preview and the notes list set it, with a placeholder until
+ * something is typed. Screen readers hear "Title" as its label. A missing title shows below it and as a semantic error.
+ */
+@Composable
+private fun TitleField(
+    title: String,
+    onTitleChange: (String) -> Unit,
+    error: String?,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.editor_hint_title)
+    val style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif)
+    BasicTextField(
+        value = title,
+        onValueChange = onTitleChange,
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        maxLines = TITLE_MAX_LINES,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    error?.let { error(it) }
+                },
+        decorationBox = { innerTextField ->
+            Box {
+                if (title.isEmpty()) Placeholder(label, style)
+                innerTextField()
+            }
+        },
+    )
+    if (error != null) {
+        Text(
+            text = error,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/** The note's text, without a box: body type with a placeholder until something is typed, labelled "Content". */
+@Composable
+private fun ContentField(
+    content: TextFieldState,
+    markdown: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.editor_hint_content)
+    val placeholder = stringResource(R.string.editor_content_placeholder)
+    val style = MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        state = content,
+        inputTransformation = if (markdown) ListContinuationInput else null,
+        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
+        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+        decorator =
+            TextFieldDecorator { innerTextField ->
+                Box {
+                    if (content.text.isEmpty()) Placeholder(placeholder, style)
+                    innerTextField()
+                }
+            },
+    )
+}
+
+/** What an empty field is for, in its own type but quieter. Not read out: the field's label says it already. */
+@Composable
+private fun Placeholder(
+    text: String,
+    style: TextStyle,
+) {
+    Text(
+        text = text,
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clearAndSetSemantics {},
+    )
+}
+
+/** The note's tags as a quiet line under the title, as Preview shows them. A tap opens the tags page. */
+@Composable
+private fun TagLine(
+    tags: List<String>,
+    onOpenTags: () -> Unit,
+) {
+    Text(
+        text = tags.joinToString("  ") { "#$it" },
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        // A 48dp touch target, which also spaces the line from the title.
+        modifier =
+            Modifier
+                .minimumInteractiveComponentSize()
+                .clickable(onClickLabel = stringResource(R.string.editor_menu_tags), onClick = onOpenTags),
+    )
 }
 
 /**
