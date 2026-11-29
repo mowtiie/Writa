@@ -15,6 +15,8 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -38,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.DrawerButton
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,7 +56,9 @@ class WritaNavHostTest {
     private fun text(id: Int) = context.getString(id)
 
     private var authState by mutableStateOf<AuthState?>(null)
-    private var tags by mutableStateOf(listOf("home", "work"))
+    private var drawer by mutableStateOf(
+        DrawerData(noteCount = 3, tags = listOf(DrawerTag("home", 2), DrawerTag("work", 1))),
+    )
 
     /** Stands in for the list's ViewModel, which reads the tag view's tag from its saved state. */
     class TagProbe(
@@ -70,7 +76,7 @@ class WritaNavHostTest {
                         Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
                     }
                 },
-                tags = { tags },
+                drawerData = { drawer },
                 notes = { navigation ->
                     val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
                     FlowRow {
@@ -477,7 +483,7 @@ class WritaNavHostTest {
             inputMode = LocalInputModeManager.current
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                tags = { emptyList() },
+                drawerData = { DrawerData() },
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
         }
@@ -519,7 +525,7 @@ class WritaNavHostTest {
 
     @Test
     fun withoutTagsTheDrawerHasNoTagsSection() {
-        tags = emptyList()
+        drawer = DrawerData()
         show(AuthState.SignedIn)
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
@@ -573,7 +579,7 @@ class WritaNavHostTest {
         show(AuthState.SignedIn)
         goToTag("home")
 
-        rule.runOnUiThread { tags = listOf("work") }
+        rule.runOnUiThread { drawer = DrawerData(noteCount = 1, tags = listOf(DrawerTag("work", 1))) }
         rule.waitForIdle()
 
         assertShowing("home")
@@ -624,6 +630,63 @@ class WritaNavHostTest {
 
         rule.onNodeWithTag(STARTS_WITH).assertTextEquals("starts:untagged")
     }
+
+    // ---------------------------- counts ----------------------------
+
+    private fun countText(
+        label: String,
+        count: Int,
+    ) = context.resources.getQuantityString(R.plurals.drawer_item_with_count, count, label, count)
+
+    @Test
+    fun notesAndEachTagShowTheirCountAndAreReadWithIt() {
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 3)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(countText("home", 2)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(countText("work", 1)).assertIsDisplayed()
+        assertEquals("work, 1 note", countText("work", 1))
+        rule.onNodeWithText("3").assertIsDisplayed()
+    }
+
+    @Test
+    fun theArchiveAndTheTrashHaveNoCount() {
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onNode(hasText(text(R.string.drawer_archive)) and hasContentDescriptionPrefix()).assertDoesNotExist()
+        rule.onNode(hasText(text(R.string.drawer_trash)) and hasContentDescriptionPrefix()).assertDoesNotExist()
+    }
+
+    @Test
+    fun noNotesShowsNoCount() {
+        drawer = DrawerData()
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onNode(hasText(text(R.string.drawer_notes)) and hasContentDescriptionPrefix()).assertDoesNotExist()
+        rule.onAllNodesWithText("0").assertCountEquals(0)
+    }
+
+    @Test
+    fun countsFollowTheNotes() {
+        show(AuthState.SignedIn)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.runOnUiThread { drawer = DrawerData(noteCount = 4, tags = listOf(DrawerTag("home", 3))) }
+        rule.waitForIdle()
+
+        rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 4)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(countText("home", 3)).assertIsDisplayed()
+        rule.onAllNodesWithText("work").assertCountEquals(0)
+    }
+
+    /** Any content description: drawer items only have one when they carry a count. */
+    private fun hasContentDescriptionPrefix() = SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
 
     private companion object {
         const val STARTS_WITH = "starts-with"
