@@ -232,6 +232,86 @@ class MarkdownEditingTest {
         assertEquals("> - «milk\n> - eggs»", format(FormatAction.Quote, "- «milk\n- eggs»"))
     }
 
+    // ---------------------------- indent ----------------------------
+
+    @Test
+    fun indentNestsAnItemUnderTheOneAboveAtItsTextColumn() {
+        assertEquals("- milk\n  - eg|gs", format(FormatAction.Indent, "- milk\n- eg|gs"))
+        assertEquals("1. milk\n   1. eg|gs", format(FormatAction.Indent, "1. milk\n1. eg|gs"))
+        assertEquals("10. milk\n    1. eg|gs", format(FormatAction.Indent, "10. milk\n1. eg|gs"))
+        assertEquals("- [ ] milk\n  - [ ] eg|gs", format(FormatAction.Indent, "- [ ] milk\n- [ ] eg|gs"))
+    }
+
+    @Test
+    fun indentLooksPastNestedItemsForTheItemAtTheSameLevel() {
+        assertEquals("- a\n  - b\n  - c|", format(FormatAction.Indent, "- a\n  - b\n- c|"))
+        assertEquals("- a\n  - b\n    - c|", format(FormatAction.Indent, "- a\n  - b\n  - c|"))
+    }
+
+    @Test
+    fun indentWithNoItemAboveMovesTwoSpaces() {
+        assertEquals("  - mi|lk", format(FormatAction.Indent, "- mi|lk"))
+        assertEquals("text\n  - mi|lk", format(FormatAction.Indent, "text\n- mi|lk"))
+    }
+
+    @Test
+    fun indentMovesEveryTouchedItemByTheSameAmountAndSkipsOtherLines() {
+        assertEquals(
+            "- a\n  - «b\n    - c\n  text»",
+            format(FormatAction.Indent, "- a\n- «b\n  - c\n  text»"),
+        )
+    }
+
+    @Test
+    fun indentAwayFromAListDoesNothing() {
+        val edit = MarkdownFormatting.apply(FormatAction.Indent, "plain text", 3, 3)
+
+        assertEquals(TextEdit(3, 3, "", 3, 3), edit)
+    }
+
+    @Test
+    fun outdentMovesBackToTheParentsColumn() {
+        assertEquals("- a\n- b|", format(FormatAction.Outdent, "- a\n  - b|"))
+        assertEquals("- a\n  - b\n  - c|", format(FormatAction.Outdent, "- a\n  - b\n    - c|"))
+        assertEquals("- mi|lk", format(FormatAction.Outdent, "  - mi|lk"))
+    }
+
+    @Test
+    fun outdentAtTheMarginDoesNothing() {
+        val edit = MarkdownFormatting.apply(FormatAction.Outdent, "- milk", 2, 2)
+
+        assertEquals(TextEdit(2, 2, "", 2, 2), edit)
+    }
+
+    @Test
+    fun outdentStopsAtTheMarginForDeeperLinesToo() {
+        assertEquals("- «a\n- b»", format(FormatAction.Outdent, "  - «a\n- b»"))
+    }
+
+    @Test
+    fun tabsInIndentationCountAsFourColumnsAndBecomeSpacesOnMovedLines() {
+        // `\t  - c` sits at column 6, under `\t- b` at column 4; only the moved line is rewritten.
+        assertEquals("- a\n\t- b\n    - c|", format(FormatAction.Outdent, "- a\n\t- b\n\t  - c|"))
+    }
+
+    @Test
+    fun aCursorBeforeTheMarkerMovesWithTheText() {
+        assertEquals("- a\n  |- b", format(FormatAction.Indent, "- a\n|- b"))
+    }
+
+    @Test
+    fun aCursorInTheIndentationStaysInIt() {
+        assertEquals("- a\n  - b\n  |- c", format(FormatAction.Outdent, "- a\n  - b\n  |  - c"))
+    }
+
+    @Test
+    fun canIndentAndOutdentFollowTheTouchedLines() {
+        assertEquals(true, MarkdownFormatting.canIndent("- a", 1, 1))
+        assertEquals(false, MarkdownFormatting.canIndent("plain", 1, 1))
+        assertEquals(false, MarkdownFormatting.canOutdent("- a", 1, 1))
+        assertEquals(true, MarkdownFormatting.canOutdent("- a\n  - b", 0, 9))
+    }
+
     @Test
     fun outOfRangeSelectionsAreClamped() {
         val edit = MarkdownFormatting.apply(FormatAction.Bold, "abc", 10, 20)

@@ -14,7 +14,20 @@ data class TextEdit(
 )
 
 /** What the formatting toolbar can do. */
-enum class FormatAction { Bold, Italic, Strikethrough, Code, Link, Heading, BulletList, NumberedList, Checklist, Quote }
+enum class FormatAction {
+    Bold,
+    Italic,
+    Strikethrough,
+    Code,
+    Link,
+    Heading,
+    BulletList,
+    NumberedList,
+    Checklist,
+    Indent,
+    Outdent,
+    Quote,
+}
 
 /**
  * The formatting toolbar's actions on plain text. Inline actions wrap the selection, or insert an empty pair with the
@@ -36,6 +49,13 @@ object MarkdownFormatting {
     private val checklistItem = Regex("^[-*+][ \t]+\\[[ xX]][ \t]+")
     private val quote = Regex("^>[ \t]?")
     private val never = Regex("(?!)")
+
+    /** A list item line: its indentation, marker and the gap after the marker. */
+    private val listItem = Regex("^([ \t]*)([-*+]|\\d{1,9}[.)])([ \t]+)")
+
+    /** How far Indent moves an item with no item above it to nest under. */
+    private const val DEFAULT_INDENT = 2
+    private const val TAB_WIDTH = 4
 
     /** The Heading button cycles through levels 1 to this; deeper ones are typed by hand. */
     private const val MAX_CYCLED_HEADING = 3
@@ -100,11 +120,151 @@ object MarkdownFormatting {
                 toggleLines(text, start, end, existing = checklistItem, replaces = listMarker) { "- [ ] " }
             }
 
+            FormatAction.Indent -> {
+                shiftList(text, start, end, inward = true)
+            }
+
+            FormatAction.Outdent -> {
+                shiftList(text, start, end, inward = false)
+            }
+
             FormatAction.Quote -> {
                 // A list marker stays: `> - item` is a list inside the quote.
                 toggleLines(text, start, end, existing = quote, replaces = null, blank = ">") { "> " }
             }
         }
+    }
+
+    /** Whether Indent would do anything: the selection touches a list item. */
+    fun canIndent(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+    ): Boolean = touchedLines(text, selectionStart, selectionEnd).any { listItem.find(it) != null }
+
+    /** Whether Outdent would do anything: the selection touches an indented list item. */
+    fun canOutdent(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+    ): Boolean =
+        touchedLines(text, selectionStart, selectionEnd).any { line ->
+            listItem.find(line)?.let { column(it.groupValues[1]) > 0 } == true
+        }
+
+    /**
+     * Moves the touched list items in or out a level; other lines are left alone, because indenting a paragraph by
+     * four spaces would turn it into a code block. The first touched item decides how far:
+     * - in: under the item above it at the same level, at that item's text column (2 spaces under `- `, 3 under
+     *   `1. `), or 2 spaces when there is none;
+     * - out: back to the column of the item it's nested in, or to the margin.
+     *
+     * Every touched item moves by the same amount, so items nested under them keep their place. Indentation on a
+     * moved line is rewritten as spaces.
+     */
+    private fun shiftList(
+        text: CharSequence,
+        start: Int,
+        end: Int,
+        inward: Boolean,
+    ): TextEdit {
+        val unchanged = TextEdit(start, start, "", start, end)
+        val blockStart = lineStart(text, start)
+        val blockEnd = lineEnd(text, end)
+        val lines = text.subSequence(blockStart, blockEnd).split('\n')
+        val firstIndex = lines.indexOfFirst { listItem.find(it) != null }
+        if (firstIndex < 0) return unchanged
+        val firstItem = listItem.find(lines[firstIndex])!!
+        val from = column(firstItem.groupValues[1])
+        val firstLineStart = blockStart + lines.take(firstIndex).sumOf { it.length + 1 }
+        val to =
+            if (inward) {
+                // The previous item at the same level; an item further out ends the search, as it's the parent.
+                itemAbove(text, firstLineStart) { it <= from }
+                    ?.takeIf { it.column == from }
+                    ?.let { it.column + it.markerWidth } ?: (from + DEFAULT_INDENT)
+            } else {
+                if (from == 0) return unchanged
+                itemAbove(text, firstLineStart) { it < from }?.column ?: 0
+            }
+        val shift = to - from
+
+        val out = StringBuilder()
+        var oldOffset = blockStart
+        var newOffset = blockStart
+        var newStart = -1
+        var newEnd = -1
+        for ((index, line) in lines.withIndex()) {
+            if (index > 0) out.append('\n')
+            val item = listItem.find(line)
+            val oldIndent = item?.groupValues?.get(1)?.length ?: 0
+            val newIndent = if (item == null) 0 else maxOf(0, column(item.groupValues[1]) + shift)
+            if (item == null) {
+                out.append(line)
+            } else {
+                out.append(" ".repeat(newIndent)).append(line, oldIndent, line.length)
+            }
+            val added = if (item == null) 0 else newIndent - oldIndent
+
+            // A position in the indentation stays in it; one after it moves with the text.
+            fun map(position: Int): Int =
+                when {
+                    position < oldOffset || position > oldOffset + line.length -> -1
+                    position - oldOffset < oldIndent -> newOffset + minOf(position - oldOffset, newIndent)
+                    else -> newOffset + (position - oldOffset) + added
+                }
+            if (newStart < 0) newStart = map(start)
+            if (newEnd < 0) newEnd = map(end)
+            oldOffset += line.length + 1
+            newOffset += line.length + added + 1
+        }
+        return TextEdit(blockStart, blockEnd, out.toString(), newStart, newEnd)
+    }
+
+    private class ListItemAbove(
+        val column: Int,
+        val markerWidth: Int,
+    )
+
+    /**
+     * The nearest list item above the line starting at [lineStart] whose column passes [accept], skipping blank lines,
+     * other text, and items that don't pass.
+     */
+    private fun itemAbove(
+        text: CharSequence,
+        lineStart: Int,
+        accept: (column: Int) -> Boolean,
+    ): ListItemAbove? {
+        var end = lineStart - 1
+        while (end >= 0) {
+            val start = lineStart(text, end)
+            val item = listItem.find(text.subSequence(start, end))
+            if (item != null) {
+                val column = column(item.groupValues[1])
+                if (accept(
+                        column,
+                    )
+                ) {
+                    return ListItemAbove(column, item.groupValues[2].length + item.groupValues[3].length)
+                }
+            }
+            end = start - 1
+        }
+        return null
+    }
+
+    /** How far whitespace reaches, with tabs stopping every four columns as Markdown counts them. */
+    private fun column(whitespace: String): Int =
+        whitespace.fold(0) { column, char -> if (char == '\t') column + TAB_WIDTH - column % TAB_WIDTH else column + 1 }
+
+    private fun touchedLines(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+    ): List<CharSequence> {
+        val start = minOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val end = maxOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        return text.subSequence(lineStart(text, start), lineEnd(text, end)).split('\n')
     }
 
     /**

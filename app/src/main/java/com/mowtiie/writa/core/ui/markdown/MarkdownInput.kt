@@ -4,6 +4,16 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 
 /** Continues or ends a list when a single line break is typed. Pastes and other edits pass through untouched. */
@@ -22,11 +32,39 @@ object ListContinuationInput : InputTransformation {
     }
 }
 
-/** Applies a formatting toolbar action to the field's text and selection, as one undoable change. */
+/**
+ * Applies a formatting toolbar action to the field's text and selection, as one undoable change. An action with nothing
+ * to act on (Indent away from a list) leaves the field alone, so it adds no empty step to undo.
+ */
 fun TextFieldState.format(action: FormatAction) {
     val edit = MarkdownFormatting.apply(action, text, selection.start, selection.end)
+    if (edit.replacement.isEmpty() && edit.start == edit.end) return
     edit { apply(edit) }
 }
+
+/**
+ * Tab and Shift+Tab on a hardware keyboard indent and outdent the list items under the selection. Anywhere else the
+ * keys keep their usual meaning, so keyboard users can still leave the field.
+ */
+fun Modifier.listIndentKeys(state: TextFieldState): Modifier =
+    onPreviewKeyEvent { event ->
+        if (event.key != Key.Tab || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) {
+            return@onPreviewKeyEvent false
+        }
+        val start = state.selection.start
+        val end = state.selection.end
+        val action = if (event.isShiftPressed) FormatAction.Outdent else FormatAction.Indent
+        val applies =
+            if (action == FormatAction.Indent) {
+                MarkdownFormatting.canIndent(state.text, start, end)
+            } else {
+                MarkdownFormatting.canOutdent(state.text, start, end)
+            }
+        if (!applies) return@onPreviewKeyEvent false
+        // Act on the press; swallow the release too, so nothing else sees half of the key.
+        if (event.type == KeyEventType.KeyDown) state.format(action)
+        true
+    }
 
 /**
  * Flips the checkbox whose `[` is at [offset], replacing only the character between its brackets as one undoable
