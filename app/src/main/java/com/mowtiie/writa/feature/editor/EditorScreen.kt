@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.UndoState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -486,6 +488,13 @@ private fun WritePage(
                     contentFocus.requestFocus()
                 },
                 headingLevel = headingLevel,
+                fixed = {
+                    // `undoState` is still experimental in foundation 1.13; `UndoState` itself is stable.
+                    @OptIn(ExperimentalFoundationApi::class)
+                    val history = content.undoState
+                    UndoRedoButtons(history, afterChange = { contentFocus.requestFocus() })
+                    ToolbarDivider()
+                },
                 enabled = { button ->
                     when (button) {
                         FormatButton.Indent -> canIndent
@@ -544,6 +553,36 @@ private fun FormatToolbar(
                 }
             }
         }
+    }
+}
+
+/**
+ * Undo and redo for the content field: typing, toolbar actions and ticked checkboxes, each toolbar action as its own
+ * step. The history covers the content only and starts empty each time the editor opens. Each button is disabled when
+ * there's nothing to undo or redo.
+ */
+@Composable
+private fun UndoRedoButtons(
+    history: UndoState,
+    afterChange: () -> Unit,
+) {
+    IconButton(
+        onClick = {
+            history.undo()
+            afterChange()
+        },
+        enabled = history.canUndo,
+    ) {
+        Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.editor_undo))
+    }
+    IconButton(
+        onClick = {
+            history.redo()
+            afterChange()
+        },
+        enabled = history.canRedo,
+    ) {
+        Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.editor_redo))
     }
 }
 
