@@ -22,7 +22,7 @@ data class ArchiveUiState(
     val actionFailed: Boolean = false,
 )
 
-/** The archived notes, which follow the local database. A note can be unarchived or moved to the trash from here. */
+/** The archived notes, which follow the local database. Notes can be unarchived or moved to the trash from here. */
 @HiltViewModel
 class ArchiveViewModel
     @Inject
@@ -36,9 +36,9 @@ class ArchiveViewModel
                 ArchiveUiState(notes, isLoaded = true, actionFailed = failed)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ArchiveUiState())
 
-        fun onUnarchive(id: Long) = change { repository.setArchived(id, false) != null }
+        fun onUnarchive(ids: List<Long>) = change { repository.setArchived(ids, false) > 0 }
 
-        fun onMoveToTrash(id: Long) = change { repository.moveToTrash(id) != null }
+        fun onMoveToTrash(ids: List<Long>) = change { repository.moveToTrash(ids) > 0 }
 
         fun onMessageShown() = actionFailed.update { false }
 

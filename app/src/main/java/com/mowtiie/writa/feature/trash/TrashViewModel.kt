@@ -24,7 +24,7 @@ data class TrashUiState(
 
 /**
  * The notes in the trash, most recently trashed first. Nothing is removed automatically: a note leaves the trash
- * when the user restores it or deletes it for good, one at a time or all at once.
+ * when the user restores it or deletes it for good, a few at a time or all at once.
  */
 @HiltViewModel
 class TrashViewModel
@@ -39,9 +39,9 @@ class TrashViewModel
                 TrashUiState(notes.sortedByDescending { it.deletedAt }, isLoaded = true, actionFailed = failed)
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrashUiState())
 
-        fun onRestore(id: Long) = change { repository.restore(id) != null }
+        fun onRestore(ids: List<Long>) = change { repository.restore(ids) > 0 }
 
-        fun onDeleteForever(id: Long) = change { repository.deletePermanently(id) }
+        fun onDeleteForever(ids: List<Long>) = change { repository.deletePermanently(ids) == ids.distinct().size }
 
         fun onEmptyTrash() = change { repository.emptyTrash() }
 

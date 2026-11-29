@@ -1,10 +1,5 @@
 package com.mowtiie.writa.feature.notes.list
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -114,10 +109,14 @@ import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
+import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteListItem
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
+import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
+import com.mowtiie.writa.feature.notes.ui.copyNote
+import com.mowtiie.writa.feature.notes.ui.shareNote
 import kotlinx.coroutines.launch
 
 /** Where the list can take the user. */
@@ -220,22 +219,19 @@ fun NotesScreen(
                 when {
                     state.isSelecting -> {
                         SelectionTopBar(
-                            notes = state.selectedNotes,
-                            allSelected = state.selected.size == state.items.size,
-                            actions = actions,
-                            onShare = { note ->
-                                actions.onClearSelection()
-                                shareNote(context, note)
-                            },
-                            onCopy = { note ->
-                                actions.onClearSelection()
-                                copyNote(context, note)
-                                // Android 13 and later show their own confirmation.
-                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                    scope.launch { snackbarHost.showSnackbar(copied) }
-                                }
-                            },
-                            onDiscard = { confirmDiscard = true },
+                            count = state.selected.size,
+                            actions =
+                                selectionActions(
+                                    state = state,
+                                    actions = actions,
+                                    onShare = { note -> shareNote(context, note) },
+                                    onCopy = { note ->
+                                        if (copyNote(context, note)) scope.launch { snackbarHost.showSnackbar(copied) }
+                                    },
+                                    onDiscard = { confirmDiscard = true },
+                                ),
+                            onAction = { it.run() },
+                            onClose = actions.onClearSelection,
                             scrollBehavior = scrollBehavior,
                         )
                     }
@@ -303,33 +299,6 @@ fun NotesScreen(
     }
 }
 
-/** A note as text to share or copy: its title, then its text as written (Markdown included). */
-private fun noteText(note: Note): String =
-    listOfNotNull(note.title.takeIf { it.isNotBlank() }, note.content?.takeIf { it.isNotBlank() })
-        .joinToString("\n\n")
-
-private fun shareNote(
-    context: Context,
-    note: Note,
-) {
-    val send =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, note.title)
-            putExtra(Intent.EXTRA_TEXT, noteText(note))
-        }
-    context.startActivity(Intent.createChooser(send, null))
-}
-
-private fun copyNote(
-    context: Context,
-    note: Note,
-) {
-    context
-        .getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText(note.title, noteText(note)))
-}
-
 // ---------------------------- the bars ----------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -370,91 +339,57 @@ private fun NotesTopBar(
 }
 
 /**
- * The top bar while notes are selected: ✕ ends the selection, the title counts the notes, and the actions apply to
- * all of them. Share and Copy text are only for one note; Retry and Discard only when every selected note failed.
+ * What the selection bar offers: Pin (Unpin when every selected note is pinned), Archive and Move to trash for all of
+ * them; in ⋮, Share and Copy text for one note, Select all, and Retry and Discard when every selected note failed.
+ * Every action but Select all and Discard (which asks first) ends the selection.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionTopBar(
-    notes: List<Note>,
-    allSelected: Boolean,
+private fun selectionActions(
+    state: NoteListUiState,
     actions: NotesActions,
     onShare: (Note) -> Unit,
     onCopy: (Note) -> Unit,
     onDiscard: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
+): List<NoteAction> {
+    val notes = state.selectedNotes
     val single = notes.singleOrNull()
     val allFailed = notes.isNotEmpty() && notes.all { it.syncState == SyncState.Failed }
     val allPinned = notes.isNotEmpty() && notes.all { it.pinned }
-    val barColor = MaterialTheme.colorScheme.surfaceContainer
-    TopAppBar(
-        navigationIcon = {
-            val close = stringResource(R.string.notes_selection_close)
-            TooltipIconButton(label = close, onClick = actions.onClearSelection) {
-                Icon(Icons.Default.Close, contentDescription = close)
-            }
-        },
-        title = {
-            TopBarTitle(
-                pluralStringResource(R.plurals.notes_selected, notes.size, notes.size),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    return buildList {
+        // As in the editor, the pin is filled when the notes are pinned.
+        add(
+            NoteAction(
+                stringResource(if (allPinned) R.string.notes_action_unpin else R.string.notes_action_pin),
+                if (allPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline,
+                run = actions.onPinSelected,
+            ),
+        )
+        val archive = stringResource(R.string.notes_action_archive)
+        add(NoteAction(archive, R.drawable.ic_archive, run = actions.onArchiveSelected))
+        val trash = stringResource(R.string.notes_action_trash)
+        add(NoteAction(trash, R.drawable.ic_delete, run = actions.onTrashSelected))
+        if (single != null) {
+            add(
+                NoteAction(stringResource(R.string.notes_action_share)) {
+                    actions.onClearSelection()
+                    onShare(single)
+                },
             )
-        },
-        actions = {
-            // As in the editor, the pin is filled when the notes are pinned.
-            val pin = stringResource(if (allPinned) R.string.notes_action_unpin else R.string.notes_action_pin)
-            TooltipIconButton(label = pin, onClick = actions.onPinSelected) {
-                Icon(
-                    painterResource(if (allPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline),
-                    contentDescription = pin,
-                )
-            }
-            val archive = stringResource(R.string.notes_action_archive)
-            TooltipIconButton(label = archive, onClick = actions.onArchiveSelected) {
-                Icon(painterResource(R.drawable.ic_archive), contentDescription = archive)
-            }
-            val trash = stringResource(R.string.notes_action_trash)
-            TooltipIconButton(label = trash, onClick = actions.onTrashSelected) {
-                Icon(painterResource(R.drawable.ic_delete), contentDescription = trash)
-            }
-            val entries =
-                buildList<Pair<Int, () -> Unit>> {
-                    if (single != null) {
-                        add(R.string.notes_action_share to { onShare(single) })
-                        add(R.string.notes_action_copy to { onCopy(single) })
-                    }
-                    if (!allSelected) add(R.string.notes_select_all to actions.onSelectAll)
-                    if (allFailed) {
-                        add(R.string.notes_action_retry to actions.onRetrySelected)
-                        add(R.string.notes_action_discard to onDiscard)
-                    }
-                }
-            // The menu shares a box with its button so it opens under ⋮. Nothing to offer, no ⋮.
-            if (entries.isNotEmpty()) {
-                Box {
-                    val more = stringResource(R.string.notes_menu_more)
-                    TooltipIconButton(label = more, onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = more)
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        for ((label, action) in entries) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(label)) },
-                                onClick = {
-                                    menuOpen = false
-                                    action()
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
-        scrollBehavior = scrollBehavior,
-    )
+            add(
+                NoteAction(stringResource(R.string.notes_action_copy)) {
+                    actions.onClearSelection()
+                    onCopy(single)
+                },
+            )
+        }
+        if (state.selected.size < state.items.size) {
+            add(NoteAction(stringResource(R.string.notes_select_all), run = actions.onSelectAll))
+        }
+        if (allFailed) {
+            add(NoteAction(stringResource(R.string.notes_action_retry), run = actions.onRetrySelected))
+            add(NoteAction(stringResource(R.string.notes_action_discard), run = onDiscard))
+        }
+    }
 }
 
 /**

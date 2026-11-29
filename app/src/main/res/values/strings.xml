@@ -249,9 +249,23 @@
     <string name="trash_empty">Trash is empty</string>
     <string name="trash_restore">Restore</string>
     <string name="trash_delete_forever">Delete forever</string>
-    <string name="trash_delete_forever_title">Delete forever?</string>
-    <string name="trash_delete_forever_message">This will permanently delete the note. It cannot be undone.</string>
     <string name="trash_menu_empty">Empty trash</string>
+    <plurals name="trash_delete_forever_title_many">
+        <item quantity="one">Delete forever?</item>
+        <item quantity="other">Delete %1$d notes forever?</item>
+    </plurals>
+    <plurals name="trash_delete_forever_message_many">
+        <item quantity="one">This will permanently delete the note. It cannot be undone.</item>
+        <item quantity="other">This will permanently delete these notes. It cannot be undone.</item>
+    </plurals>
+    <plurals name="notes_trash_confirm_title_many">
+        <item quantity="one">Move to trash?</item>
+        <item quantity="other">Move %1$d notes to the trash?</item>
+    </plurals>
+    <plurals name="notes_trash_confirm_message_many">
+        <item quantity="one">You can restore it from the trash later.</item>
+        <item quantity="other">You can restore them from the trash later.</item>
+    </plurals>
     <string name="trash_empty_title">Empty trash?</string>
     <string name="trash_empty_message">Every note in the trash will be permanently deleted. This cannot be undone.</string>
 
