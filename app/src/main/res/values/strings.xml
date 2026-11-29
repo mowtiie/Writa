@@ -52,6 +52,8 @@
     <string name="notes_empty_tags">No notes with the selected tags</string>
     <string name="notes_loading">Loading notes…</string>
     <string name="notes_pinned">Pinned</string>
+    <string name="notes_section_pinned">Pinned</string>
+    <string name="notes_section_unpinned">Unpinned</string>
     <string name="notes_edited">Edited %1$s</string>
     <string name="notes_sync_pending">Waiting to sync</string>
     <string name="notes_sync_failed">Couldn\'t sync</string>
