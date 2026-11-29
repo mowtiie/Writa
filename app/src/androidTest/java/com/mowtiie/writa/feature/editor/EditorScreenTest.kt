@@ -376,6 +376,48 @@ class EditorScreenTest {
         )
     }
 
+    // Undo and redo sit outside the scrolling part of the toolbar, so they're tapped without scrolling.
+    private fun history(label: Int) = rule.onNodeWithContentDescription(text(label))
+
+    @Test
+    fun undoAndRedoStartOffWithNoHistory() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy milk")))
+
+        history(R.string.editor_undo).assertIsNotEnabled()
+        history(R.string.editor_redo).assertIsNotEnabled()
+    }
+
+    @Test
+    fun undoRevertsAToolbarActionInOneStepAndRedoReappliesIt() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
+
+        format(R.string.editor_format_bold)
+        history(R.string.editor_undo).performClick()
+        rule.waitForIdle()
+
+        assertEquals("Buy milk now", state.draft.content)
+        assertEquals(TextRange(4, 8), state.contentSelection)
+        history(R.string.editor_undo).assertIsNotEnabled()
+
+        history(R.string.editor_redo).performClick()
+        rule.waitForIdle()
+
+        assertEquals("Buy **milk** now", state.draft.content)
+        history(R.string.editor_redo).assertIsNotEnabled()
+    }
+
+    @Test
+    fun undoRevertsTyping() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy"), contentSelection = TextRange(3)))
+
+        contentField().performTextInput(" milk")
+        rule.waitForIdle()
+        history(R.string.editor_undo).performClick()
+        rule.waitForIdle()
+
+        assertEquals("Buy", state.draft.content)
+    }
+
     @Test
     fun indentAndOutdentAreOffAwayFromAList() {
         show(existing.copy(draft = NoteDraft("Seven", "plain"), contentSelection = TextRange(2)))
