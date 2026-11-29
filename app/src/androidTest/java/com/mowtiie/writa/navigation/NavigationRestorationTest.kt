@@ -75,7 +75,6 @@ class NavigationRestorationTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
-                tagChanges = { TagChanges() },
                 notes = { navigation ->
                     Column {
                         Text("notes", Modifier.testTag("notes"))
@@ -106,8 +105,14 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                drawerData = { DrawerData(noteCount = 1, tags = listOf(DrawerTag("home", 1))) },
-                tagChanges = { TagChanges() },
+                drawerData = { DrawerData(noteCount = 1) },
+                tags = { navigation ->
+                    Column {
+                        Button(onClick = { navigation.onOpenTag("home") }, modifier = Modifier.testTag("home")) {
+                            Text("home")
+                        }
+                    }
+                },
                 notes = { navigation ->
                     val tag = viewModel<Probe>().handle.get<String>(TagRoute.TAG_KEY)
                     Column {
@@ -119,15 +124,17 @@ class NavigationRestorationTest {
                 },
             )
         }
+        val tags = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.drawer_tags)
         rule.onNodeWithTag("drawer").performClick()
-        rule.onNodeWithText("home").performClick()
+        rule.onNodeWithText(tags).performClick()
+        rule.onNodeWithTag("home").performClick()
         rule.onNodeWithTag("showing").assertTextEquals("showing:home")
 
         tester.emulateSavedInstanceStateRestore()
 
         rule.onNodeWithTag("showing").assertTextEquals("showing:home")
         rule.onNodeWithTag("drawer").performClick()
-        rule.onNodeWithText("home").assertIsSelected()
+        rule.onNodeWithText(tags).assertIsSelected()
     }
 
     @Test
@@ -138,7 +145,6 @@ class NavigationRestorationTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
-                tagChanges = { TagChanges() },
                 notes = { navigation ->
                     Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }
                 },

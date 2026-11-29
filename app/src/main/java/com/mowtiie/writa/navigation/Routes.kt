@@ -21,6 +21,9 @@ data object ArchiveRoute
 data object TrashRoute
 
 @Serializable
+data object TagsRoute
+
+@Serializable
 data class EditorRoute(
     val noteId: Long = NEW_NOTE,
     /** For a new note, a tag it starts with: the tag view it was made from. Ignored for an existing note. */

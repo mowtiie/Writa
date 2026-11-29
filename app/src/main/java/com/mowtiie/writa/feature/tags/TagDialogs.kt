@@ -1,4 +1,4 @@
-package com.mowtiie.writa.navigation
+package com.mowtiie.writa.feature.tags
 
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions

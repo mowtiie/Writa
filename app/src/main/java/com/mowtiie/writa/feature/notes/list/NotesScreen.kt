@@ -112,6 +112,8 @@ class NotesNavigation(
     val onOpenNote: (Long) -> Unit = {},
     val onCreateNote: () -> Unit = {},
     val onOpenDrawer: () -> Unit = {},
+    /** Leaves a tag view, back to the Tags screen it was opened from. */
+    val onBack: () -> Unit = {},
 )
 
 /** What the user can do on the list, apart from going elsewhere. */
@@ -235,7 +237,16 @@ private fun NotesTopBar(
 ) {
     TopAppBar(
         title = { TopBarTitle(title ?: stringResource(R.string.app_name)) },
-        navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
+        // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
+        navigationIcon = {
+            if (title != null) {
+                IconButton(onClick = navigation.onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
+                }
+            } else {
+                DrawerButton(navigation.onOpenDrawer)
+            }
+        },
         scrollBehavior = scrollBehavior,
         actions = {
             IconButton(onClick = onSearch) {

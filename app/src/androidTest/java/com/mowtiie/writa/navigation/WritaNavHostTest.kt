@@ -72,24 +72,7 @@ class WritaNavHostTest {
 
     private var authState by mutableStateOf<AuthState?>(null)
     private var wide by mutableStateOf(false)
-    private var drawer by mutableStateOf(
-        DrawerData(noteCount = 3, tags = listOf(DrawerTag("home", 2), DrawerTag("work", 1))),
-    )
-
-    /** What the drawer asked to rename or delete, and whether those changes succeed. */
-    private val tagCalls = mutableListOf<String>()
-    private var tagChangesSucceed = true
-    private val fakeTagChanges =
-        TagChanges(
-            rename = { from, to ->
-                tagCalls += "rename:$from:$to"
-                tagChangesSucceed
-            },
-            delete = { tag ->
-                tagCalls += "delete:$tag"
-                tagChangesSucceed
-            },
-        )
+    private var drawer by mutableStateOf(DrawerData(noteCount = 3))
 
     /** Stands in for the list's ViewModel, which reads the tag view's tag from its saved state. */
     class TagProbe(
@@ -101,7 +84,7 @@ class WritaNavHostTest {
         rule.setContent { AtTabletWidth { Host() } }
     }
 
-    /** The app's navigation with stand-in screens, the drawer data and tag changes these tests control. */
+    /** The app's navigation with stand-in screens and the drawer data these tests control. */
     @Composable
     private fun Host() {
         WritaNavHost(
@@ -113,8 +96,20 @@ class WritaNavHostTest {
                 }
             },
             drawerData = { drawer },
-            tagChanges = { fakeTagChanges },
             wide = wide,
+            tags = { navigation ->
+                Column {
+                    Text("tags", Modifier.testTag(TAGS))
+                    Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) {
+                        Text("drawer")
+                    }
+                    for (tag in listOf("home", "work")) {
+                        Button(onClick = { navigation.onOpenTag(tag) }, modifier = Modifier.testTag(openTag(tag))) {
+                            Text("open $tag")
+                        }
+                    }
+                }
+            },
             notes = { navigation ->
                 val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
                 FlowRow {
@@ -124,6 +119,7 @@ class WritaNavHostTest {
                         onClick = navigation.onOpenDrawer,
                         modifier = Modifier.testTag(OPEN_DRAWER),
                     ) { Text("drawer") }
+                    Button(onClick = navigation.onBack, modifier = Modifier.testTag(UP)) { Text("up") }
                     Button(onClick = navigation.onCreateNote, modifier = Modifier.testTag(NEW_NOTE)) {
                         Text("new")
                     }
@@ -535,7 +531,6 @@ class WritaNavHostTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
-                tagChanges = { TagChanges() },
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
         }
@@ -553,9 +548,10 @@ class WritaNavHostTest {
 
     // ---------------------------- tags ----------------------------
 
+    /** Opens the Tags screen from the drawer and picks [tag] on it. */
     private fun goToTag(tag: String) {
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.onNodeWithText(tag).performClick()
+        goTo(R.string.drawer_tags)
+        rule.onNodeWithTag(openTag(tag)).performClick()
         rule.waitForIdle()
     }
 
@@ -565,76 +561,80 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun theDrawerListsTheTagsUnderTheirHeading() {
+    fun theDrawerHasOneTagsItemThatOpensTheTagsScreen() {
         show(AuthState.SignedIn)
 
+        goTo(R.string.drawer_tags)
+
+        assertOnly(TAGS)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
-
-        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsDisplayed()
-        rule.onNodeWithText("home").assertIsDisplayed()
-        rule.onNodeWithText("work").assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsSelected()
+        rule.onAllNodesWithText("home").assertCountEquals(0)
     }
 
     @Test
-    fun withoutTagsTheDrawerHasNoTagsSection() {
-        drawer = DrawerData()
-        show(AuthState.SignedIn)
-
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-
-        rule.onAllNodesWithText(text(R.string.drawer_tags)).assertCountEquals(0)
-    }
-
-    @Test
-    fun aTagOpensItsViewAndIsSelected() {
-        show(AuthState.SignedIn)
-
-        goToTag("home")
-        assertShowing("home")
-        assertDrawerOpen(false)
-
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.onNodeWithText("home").assertIsSelected()
-        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsNotSelected()
-    }
-
-    @Test
-    fun anotherTagReplacesTheTagViewAndBackReturnsToTheNotes() {
-        show(AuthState.SignedIn)
-        goToTag("home")
-
-        goToTag("work")
-        assertShowing("work")
-
-        pressBack()
-        assertShowing(null)
-        pressBack()
-        assertTrue(rule.activity.isFinishing)
-    }
-
-    @Test
-    fun aTagViewReplacesTheArchiveAndTheOtherWayRound() {
+    fun backFromTheTagsScreenReturnsToTheNotes() {
         show(AuthState.SignedIn)
         goTo(R.string.drawer_archive)
+        goTo(R.string.drawer_tags)
+
+        pressBack()
+
+        assertShowing(null)
+    }
+
+    @Test
+    fun aTagPickedOnTheTagsScreenOpensItsNotesAndBackReturnsToTheScreen() {
+        show(AuthState.SignedIn)
 
         goToTag("home")
         assertShowing("home")
+
+        pressBack()
+        assertOnly(TAGS)
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun theTagViewsUpButtonReturnsToTheTagsScreen() {
+        show(AuthState.SignedIn)
+        goToTag("work")
+
+        rule.onNodeWithTag(UP).performClick()
+        rule.waitForIdle()
+
+        assertOnly(TAGS)
+    }
+
+    @Test
+    fun inATagViewTheDrawerShowsTagsAndPickingItReturnsToTheScreen() {
+        wide = true
+        show(AuthState.SignedIn)
+        rule.onNodeWithText(text(R.string.drawer_tags)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(openTag("home")).performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsSelected()
+        rule.onNodeWithText(text(R.string.drawer_tags)).performClick()
+        rule.waitForIdle()
+
+        assertOnly(TAGS)
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun anotherPlaceFromATagViewLeavesTheTagsBehind() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+
+        // The tag view has no ☰; the drawer is reached from a wide window or the Tags screen.
+        rule.onNodeWithTag(UP).performClick()
         goTo(R.string.drawer_trash)
         assertOnly(TRASH)
 
-        pressBack()
-        assertShowing(null)
-    }
-
-    @Test
-    fun aTagViewStaysWhenItsTagLeavesTheDrawerAndBackStillReturns() {
-        show(AuthState.SignedIn)
-        goToTag("home")
-
-        rule.runOnUiThread { drawer = DrawerData(noteCount = 1, tags = listOf(DrawerTag("work", 1))) }
-        rule.waitForIdle()
-
-        assertShowing("home")
         pressBack()
         assertShowing(null)
     }
@@ -691,26 +691,25 @@ class WritaNavHostTest {
     ) = context.resources.getQuantityString(R.plurals.drawer_item_with_count, count, label, count)
 
     @Test
-    fun notesAndEachTagShowTheirCountAndAreReadWithIt() {
+    fun notesShowTheirCountAndAreReadWithIt() {
         show(AuthState.SignedIn)
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
         rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 3)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(countText("home", 2)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(countText("work", 1)).assertIsDisplayed()
         assertEquals("work, 1 note", countText("work", 1))
         rule.onNodeWithText("3").assertIsDisplayed()
     }
 
     @Test
-    fun theArchiveAndTheTrashHaveNoCount() {
+    fun theArchiveTheTrashAndTagsHaveNoCount() {
         show(AuthState.SignedIn)
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.onNode(hasText(text(R.string.drawer_archive)) and hasContentDescriptionPrefix()).assertDoesNotExist()
-        rule.onNode(hasText(text(R.string.drawer_trash)) and hasContentDescriptionPrefix()).assertDoesNotExist()
+        for (label in listOf(R.string.drawer_archive, R.string.drawer_trash, R.string.drawer_tags)) {
+            rule.onNode(hasText(text(label)) and hasContentDescriptionPrefix()).assertDoesNotExist()
+        }
     }
 
     @Test
@@ -729,180 +728,10 @@ class WritaNavHostTest {
         show(AuthState.SignedIn)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.runOnUiThread { drawer = DrawerData(noteCount = 4, tags = listOf(DrawerTag("home", 3))) }
+        rule.runOnUiThread { drawer = DrawerData(noteCount = 4) }
         rule.waitForIdle()
 
         rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 4)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(countText("home", 3)).assertIsDisplayed()
-        rule.onAllNodesWithText("work").assertCountEquals(0)
-    }
-
-    // ---------------------------- managing tags ----------------------------
-
-    private fun tagItem(name: String) = rule.onNode(hasText(name) and hasClickAction())
-
-    private fun openDrawer() {
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.waitForIdle()
-    }
-
-    private fun swipeOpen(name: String) {
-        tagItem(name).performTouchInput { swipeLeft(startX = right - 8f, endX = left + 8f) }
-        rule.waitForIdle()
-    }
-
-    private fun renameTo(name: String) {
-        rule.onNode(hasSetTextAction()).performTextReplacement(name)
-        rule.onNode(hasText(text(R.string.tag_rename)) and hasClickAction() and !hasSetTextAction()).performClick()
-        rule.waitForIdle()
-    }
-
-    @Test
-    fun swipingATagRevealsRenameAndDeleteAndTheDrawerStaysOpen() {
-        show(AuthState.SignedIn)
-        openDrawer()
-
-        swipeOpen("home")
-
-        rule.onNodeWithContentDescription(text(R.string.tag_rename)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.tag_delete)).assertIsDisplayed()
-        assertDrawerOpen(true)
-    }
-
-    @Test
-    fun onlyOneTagIsSwipedOpenAtATime() {
-        show(AuthState.SignedIn)
-        openDrawer()
-
-        swipeOpen("home")
-        swipeOpen("work")
-
-        rule.onAllNodesWithContentDescription(text(R.string.tag_rename)).assertCountEquals(1)
-    }
-
-    @Test
-    fun tappingASwipedTagClosesItWithoutOpeningIt() {
-        show(AuthState.SignedIn)
-        openDrawer()
-        swipeOpen("home")
-
-        tagItem("home").performClick()
-        rule.waitForIdle()
-
-        rule.onAllNodesWithContentDescription(text(R.string.tag_rename)).assertCountEquals(0)
-        assertShowing(null)
-        assertDrawerOpen(true)
-    }
-
-    @Test
-    fun screenReadersGetRenameAndDeleteAsActionsOfTheTag() {
-        show(AuthState.SignedIn)
-        openDrawer()
-
-        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_delete))
-
-        rule.onNodeWithText(text(R.string.tag_delete_title, "home")).assertIsDisplayed()
-    }
-
-    @Test
-    fun renamingATagAsksForTheNameAndPassesItOn() {
-        show(AuthState.SignedIn)
-        openDrawer()
-        swipeOpen("home")
-
-        rule.onNodeWithContentDescription(text(R.string.tag_rename)).performClick()
-        rule.onNodeWithText(text(R.string.tag_rename_title)).assertIsDisplayed()
-        renameTo("house")
-
-        assertEquals(listOf("rename:home:house"), tagCalls)
-        rule.onAllNodesWithText(text(R.string.tag_rename_title)).assertCountEquals(0)
-    }
-
-    @Test
-    fun renamingTheTagBeingViewedMovesTheViewToTheNewName() {
-        show(AuthState.SignedIn)
-        goToTag("home")
-        openDrawer()
-
-        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
-        renameTo("house")
-
-        assertShowing("house")
-        pressBack()
-        assertDrawerOpen(false)
-        pressBack()
-        assertShowing(null)
-    }
-
-    @Test
-    fun renamingToAnExistingTagAsksBeforeMergingIntoIt() {
-        show(AuthState.SignedIn)
-        openDrawer()
-        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
-
-        renameTo("WORK")
-
-        assertTrue(tagCalls.isEmpty())
-        rule.onNodeWithText(text(R.string.tag_merge_title, "work")).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.tag_merge_confirm)).performClick()
-        rule.waitForIdle()
-        assertEquals(listOf("rename:home:work"), tagCalls)
-    }
-
-    @Test
-    fun aNameThatIsEmptyOrUnchangedCannotBeSaved() {
-        show(AuthState.SignedIn)
-        openDrawer()
-        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
-        val save = rule.onNode(hasText(text(R.string.tag_rename)) and hasClickAction() and !hasSetTextAction())
-
-        save.assertIsNotEnabled()
-        rule.onNode(hasSetTextAction()).performTextReplacement(" # ")
-        save.assertIsNotEnabled()
-    }
-
-    @Test
-    fun aRenameThatFailsKeepsTheDialogOpenAndSaysSo() {
-        tagChangesSucceed = false
-        show(AuthState.SignedIn)
-        openDrawer()
-        tagItem("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
-
-        renameTo("house")
-
-        rule.onNodeWithText(text(R.string.tag_change_failed)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.tag_rename_title)).assertIsDisplayed()
-    }
-
-    @Test
-    fun deletingATagAsksFirstAndCancelKeepsIt() {
-        show(AuthState.SignedIn)
-        openDrawer()
-        swipeOpen("home")
-
-        rule.onNodeWithContentDescription(text(R.string.tag_delete)).performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
-        rule.waitForIdle()
-
-        assertTrue(tagCalls.isEmpty())
-    }
-
-    @Test
-    fun deletingTheTagBeingViewedGoesBackToAllNotes() {
-        show(AuthState.SignedIn)
-        goToTag("home")
-        openDrawer()
-        swipeOpen("home")
-
-        rule.onNodeWithContentDescription(text(R.string.tag_delete)).performClick()
-        rule
-            .onNode(
-                hasText(text(R.string.tag_delete)) and hasClickAction() and !hasContentDescriptionPrefix(),
-            ).performClick()
-        rule.waitForIdle()
-
-        assertEquals(listOf("delete:home"), tagCalls)
-        assertShowing(null)
     }
 
     // ---------------------------- wide windows ----------------------------
@@ -920,7 +749,7 @@ class WritaNavHostTest {
         assertDrawerOpen(true)
         assertOnly(NOTES)
         rule.onNodeWithText(text(R.string.drawer_notes)).assertIsSelected()
-        rule.onNodeWithText("home").assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsDisplayed()
     }
 
     @Test
@@ -988,7 +817,6 @@ class WritaNavHostTest {
             WritaNavHost(
                 authState = AuthState.SignedIn,
                 drawerData = { DrawerData() },
-                tagChanges = { TagChanges() },
                 wide = true,
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
@@ -1001,6 +829,11 @@ class WritaNavHostTest {
     private fun hasContentDescriptionPrefix() = SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
 
     private companion object {
+        const val TAGS = "tags"
+        const val UP = "up"
+
+        fun openTag(tag: String) = "open-tag-$tag"
+
         const val STARTS_WITH = "starts-with"
         const val SHOWING = "showing"
         const val SETUP_REQUESTED = "setup-requested"
