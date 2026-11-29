@@ -1,0 +1,203 @@
+package com.mowtiie.writa.feature.editor
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.R
+import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.feature.notes.Tags
+
+/**
+ * The note's tags on a page of their own, opened from the editor's Tags menu item or its tag line. Every tag in use,
+ * to tick on or off for this note, with a search that also creates a tag that does not exist yet. The note's own tags
+ * come first, then the others most used first, in the order they had when the page opened. The back arrow or Back
+ * returns to the note; the tags are part of the note's draft, saved with it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TagsPage(
+    state: EditorUiState,
+    actions: EditorActions,
+    onClose: () -> Unit,
+) {
+    BackHandler(onBack = onClose)
+    val count = state.draft.tags.size
+    val full = count >= Tags.MAX_TAGS_PER_NOTE
+    val limitError =
+        if (state.tagLimitReached) {
+            pluralStringResource(R.plurals.editor_error_tags_limit, Tags.MAX_TAGS_PER_NOTE, Tags.MAX_TAGS_PER_NOTE)
+        } else {
+            null
+        }
+    val countColor = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    val creatable = state.creatableTag
+    // The order is fixed when the page opens, so a row does not jump away from the finger that ticked it.
+    val opened = rememberSaveable { ArrayList(TagEntry.choices(state.knownTags, state.draft.tags, "").map(Tags::key)) }
+    // Unsaved tags go first (the note's own, then the ones made here) and keep their place whether ticked or not.
+    val order = (state.pickerTags.map(Tags::key) + opened).distinct()
+    val choices = TagEntry.inOrder(state.tagChoices, order)
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { TopBarTitle(stringResource(R.string.editor_tags_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.navigate_up),
+                        )
+                    }
+                },
+                actions = {
+                    Text(
+                        text = stringResource(R.string.editor_tags_count, count, Tags.MAX_TAGS_PER_NOTE),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = countColor,
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        Column(
+            Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .fillMaxSize()
+                .imePadding(),
+        ) {
+            TextField(
+                value = state.tagInput,
+                onValueChange = actions.onTagInputChange,
+                placeholder = { Text(stringResource(R.string.editor_tags_search)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                isError = limitError != null,
+                supportingText = limitError?.let { { Text(it) } },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { actions.onTagCommit() }),
+                modifier =
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .submitOnHardwareEnter(actions.onTagCommit)
+                        .semantics { limitError?.let { error(it) } },
+            )
+            LazyColumn(
+                Modifier.weight(1f).testTag(TAG_CHOICES),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+                // Ticked rows are filled: a small gap keeps them apart, as in a segmented list.
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                if (creatable != null) {
+                    item(key = "create") {
+                        CreateTagRow(creatable, enabled = !full, onClick = actions.onTagCommit)
+                    }
+                }
+                items(choices, key = { Tags.key(it) }) { tag ->
+                    val checked = Tags.contains(state.draft.tags, tag)
+                    TagChoiceRow(tag, checked, enabled = checked || !full, onToggle = { actions.onTagToggle(tag) })
+                }
+                if (choices.isEmpty() && creatable == null) {
+                    item(key = "empty") {
+                        Text(
+                            text = stringResource(R.string.editor_tags_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Adds the typed text as a new tag: a single-action list item. */
+@Composable
+private fun CreateTagRow(
+    tag: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    ListItem(
+        onClick = onClick,
+        enabled = enabled,
+        colors = rowColors().copy(contentColor = primary, leadingContentColor = primary),
+        leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
+        modifier = Modifier.padding(horizontal = RowMargin),
+    ) { Text(stringResource(R.string.editor_tags_create, tag)) }
+}
+
+/**
+ * A tag to tick on or off: a multi-select list item. It is read out as a checkbox, and a ticked tag shows it twice,
+ * with its checkbox and a filled row, so the choice never depends on colour alone.
+ */
+@Composable
+private fun TagChoiceRow(
+    tag: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+) {
+    ListItem(
+        checked = checked,
+        onCheckedChange = { onToggle() },
+        enabled = enabled,
+        colors = rowColors(),
+        leadingContent = { Checkbox(checked = checked, onCheckedChange = null, enabled = enabled) },
+        modifier = Modifier.padding(horizontal = RowMargin),
+    ) { Text(tag) }
+}
+
+/** The page's own colour behind the rows; a ticked row is filled as selected. */
+@Composable
+private fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
+/** Lines a ticked row's rounded fill up with the search field above it. */
+private val RowMargin = 16.dp
+
+/** The tags page's list, for tests that scroll it. */
+internal const val TAG_CHOICES = "tag_choices"
