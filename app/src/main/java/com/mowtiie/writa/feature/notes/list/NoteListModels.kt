@@ -16,14 +16,6 @@ data class NoteListItem(
     val note: Note,
 )
 
-/** A tag in the filter bar with how many notes carry it. */
-data class TagCount(
-    val tag: String,
-    val key: String,
-    val count: Int,
-    val selected: Boolean,
-)
-
 /** The notice above the list when what is shown may be out of date. */
 sealed interface NotesBanner {
     /** Offline, and changes made here are waiting to upload. */
@@ -63,26 +55,35 @@ sealed interface EmptyReason {
         val search: String,
     ) : EmptyReason
 
-    data object NoMatchForTags : EmptyReason
+    /** A tag view with nothing in it, for example after its last note was untagged. */
+    data class NoMatchForTag(
+        val tag: String,
+    ) : EmptyReason
 
     /** Nothing is saved on the device and the notes could not be fetched. */
     data object LoadFailed : EmptyReason
 
     companion object {
-        /** Null while the notes are still loading, and whenever there is something to show. */
+        /**
+         * Null while the notes are still loading, and whenever there is something to show. In a tag view, [tag], an
+         * empty list is about the tag (or the search within it), never "no notes yet".
+         */
         fun of(
             isLoaded: Boolean,
             totalNotes: Int,
             shown: Int,
             search: String,
             loadFailed: Boolean = false,
+            tag: String? = null,
         ): EmptyReason? =
             when {
                 !isLoaded || shown > 0 -> null
                 totalNotes == 0 && loadFailed -> LoadFailed
+                tag != null && search.isNotBlank() -> NoMatchForSearch(search.trim())
+                tag != null -> NoMatchForTag(tag)
                 totalNotes == 0 -> NoNotes
                 search.isNotBlank() -> NoMatchForSearch(search.trim())
-                else -> NoMatchForTags
+                else -> NoNotes
             }
     }
 }

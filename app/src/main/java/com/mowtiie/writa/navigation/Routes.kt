@@ -32,3 +32,14 @@ data class EditorRoute(
         val NOTE_ID_KEY: String = serializer().descriptor.getElementName(0)
     }
 }
+
+/** The notes list showing only the notes with [tag]. */
+@Serializable
+data class TagRoute(
+    val tag: String,
+) {
+    companion object {
+        /** The name the tag has in the saved state, where the list's ViewModel reads it. */
+        val TAG_KEY: String = serializer().descriptor.getElementName(0)
+    }
+}

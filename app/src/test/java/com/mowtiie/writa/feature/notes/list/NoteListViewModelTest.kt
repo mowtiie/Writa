@@ -15,6 +15,7 @@ import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.RefreshState
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
+import com.mowtiie.writa.navigation.TagRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -373,96 +374,85 @@ class NoteListViewModelTest {
             assertEquals(listOf("Work"), state.items.map { it.note.title })
         }
 
-    // ---------------------------- tags ----------------------------
+    // ---------------------------- a tag view ----------------------------
+
+    private fun tagView(tag: String) = SavedStateHandle(mapOf(NoteListViewModel.KEY_TAG to tag))
 
     @Test
-    fun theFilterBarListsEveryTagWithItsCountMostUsedFirst() =
+    fun theListViewModelReadsTheTagWhereTheRoutePutsIt() {
+        assertEquals(TagRoute.TAG_KEY, NoteListViewModel.KEY_TAG)
+    }
+
+    @Test
+    fun withoutATagEveryNoteIsShown() =
         runTest {
-            seed(note(1, tags = listOf("work", "home")), position = 0)
-            seed(note(2, tags = listOf("Work")), position = 1)
-            seed(note(3, tags = listOf("zeta")), position = 2)
+            seed(note(1, tags = listOf("work")), position = 0)
+            seed(note(2), position = 1)
 
-            val tags = viewModel().loaded().tags
+            val state = viewModel().loaded()
 
-            assertEquals(listOf("work" to 2, "home" to 1, "zeta" to 1), tags.map { it.tag to it.count })
-            assertTrue(tags.none { it.selected })
+            assertNull(state.tag)
+            assertEquals(listOf("t1", "t2"), state.items.map { it.note.title })
         }
 
     @Test
-    fun selectedTagsShowNotesWithAnyOfThem() =
+    fun aTagViewShowsOnlyTheNotesWithThatTagWhateverItsCase() =
         runTest {
-            seed(note(1, tags = listOf("work")), position = 0)
+            seed(note(1, tags = listOf("Work")), position = 0)
             seed(note(2, tags = listOf("home")), position = 1)
-            seed(note(3, tags = listOf("other")), position = 2)
-            val viewModel = viewModel()
+            seed(note(3, tags = listOf("work", "home")), position = 2)
+
+            val state = viewModel(tagView("work")).loaded()
+
+            assertEquals("work", state.tag)
+            assertEquals(listOf("t1", "t3"), state.items.map { it.note.title })
+        }
+
+    @Test
+    fun searchInATagViewSearchesOnlyThatTagsNotes() =
+        runTest {
+            seed(note(1, title = "meeting", tags = listOf("work")), position = 0)
+            seed(note(2, title = "meeting", tags = listOf("home")), position = 1)
+            seed(note(3, title = "lunch", tags = listOf("work")), position = 2)
+            val viewModel = viewModel(tagView("work"))
             viewModel.loaded()
 
-            viewModel.onTagToggle("work")
+            viewModel.onSearchChange("meet")
+
             assertEquals(
-                listOf("t1"),
+                listOf("meeting"),
                 viewModel.state
                     .first { it.items.size == 1 }
                     .items
                     .map { it.note.title },
             )
-
-            viewModel.onTagToggle("home")
-            val both = viewModel.state.first { it.items.size == 2 }
-            assertEquals(listOf("t1", "t2"), both.items.map { it.note.title })
-            assertEquals(
-                setOf("work", "home"),
-                both.tags
-                    .filter { it.selected }
-                    .map { it.key }
-                    .toSet(),
-            )
-
-            viewModel.onClearTags()
-            assertEquals(
-                3,
-                viewModel.state
-                    .first { it.items.size == 3 }
-                    .items.size,
-            )
         }
 
     @Test
-    fun theSelectedTagsSurviveTheProcessBeingKilled() =
+    fun aTagViewWhoseLastNoteLeavesSaysTheTagIsEmpty() =
+        runTest {
+            seed(note(1, tags = listOf("work")), position = 0)
+            seed(note(2), position = 1)
+            val viewModel = viewModel(tagView("work"))
+            assertEquals(1, viewModel.loaded().items.size)
+
+            repository.setArchived(1, true)
+
+            val state = viewModel.state.first { it.items.isEmpty() }
+            assertEquals(EmptyReason.NoMatchForTag("work"), state.emptyReason)
+        }
+
+    @Test
+    fun theTagViewKeepsItsTagWhenTheProcessIsKilled() =
         runTest {
             seed(note(1, tags = listOf("work")), position = 0)
             seed(note(2, tags = listOf("home")), position = 1)
-            val saved = SavedStateHandle()
-            viewModel(saved).onTagToggle("home")
+            val saved = tagView("home")
+            viewModel(saved).loaded()
 
             val restored = viewModel(saved)
 
-            assertEquals(
-                listOf("t2"),
-                restored.state
-                    .first { it.items.size == 1 }
-                    .items
-                    .map { it.note.title },
-            )
-        }
-
-    @Test
-    fun aTagThatNoNoteHasAnyMoreIsNoLongerSelected() =
-        runTest {
-            seed(note(1, tags = listOf("work")), position = 0)
-            seed(note(2, tags = listOf("home")), position = 1)
-            val saved = SavedStateHandle()
-            val viewModel = viewModel(saved)
-            viewModel.loaded()
-            viewModel.onTagToggle("work")
-            viewModel.state.first { it.items.size == 1 }
-
-            repository.moveToTrash(1)
-            viewModel.state.first { it.tags.none { tag -> tag.key == "work" } }
-            seed(note(3, tags = listOf("work")), position = 2)
-
-            val state = viewModel.state.first { it.tags.any { tag -> tag.key == "work" } }
-            assertTrue("the tag must not come back selected", state.tags.none { it.selected })
-            assertEquals(2, state.items.size)
+            assertEquals(listOf("t2"), restored.titles())
         }
 
     // ---------------------------- sort ----------------------------

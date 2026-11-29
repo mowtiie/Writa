@@ -24,9 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.LocalDrawerState
+import com.mowtiie.writa.feature.notes.Tags
 
 /** A place the drawer leads to. The first three are top-level: the drawer switches between them. */
 internal enum class Place(
@@ -40,16 +42,32 @@ internal enum class Place(
     About(R.string.drawer_about, R.drawable.ic_info),
 }
 
+/** What the drawer shows as selected, and what picking an item asks for: a place, or the view of one tag. */
+internal sealed interface DrawerItem {
+    data class At(
+        val place: Place,
+    ) : DrawerItem
+
+    data class Tagged(
+        val tag: String,
+    ) : DrawerItem {
+        /** Tags are told apart without case, as everywhere else. */
+        fun sameTag(other: String) = Tags.key(tag) == Tags.key(other)
+    }
+}
+
 /**
  * The one navigation drawer, around every screen so it doesn't come and go with them. It opens only from ☰: a swipe
  * would fight the system Back gesture and the notes' own swipe. Once open, a swipe, Back or a tap outside closes it.
- * [selected] is the top-level place showing, or null on any other screen, where the drawer can't be used at all.
+ * [selected] is the top-level place or tag view showing, or null on any other screen, where the drawer can't be used
+ * at all. [tags] are listed under their own heading, which is left out when there are none.
  */
 @Composable
 internal fun AppDrawer(
     drawerState: DrawerState,
-    selected: Place?,
-    onSelect: (Place) -> Unit,
+    selected: DrawerItem?,
+    tags: List<String>,
+    onSelect: (DrawerItem) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
@@ -58,7 +76,7 @@ internal fun AppDrawer(
         gesturesEnabled = selected != null && showing,
         drawerContent = {
             ModalDrawerSheet(drawerState) {
-                DrawerItems(selected, onSelect)
+                DrawerItems(selected, tags, onSelect)
             }
         },
     ) {
@@ -68,8 +86,9 @@ internal fun AppDrawer(
 
 @Composable
 private fun DrawerItems(
-    selected: Place?,
-    onSelect: (Place) -> Unit,
+    selected: DrawerItem?,
+    tags: List<String>,
+    onSelect: (DrawerItem) -> Unit,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
         Text(
@@ -78,23 +97,56 @@ private fun DrawerItems(
             fontFamily = FontFamily.Serif,
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
         )
-        for (place in listOf(Place.Notes, Place.Archive, Place.Trash)) DrawerItem(place, selected, onSelect)
-        HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
-        for (place in listOf(Place.Settings, Place.About)) DrawerItem(place, selected, onSelect)
+        for (place in listOf(Place.Notes, Place.Archive, Place.Trash)) PlaceItem(place, selected, onSelect)
+        SectionDivider()
+        if (tags.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.drawer_tags),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp).semantics { heading() },
+            )
+            for (tag in tags) {
+                Item(
+                    label = tag,
+                    icon = R.drawable.ic_label,
+                    selected = (selected as? DrawerItem.Tagged)?.sameTag(tag) == true,
+                    onClick = { onSelect(DrawerItem.Tagged(tag)) },
+                )
+            }
+            SectionDivider()
+        }
+        for (place in listOf(Place.Settings, Place.About)) PlaceItem(place, selected, onSelect)
     }
 }
 
 @Composable
-private fun DrawerItem(
+private fun SectionDivider() = HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+
+@Composable
+private fun PlaceItem(
     place: Place,
-    selected: Place?,
-    onSelect: (Place) -> Unit,
+    selected: DrawerItem?,
+    onSelect: (DrawerItem) -> Unit,
+) = Item(
+    label = stringResource(place.label),
+    icon = place.icon,
+    selected = selected == DrawerItem.At(place),
+    onClick = { onSelect(DrawerItem.At(place)) },
+)
+
+@Composable
+private fun Item(
+    label: String,
+    @DrawableRes icon: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
     NavigationDrawerItem(
-        label = { Text(stringResource(place.label)) },
-        icon = { Icon(painterResource(place.icon), contentDescription = null) },
-        selected = place == selected,
-        onClick = { onSelect(place) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        icon = { Icon(painterResource(icon), contentDescription = null) },
+        selected = selected,
+        onClick = onClick,
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
 }

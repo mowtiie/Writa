@@ -84,7 +84,7 @@ class NoteListingTest {
     }
 
     @Test
-    fun aTagFilterMatchesNotesWithAnyOfTheSelectedTags() {
+    fun aTagFilterMatchesTheNotesWithThatTagWhateverItsCase() {
         val notes =
             listOf(
                 note(1, tags = listOf("Work")),
@@ -93,7 +93,8 @@ class NoteListingTest {
                 note(4),
             )
 
-        assertEquals(listOf(1L, 2L), ids(notes, NoteListQuery(tagKeys = setOf("work", "home"))))
+        assertEquals(listOf(1L), ids(notes, NoteListQuery(tagKey = "work")))
+        assertEquals(listOf(2L), ids(notes, NoteListQuery(tagKey = "home")))
     }
 
     @Test
@@ -105,7 +106,7 @@ class NoteListingTest {
                 note(3, title = "lunch", tags = listOf("work")),
             )
 
-        assertEquals(listOf(1L), ids(notes, NoteListQuery(search = "meet", tagKeys = setOf("work"))))
+        assertEquals(listOf(1L), ids(notes, NoteListQuery(search = "meet", tagKey = "work")))
     }
 
     @Test

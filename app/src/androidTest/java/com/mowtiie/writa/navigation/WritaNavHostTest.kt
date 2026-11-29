@@ -21,8 +21,10 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +32,9 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.DrawerButton
@@ -47,6 +52,12 @@ class WritaNavHostTest {
     private fun text(id: Int) = context.getString(id)
 
     private var authState by mutableStateOf<AuthState?>(null)
+    private var tags by mutableStateOf(listOf("home", "work"))
+
+    /** Stands in for the list's ViewModel, which reads the tag view's tag from its saved state. */
+    class TagProbe(
+        val handle: SavedStateHandle,
+    ) : ViewModel()
 
     private fun show(initial: AuthState?) {
         authState = initial
@@ -59,9 +70,12 @@ class WritaNavHostTest {
                         Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
                     }
                 },
+                tags = { tags },
                 notes = { navigation ->
+                    val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
                     FlowRow {
                         Text("notes", Modifier.testTag(NOTES))
+                        Text("showing:${tag ?: "all"}", Modifier.testTag(SHOWING))
                         Button(
                             onClick = navigation.onOpenDrawer,
                             modifier = Modifier.testTag(OPEN_DRAWER),
@@ -459,7 +473,11 @@ class WritaNavHostTest {
         lateinit var inputMode: InputModeManager
         rule.setContent {
             inputMode = LocalInputModeManager.current
-            WritaNavHost(authState = AuthState.SignedIn, notes = { DrawerButton(it.onOpenDrawer) })
+            WritaNavHost(
+                authState = AuthState.SignedIn,
+                tags = { emptyList() },
+                notes = { DrawerButton(it.onOpenDrawer) },
+            )
         }
         // Buttons only take focus from a keyboard; touch users have nothing to return to.
         rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
@@ -473,7 +491,108 @@ class WritaNavHostTest {
         button.assertIsFocused()
     }
 
+    // ---------------------------- tags ----------------------------
+
+    private fun goToTag(tag: String) {
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText(tag).performClick()
+        rule.waitForIdle()
+    }
+
+    private fun assertShowing(tag: String?) {
+        assertOnly(NOTES)
+        rule.onNodeWithTag(SHOWING).assertTextEquals("showing:${tag ?: "all"}")
+    }
+
+    @Test
+    fun theDrawerListsTheTagsUnderTheirHeading() {
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsDisplayed()
+        rule.onNodeWithText("home").assertIsDisplayed()
+        rule.onNodeWithText("work").assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutTagsTheDrawerHasNoTagsSection() {
+        tags = emptyList()
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onAllNodesWithText(text(R.string.drawer_tags)).assertCountEquals(0)
+    }
+
+    @Test
+    fun aTagOpensItsViewAndIsSelected() {
+        show(AuthState.SignedIn)
+
+        goToTag("home")
+        assertShowing("home")
+        assertDrawerOpen(false)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText("home").assertIsSelected()
+        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsNotSelected()
+    }
+
+    @Test
+    fun anotherTagReplacesTheTagViewAndBackReturnsToTheNotes() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+
+        goToTag("work")
+        assertShowing("work")
+
+        pressBack()
+        assertShowing(null)
+        pressBack()
+        assertTrue(rule.activity.isFinishing)
+    }
+
+    @Test
+    fun aTagViewReplacesTheArchiveAndTheOtherWayRound() {
+        show(AuthState.SignedIn)
+        goTo(R.string.drawer_archive)
+
+        goToTag("home")
+        assertShowing("home")
+        goTo(R.string.drawer_trash)
+        assertOnly(TRASH)
+
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun aTagViewStaysWhenItsTagLeavesTheDrawerAndBackStillReturns() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+
+        rule.runOnUiThread { tags = listOf("work") }
+        rule.waitForIdle()
+
+        assertShowing("home")
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun aNoteOpenedFromATagViewReturnsToIt() {
+        show(AuthState.SignedIn)
+        goToTag("home")
+
+        rule.onNodeWithTag(OPEN_NOTE).performClick()
+        assertOnly(EDITOR)
+        rule.onNodeWithTag(CLOSE_EDITOR).performClick()
+
+        assertShowing("home")
+    }
+
     private companion object {
+        const val SHOWING = "showing"
         const val SETUP_REQUESTED = "setup-requested"
         const val LOGIN = "login"
         const val NOTES = "notes"

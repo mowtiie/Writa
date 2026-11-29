@@ -27,7 +27,6 @@ import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.notes.list.NotesScreen
 import com.mowtiie.writa.feature.notes.list.SchemaOutdatedScreen
 import com.mowtiie.writa.feature.notes.list.SchemaUiState
-import com.mowtiie.writa.feature.notes.list.TagCount
 import com.mowtiie.writa.feature.settings.SettingsActions
 import com.mowtiie.writa.feature.settings.SettingsScreen
 import com.mowtiie.writa.feature.settings.SettingsUiState
@@ -86,7 +85,6 @@ object SampleScreens {
                     NoteListUiState(
                         items = notes.map { NoteListItem(it.id, it) },
                         isLoaded = true,
-                        tags = listOf(TagCount("home", "home", 3, true), TagCount("errands", "errands", 2, false)),
                         banner = NotesBanner.RefreshFailed(RefreshFailure.Offline),
                     ),
                     NotesActions(),

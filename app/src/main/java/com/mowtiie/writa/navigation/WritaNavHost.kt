@@ -7,8 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -44,9 +44,9 @@ class SettingsNavigation(
 )
 
 /**
- * The one navigation graph, inside the navigation drawer. Notes, Archive and Trash are the top level: the drawer
- * switches between them, keeping at most one above the notes, so Back from the archive or the trash lands on the notes
- * and Back from the notes leaves the app. Settings and About are pushed like any other screen. Which drawer item is
+ * The one navigation graph, inside the navigation drawer. Notes, Archive, Trash and the view of each tag are the top
+ * level: the drawer switches between them, keeping at most one above the notes, so Back from any of them lands on the
+ * notes and Back from the notes leaves the app. A tag view is the notes screen showing one tag. Settings and About are pushed like any other screen. Which drawer item is
  * selected follows the back stack.
  *
  * The app always starts on the notes: they are kept on this device, and a server is only
@@ -59,6 +59,7 @@ fun WritaNavHost(
     authState: AuthState?,
     login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
+    tags: @Composable () -> List<String> = { drawerTags() },
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
@@ -72,27 +73,27 @@ fun WritaNavHost(
     val scope = rememberCoroutineScope()
     val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
     val current by navController.currentBackStackEntryAsState()
-    val place = current?.destination?.topLevelPlace()
+    val showing = current?.drawerItem()
+    val notesNavigation =
+        NotesNavigation(
+            onOpenNote = { navController.navigate(EditorRoute(it)) },
+            onCreateNote = { navController.navigate(EditorRoute()) },
+            onOpenDrawer = openDrawer,
+        )
 
     AppDrawer(
         drawerState = drawerState,
-        selected = place,
+        selected = showing,
+        tags = tags(),
         onSelect = { target ->
             scope.launch { drawerState.close() }
-            if (target != place) navController.open(target)
+            if (!target.isShowing(showing)) navController.open(target)
         },
     ) {
         NavHost(navController = navController, startDestination = NotesRoute) {
             composable<LoginRoute> { login { navController.popBackStack() } }
-            composable<NotesRoute> {
-                notes(
-                    NotesNavigation(
-                        onOpenNote = { navController.navigate(EditorRoute(it)) },
-                        onCreateNote = { navController.navigate(EditorRoute()) },
-                        onOpenDrawer = openDrawer,
-                    ),
-                )
-            }
+            composable<NotesRoute> { notes(notesNavigation) }
+            composable<TagRoute> { notes(notesNavigation) }
             composable<EditorRoute> { editor { navController.popBackStack() } }
             composable<ArchiveRoute> {
                 archive(
@@ -120,38 +121,43 @@ fun WritaNavHost(
     LaunchedEffect(authState) { navController.follow(authState) }
 }
 
-/** The top-level place this screen is, or null for any other screen. */
-private fun NavDestination.topLevelPlace(): Place? =
+/** The top-level place or tag view this entry shows, or null for any other screen. */
+private fun NavBackStackEntry.drawerItem(): DrawerItem? =
     when {
-        hasRoute(NotesRoute::class) -> Place.Notes
-        hasRoute(ArchiveRoute::class) -> Place.Archive
-        hasRoute(TrashRoute::class) -> Place.Trash
+        destination.hasRoute(NotesRoute::class) -> DrawerItem.At(Place.Notes)
+        destination.hasRoute(ArchiveRoute::class) -> DrawerItem.At(Place.Archive)
+        destination.hasRoute(TrashRoute::class) -> DrawerItem.At(Place.Trash)
+        destination.hasRoute(TagRoute::class) -> DrawerItem.Tagged(toRoute<TagRoute>().tag)
         else -> null
     }
 
+private fun DrawerItem.isShowing(showing: DrawerItem?): Boolean =
+    when (this) {
+        is DrawerItem.At -> this == showing
+        is DrawerItem.Tagged -> showing is DrawerItem.Tagged && showing.sameTag(tag)
+    }
+
 /**
- * Goes to [place] from the drawer. The archive and the trash replace whatever top-level place is above the notes, so
- * there is at most one; the notes pop back to the start. Settings and About are pushed on top.
+ * Goes to [item] from the drawer. The archive, the trash and tag views replace whatever is above the notes, so there
+ * is at most one; the notes pop back to the start. Settings and About are pushed on top.
+ *
+ * A tag view is never reused for another tag (no `launchSingleTop`): that would keep the old entry, and with it the
+ * list's ViewModel, which read its tag when it was made.
  */
-private fun NavController.open(place: Place) {
-    when (place) {
-        Place.Notes -> {
-            popBackStack<NotesRoute>(inclusive = false)
+private fun NavController.open(item: DrawerItem) {
+    when (item) {
+        is DrawerItem.Tagged -> {
+            navigate(TagRoute(item.tag)) { popUpTo<NotesRoute>() }
         }
 
-        Place.Archive, Place.Trash -> {
-            navigate(if (place == Place.Archive) ArchiveRoute else TrashRoute) {
-                popUpTo<NotesRoute>()
-                launchSingleTop = true
+        is DrawerItem.At -> {
+            when (item.place) {
+                Place.Notes -> popBackStack<NotesRoute>(inclusive = false)
+                Place.Archive -> navigate(ArchiveRoute) { popUpTo<NotesRoute>() }
+                Place.Trash -> navigate(TrashRoute) { popUpTo<NotesRoute>() }
+                Place.Settings -> navigate(SettingsRoute) { launchSingleTop = true }
+                Place.About -> navigate(AboutRoute) { launchSingleTop = true }
             }
-        }
-
-        Place.Settings -> {
-            navigate(SettingsRoute) { launchSingleTop = true }
-        }
-
-        Place.About -> {
-            navigate(AboutRoute) { launchSingleTop = true }
         }
     }
 }
