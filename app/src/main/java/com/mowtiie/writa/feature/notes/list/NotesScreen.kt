@@ -120,7 +120,6 @@ class NotesActions(
     val onSearchOpen: () -> Unit = {},
     val onSearchChange: (String) -> Unit = {},
     val onSearchClose: () -> Unit = {},
-    val onTagToggle: (String) -> Unit = {},
     val onSortSelected: (Sort) -> Unit = {},
     val onSwipeDelete: (Long) -> Unit = {},
     val onUndo: () -> Unit = {},
@@ -146,7 +145,6 @@ fun NotesDestination(
                 onSearchOpen = viewModel::onSearchOpen,
                 onSearchChange = viewModel::onSearchChange,
                 onSearchClose = viewModel::onSearchClose,
-                onTagToggle = viewModel::onTagToggle,
                 onSortSelected = viewModel::onSortSelected,
                 onSwipeDelete = viewModel::onSwipeDelete,
                 onUndo = viewModel::onUndo,
@@ -186,13 +184,13 @@ fun NotesScreen(
                     SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
                 } else {
                     NotesTopBar(
+                        title = state.tag?.let { stringResource(R.string.notes_tag_title, it) },
                         onSearch = actions.onSearchOpen,
                         onSort = { showSort = true },
                         navigation = navigation,
                         scrollBehavior = scrollBehavior,
                     )
                 }
-                if (state.tags.isNotEmpty()) TagBar(state.tags, actions.onTagToggle)
                 state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
             }
         },
@@ -228,13 +226,15 @@ fun NotesScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NotesTopBar(
+    /** The tag view's title, or null for the app's name. */
+    title: String?,
     onSearch: () -> Unit,
     onSort: () -> Unit,
     navigation: NotesNavigation,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
-        title = { TopBarTitle(stringResource(R.string.app_name)) },
+        title = { TopBarTitle(title ?: stringResource(R.string.app_name)) },
         navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
         scrollBehavior = scrollBehavior,
         actions = {
@@ -350,31 +350,6 @@ private fun bannerText(reason: RefreshFailure): Int =
         RefreshFailure.Unavailable -> R.string.notes_banner_unavailable
         RefreshFailure.SchemaOutdated, RefreshFailure.Other -> R.string.notes_banner_other
     }
-
-@Composable
-private fun TagBar(
-    tags: List<TagCount>,
-    onToggle: (String) -> Unit,
-) {
-    val description = stringResource(R.string.notes_filter_by_tag)
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .semantics { contentDescription = description },
-    ) {
-        items(tags, key = { it.key }) { tag ->
-            FilterChip(
-                selected = tag.selected,
-                onClick = { onToggle(tag.key) },
-                label = { Text(stringResource(R.string.notes_tag_with_count, tag.tag, tag.count)) },
-            )
-        }
-    }
-}
 
 @Composable
 private fun SortDialog(
@@ -569,7 +544,7 @@ private fun EmptyState(
         when (reason) {
             EmptyReason.NoNotes -> stringResource(R.string.notes_empty)
             is EmptyReason.NoMatchForSearch -> stringResource(R.string.notes_empty_search, reason.search)
-            EmptyReason.NoMatchForTags -> stringResource(R.string.notes_empty_tags)
+            is EmptyReason.NoMatchForTag -> stringResource(R.string.notes_empty_tag, reason.tag)
             EmptyReason.LoadFailed -> stringResource(R.string.notes_empty_offline)
         }
     val icon = if (reason == EmptyReason.LoadFailed) R.drawable.ic_offline else R.drawable.ic_notes

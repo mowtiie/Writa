@@ -55,7 +55,8 @@ data class NoteListUiState(
     val isLoaded: Boolean = false,
     val search: String = "",
     val isSearchOpen: Boolean = false,
-    val tags: List<TagCount> = emptyList(),
+    /** The tag this list shows the notes of, or null for every note. */
+    val tag: String? = null,
     val sort: Sort = Sort.NEWEST,
     val isRefreshing: Boolean = false,
     val banner: NotesBanner? = null,
@@ -71,7 +72,8 @@ data class NoteListUiState(
 
 /**
  * The notes list: what is shown follows the local database, so every change made here or by a refresh or upload
- * appears by itself. Search, tag filter and sort are applied on the device.
+ * appears by itself. Search, tag filter and sort are applied on the device. The tag comes from the screen's route
+ * ([com.mowtiie.writa.navigation.TagRoute]); without one, every note is shown.
  *
  * Swiping a note away hides it and starts an undo period. The move to the trash is committed when the period ends,
  * when another note is swiped, or when the screen stops, and Undo within the period cancels it.
@@ -88,7 +90,8 @@ class NoteListViewModel
     ) : ViewModel() {
         private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
         private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
-        private val selectedTags = MutableStateFlow(savedState.get<ArrayList<String>>(KEY_TAGS).orEmpty().toSet())
+        private val tag: String? = savedState.get<String>(KEY_TAG)
+        private val tagKey: String? = tag?.let(Tags::key)
         private val pendingDelete = MutableStateFlow<PendingDelete?>(null)
         private val committing = MutableStateFlow<Set<Long>>(emptySet())
         private val message = MutableStateFlow<NoteListMessage?>(null)
@@ -115,8 +118,8 @@ class NoteListViewModel
             Indexed(visible.items, SearchableNotes(visible.items.map { it.note }), visible.pendingDelete)
 
         private val listing: Flow<Listing> =
-            combine(indexed, search, selectedTags, sort) { indexed, search, selected, sort ->
-                indexed.shape(search, selected, sort)
+            combine(indexed, search, sort) { indexed, search, sort ->
+                indexed.shape(search, tagKey, sort)
             }.flowOn(defaultDispatcher)
 
         private val chrome: Flow<Chrome> =
@@ -151,7 +154,7 @@ class NoteListViewModel
                     isLoaded = true,
                     search = chrome.search,
                     isSearchOpen = chrome.searchOpen,
-                    tags = listing.tags,
+                    tag = tag,
                     sort = listing.sort,
                     isRefreshing = refresh is RefreshState.Loading,
                     banner = NotesBanner.of(refresh, pendingChanges),
@@ -162,6 +165,7 @@ class NoteListViewModel
                             shown = listing.items.size,
                             search = listing.search,
                             loadFailed = refresh is RefreshState.Failed,
+                            tag = tag,
                         ),
                     pendingChanges = pendingChanges,
                     schemaOutdated = sync.schemaOutdated,
@@ -172,7 +176,7 @@ class NoteListViewModel
             }.stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-                NoteListUiState(search = search.value, isSearchOpen = searchOpen.value),
+                NoteListUiState(search = search.value, isSearchOpen = searchOpen.value, tag = tag),
             )
 
         init {
@@ -188,9 +192,6 @@ class NoteListViewModel
                 }
             }
             viewModelScope.launch {
-                indexed.map { it.tagKeys }.distinctUntilChanged().collect { existing -> pruneSelection(existing) }
-            }
-            viewModelScope.launch {
                 repository.observeActive().collect { notes ->
                     forgetCommittedNotesThatAreGone(notes.mapTo(HashSet()) { it.id })
                 }
@@ -203,7 +204,7 @@ class NoteListViewModel
             viewModelScope.launch { repository.refresh() }
         }
 
-        // ---------------------------- search, tags, sort ----------------------------
+        // ---------------------------- search and sort ----------------------------
 
         fun onSearchOpen() {
             savedState[KEY_SEARCH_OPEN] = true
@@ -223,25 +224,8 @@ class NoteListViewModel
             search.value = ""
         }
 
-        fun onTagToggle(key: String) {
-            setSelectedTags(if (key in selectedTags.value) selectedTags.value - key else selectedTags.value + key)
-        }
-
-        fun onClearTags() = setSelectedTags(emptySet())
-
         fun onSortSelected(sort: Sort) {
             viewModelScope.launch { settingsStore.setSort(sort) }
-        }
-
-        private fun setSelectedTags(keys: Set<String>) {
-            savedState[KEY_TAGS] = ArrayList(keys)
-            selectedTags.value = keys
-        }
-
-        /** A tag disappears with its last note, and must not come back selected if it is used again later. */
-        private fun pruneSelection(existing: Set<String>) {
-            val kept = selectedTags.value.filter { it in existing }.toSet()
-            if (kept != selectedTags.value) setSelectedTags(kept)
         }
 
         // ---------------------------- swiping a note away ----------------------------
@@ -367,7 +351,6 @@ class NoteListViewModel
         /** The list together with the search and sort it was made for, so the screen never mixes old and new. */
         private class Listing(
             val items: List<NoteListItem>,
-            val tags: List<TagCount>,
             val total: Int,
             val search: String,
             val sort: Sort,
@@ -379,20 +362,14 @@ class NoteListViewModel
             val searchable: SearchableNotes,
             val pendingDelete: PendingDelete?,
         ) {
-            private val usage: Map<String, Int> = Tags.usage(items.map { it.note.tags })
-
-            val tagKeys: Set<String> = usage.keys.mapTo(HashSet(), Tags::key)
-
             fun shape(
                 search: String,
-                selectedKeys: Set<String>,
+                tagKey: String?,
                 sort: Sort,
             ): Listing {
-                val effective = selectedKeys.filterTo(HashSet()) { it in tagKeys }
                 val byId = items.associateBy { it.note.id }
-                val shown = searchable.apply(NoteListQuery(search, effective, sort)).map { byId.getValue(it.id) }
-                val tags = usage.map { (tag, count) -> TagCount(tag, Tags.key(tag), count, Tags.key(tag) in effective) }
-                return Listing(shown, tags, items.size, search, sort, pendingDelete)
+                val shown = searchable.apply(NoteListQuery(search, tagKey, sort)).map { byId.getValue(it.id) }
+                return Listing(shown, items.size, search, sort, pendingDelete)
             }
         }
 
@@ -401,6 +378,8 @@ class NoteListViewModel
             private const val STOP_TIMEOUT_MS = 5_000L
             private const val KEY_SEARCH = "search"
             private const val KEY_SEARCH_OPEN = "searchOpen"
-            private const val KEY_TAGS = "tags"
+
+            /** The tag view's tag: the name [com.mowtiie.writa.navigation.TagRoute] gives it in the saved state. */
+            const val KEY_TAG = "tag"
         }
     }

@@ -68,19 +68,17 @@ class TagsTest {
     }
 
     @Test
-    fun matchesAnyOfTheSelectedTags() {
-        val selected = setOf("home", "work")
-
-        assertTrue(Tags.matchesAny(listOf("Home"), selected))
-        assertTrue(Tags.matchesAny(listOf("x", "WORK"), selected))
-        assertFalse(Tags.matchesAny(listOf("other"), selected))
-        assertFalse(Tags.matchesAny(emptyList(), selected))
+    fun matchesTheSelectedTagWhateverItsCase() {
+        assertTrue(Tags.matches(listOf("Home"), "home"))
+        assertTrue(Tags.matches(listOf("x", "WORK"), "work"))
+        assertFalse(Tags.matches(listOf("other"), "home"))
+        assertFalse(Tags.matches(emptyList(), "home"))
     }
 
     @Test
-    fun emptySelectionMatchesEverything() {
-        assertTrue(Tags.matchesAny(emptyList(), emptySet()))
-        assertTrue(Tags.matchesAny(listOf("a"), emptySet()))
+    fun noTagMatchesEverything() {
+        assertTrue(Tags.matches(emptyList(), null))
+        assertTrue(Tags.matches(listOf("a"), null))
     }
 
     @Test

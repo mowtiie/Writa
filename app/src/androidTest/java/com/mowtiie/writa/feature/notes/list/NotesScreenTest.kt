@@ -69,7 +69,6 @@ class NotesScreenTest {
             onSearchOpen = { calls += "searchOpen" },
             onSearchChange = { calls += "search:$it" },
             onSearchClose = { calls += "searchClose" },
-            onTagToggle = { calls += "tag:$it" },
             onSortSelected = { calls += "sort:$it" },
             onSwipeDelete = { calls += "swipe:$it" },
             onUndo = { calls += "undo" },
@@ -214,7 +213,7 @@ class NotesScreenTest {
             mapOf(
                 EmptyReason.NoNotes to text(R.string.notes_empty),
                 EmptyReason.NoMatchForSearch("milk") to text(R.string.notes_empty_search, "milk"),
-                EmptyReason.NoMatchForTags to text(R.string.notes_empty_tags),
+                EmptyReason.NoMatchForTag("home") to text(R.string.notes_empty_tag, "home"),
                 EmptyReason.LoadFailed to text(R.string.notes_empty_offline),
             )
         show()
@@ -342,35 +341,23 @@ class NotesScreenTest {
         assertEquals(listOf("refresh"), calls)
     }
 
-    // ---------------------------- tags ----------------------------
+    // ---------------------------- a tag view ----------------------------
 
     @Test
-    fun theTagBarShowsEveryTagWithItsCount() {
-        show(
-            NoteListUiState(
-                isLoaded = true,
-                tags = listOf(TagCount("work", "work", 2, false), TagCount("home", "home", 1, true)),
-            ),
-        )
+    fun aTagViewIsTitledWithTheTag() {
+        show(stateWith(note(1, tags = listOf("home"))).copy(tag = "home"))
 
-        rule.onNodeWithText(text(R.string.notes_tag_with_count, "work", 2)).assertIsDisplayed().assert(!isSelected)
-        rule.onNodeWithText(text(R.string.notes_tag_with_count, "home", 1)).assertIsDisplayed().assertIsSelected()
+        // The note's own tags read "#home" too; the title is the heading.
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        rule.onNode(hasText(text(R.string.notes_tag_title, "home"), substring = false) and heading).assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.app_name)).assertCountEquals(0)
     }
 
     @Test
-    fun tappingATagTogglesIt() {
-        show(NoteListUiState(isLoaded = true, tags = listOf(TagCount("Work", "work", 2, false))))
+    fun anEmptyTagViewSaysWhichTag() {
+        show(NoteListUiState(isLoaded = true, tag = "home", emptyReason = EmptyReason.NoMatchForTag("home")))
 
-        rule.onNodeWithText(text(R.string.notes_tag_with_count, "Work", 2)).performClick()
-
-        assertEquals(listOf("tag:work"), calls)
-    }
-
-    @Test
-    fun withoutTagsThereIsNoFilterBar() {
-        show(stateWith(note(1)))
-
-        rule.onAllNodes(hasContentDescription(text(R.string.notes_filter_by_tag))).assertCountEquals(0)
+        rule.onNodeWithText(text(R.string.notes_empty_tag, "home")).assertIsDisplayed()
     }
 
     private val isSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)

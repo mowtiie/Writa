@@ -6,8 +6,8 @@ import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
 /** What the user asked of the notes list. Filtering and sorting happen on the device, never on the server. */
 data class NoteListQuery(
     val search: String = "",
-    /** [Tags.key] forms; a note matches if it has any of them. Empty means no tag filter. */
-    val tagKeys: Set<String> = emptySet(),
+    /** The [Tags.key] of the one tag the notes must have, or null for every note. */
+    val tagKey: String? = null,
     val sort: Sort = Sort.NEWEST,
 )
 
@@ -25,7 +25,7 @@ class SearchableNotes(
         val needle = query.search.trim().lowercase()
         val matching =
             notes.filter { note ->
-                Tags.matchesAny(note.tags, query.tagKeys) && (needle.isEmpty() || needle in haystacks.getValue(note.id))
+                Tags.matches(note.tags, query.tagKey) && (needle.isEmpty() || needle in haystacks.getValue(note.id))
             }
         return sorted(matching, query.sort).sortedByDescending { it.pinned }
     }

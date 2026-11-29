@@ -81,9 +81,17 @@ class NoteListModelsTest {
     }
 
     @Test
-    fun filteringByTagsWithoutMatchesIsToldApartFromSearching() {
-        assertEquals(EmptyReason.NoMatchForTags, EmptyReason.of(true, totalNotes = 4, shown = 0, search = ""))
-        assertEquals(EmptyReason.NoMatchForTags, EmptyReason.of(true, totalNotes = 4, shown = 0, search = "   "))
+    fun anEmptyTagViewNamesTheTagEvenWithNoNotesAtAll() {
+        assertEquals(EmptyReason.NoMatchForTag("home"), EmptyReason.of(true, 4, shown = 0, search = "", tag = "home"))
+        assertEquals(EmptyReason.NoMatchForTag("home"), EmptyReason.of(true, 0, shown = 0, search = " ", tag = "home"))
+    }
+
+    @Test
+    fun aSearchInATagViewWithoutMatchesNamesTheSearch() {
+        assertEquals(
+            EmptyReason.NoMatchForSearch("milk"),
+            EmptyReason.of(true, totalNotes = 0, shown = 0, search = "milk", tag = "home"),
+        )
     }
 
     @Test
@@ -97,8 +105,8 @@ class NoteListModelsTest {
     @Test
     fun aFailedLoadDoesNotHideSavedNotesThatDoNotMatch() {
         assertEquals(
-            EmptyReason.NoMatchForTags,
-            EmptyReason.of(true, totalNotes = 4, shown = 0, search = "", loadFailed = true),
+            EmptyReason.NoMatchForTag("home"),
+            EmptyReason.of(true, totalNotes = 4, shown = 0, search = "", loadFailed = true, tag = "home"),
         )
     }
 

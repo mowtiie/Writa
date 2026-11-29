@@ -42,10 +42,11 @@ object Tags {
         b: List<String>,
     ): Boolean = a.size == b.size && a.map(::key).toSet() == b.map(::key).toSet()
 
-    fun matchesAny(
+    /** Whether a note with [noteTags] belongs in the view of the tag with [selectedKey]; null is every note. */
+    fun matches(
         noteTags: List<String>,
-        selectedKeys: Set<String>,
-    ): Boolean = selectedKeys.isEmpty() || noteTags.any { key(it) in selectedKeys }
+        selectedKey: String?,
+    ): Boolean = selectedKey == null || noteTags.any { key(it) == selectedKey }
 
     fun usage(tagsPerNote: Iterable<List<String>>): Map<String, Int> {
         val spelling = LinkedHashMap<String, String>()
