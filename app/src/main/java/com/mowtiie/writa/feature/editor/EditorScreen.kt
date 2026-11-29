@@ -102,6 +102,7 @@ import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.format
+import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
@@ -453,13 +454,31 @@ private fun WritePage(
                 inputTransformation = if (markdown) ListContinuationInput else null,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().focusRequester(contentFocus),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .focusRequester(contentFocus)
+                        .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
             )
         }
         if (markdown) {
-            // The level of the line the cursor is on, for the Heading button.
+            // What the cursor's line is, for the buttons that depend on it.
             val headingLevel by remember(content) {
                 derivedStateOf { MarkdownFormatting.headingLevel(content.text, content.selection.start) }
+            }
+            val canIndent by remember(content) {
+                derivedStateOf {
+                    MarkdownFormatting.canIndent(
+                        content.text,
+                        content.selection.start,
+                        content.selection.end,
+                    )
+                }
+            }
+            val canOutdent by remember(content) {
+                derivedStateOf {
+                    MarkdownFormatting.canOutdent(content.text, content.selection.start, content.selection.end)
+                }
             }
             FormatToolbar(
                 onAction = { action ->
@@ -467,6 +486,13 @@ private fun WritePage(
                     contentFocus.requestFocus()
                 },
                 headingLevel = headingLevel,
+                enabled = { button ->
+                    when (button) {
+                        FormatButton.Indent -> canIndent
+                        FormatButton.Outdent -> canOutdent
+                        else -> true
+                    }
+                },
             )
         }
     }
@@ -481,6 +507,7 @@ private fun WritePage(
 private fun FormatToolbar(
     onAction: (FormatAction) -> Unit,
     headingLevel: Int = 0,
+    enabled: (FormatButton) -> Boolean = { true },
     fixed: @Composable RowScope.() -> Unit = {},
 ) {
     // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
@@ -509,7 +536,7 @@ private fun FormatToolbar(
                         if (button == FormatButton.Heading) {
                             HeadingButton(headingLevel, onClick = { onAction(button.action) })
                         } else {
-                            IconButton(onClick = { onAction(button.action) }) {
+                            IconButton(onClick = { onAction(button.action) }, enabled = enabled(button)) {
                                 Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
                             }
                         }
@@ -589,6 +616,8 @@ private enum class FormatButton(
         Group.Lists,
     ),
     Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, R.string.editor_format_checklist, Group.Lists),
+    Indent(FormatAction.Indent, R.drawable.ic_format_indent_increase, R.string.editor_format_indent, Group.Lists),
+    Outdent(FormatAction.Outdent, R.drawable.ic_format_indent_decrease, R.string.editor_format_outdent, Group.Lists),
     Quote(FormatAction.Quote, R.drawable.ic_format_quote, R.string.editor_format_quote, Group.Blocks),
     Code(FormatAction.Code, R.drawable.ic_format_code, R.string.editor_format_code, Group.Blocks),
     Link(FormatAction.Link, R.drawable.ic_format_link, R.string.editor_format_link, Group.Blocks),

@@ -239,6 +239,8 @@
     <string name="editor_format_list">Bulleted list</string>
     <string name="editor_format_numbered_list">Numbered list</string>
     <string name="editor_format_checklist">Checklist</string>
+    <string name="editor_format_indent">Indent</string>
+    <string name="editor_format_outdent">Outdent</string>
     <string name="editor_format_quote">Quote</string>
     <string name="editor_format_code">Code</string>
     <string name="editor_format_link">Link</string>

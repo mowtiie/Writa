@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -24,12 +26,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -371,6 +377,31 @@ class EditorScreenTest {
     }
 
     @Test
+    fun indentAndOutdentAreOffAwayFromAList() {
+        show(existing.copy(draft = NoteDraft("Seven", "plain"), contentSelection = TextRange(2)))
+
+        rule.onNodeWithContentDescription(text(R.string.editor_format_indent)).assertIsNotEnabled()
+        rule.onNodeWithContentDescription(text(R.string.editor_format_outdent)).assertIsNotEnabled()
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun tabAndShiftTabIndentAndOutdentAListItem() {
+        show(existing.copy(draft = NoteDraft("Seven", "- milk\n- eggs"), contentSelection = TextRange(13)))
+
+        contentField().requestFocus()
+        contentField().performKeyInput { pressKey(Key.Tab) }
+        rule.waitForIdle()
+        assertEquals("- milk\n  - eggs", state.draft.content)
+
+        contentField().performKeyInput {
+            withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) }
+        }
+        rule.waitForIdle()
+        assertEquals("- milk\n- eggs", state.draft.content)
+    }
+
+    @Test
     fun everyToolbarButtonIsLabelledAndChangesTheContent() {
         val buttons =
             listOf(
@@ -381,6 +412,9 @@ class EditorScreenTest {
                 R.string.editor_format_list,
                 R.string.editor_format_numbered_list,
                 R.string.editor_format_checklist,
+                // The content is a checklist item by now, so both have a list line to act on.
+                R.string.editor_format_indent,
+                R.string.editor_format_outdent,
                 R.string.editor_format_quote,
                 R.string.editor_format_code,
                 R.string.editor_format_link,
