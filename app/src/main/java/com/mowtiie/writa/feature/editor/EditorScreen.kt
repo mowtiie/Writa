@@ -80,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -474,13 +475,19 @@ private fun WritePage(
     LaunchedEffect(state.titleMissing) { if (state.titleMissing) titleFocus.requestFocus() }
     LaunchedEffect(Unit) { if (state.isNew && state.draft.title.isEmpty()) titleFocus.requestFocus() }
 
+    // The toolbar is for the text, so it shows only while the text is being edited: while the content has focus, or
+    // the toolbar itself (a keyboard user tabbing from the text to its buttons).
+    var contentFocused by remember { mutableStateOf(false) }
+    var toolbarFocused by remember { mutableStateOf(false) }
+    val showToolbar = markdown && (contentFocused || toolbarFocused)
+
     // The toolbar sits above the keyboard; the fields scroll in the space left. Without the toolbar, the fields keep
     // clear of the navigation bar themselves.
     Column(
         Modifier
             .fillMaxSize()
             .imePadding()
-            .then(if (markdown) Modifier else Modifier.navigationBarsPadding()),
+            .then(if (showToolbar) Modifier else Modifier.navigationBarsPadding()),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
@@ -496,11 +503,12 @@ private fun WritePage(
                 markdown = markdown,
                 modifier =
                     Modifier
+                        .onFocusChanged { contentFocused = it.hasFocus }
                         .focusRequester(contentFocus)
                         .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
             )
         }
-        if (markdown) {
+        if (showToolbar) {
             // What the cursor's line is, for the buttons that depend on it.
             val headingLevel by remember(content) {
                 derivedStateOf { MarkdownFormatting.headingLevel(content.text, content.selection.start) }
@@ -520,6 +528,7 @@ private fun WritePage(
                 }
             }
             FormatToolbar(
+                modifier = Modifier.onFocusChanged { toolbarFocused = it.hasFocus },
                 onAction = { action ->
                     content.format(action)
                     contentFocus.requestFocus()
@@ -659,12 +668,14 @@ private fun FormatToolbar(
     headingLevel: Int = 0,
     enabled: (FormatButton) -> Boolean = { true },
     fixed: @Composable RowScope.() -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
     // above it (with the keyboard open, the keyboard already covers that inset).
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
