@@ -1,8 +1,8 @@
 package com.mowtiie.writa.feature.tags
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class TagListingTest {
     private val home = TagSummary("home", inNotes = 3, archived = 1, trashed = 0)

@@ -2,7 +2,6 @@ package com.mowtiie.writa.feature.notes.remote
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import java.io.IOException
 
 /** A row of the server's `notes` table. Every column the server may send as null is nullable here. */
 @Serializable
