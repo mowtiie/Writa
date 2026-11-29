@@ -94,6 +94,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
+import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
@@ -236,7 +237,7 @@ private fun NotesTopBar(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
-        title = { Text(stringResource(R.string.app_name), modifier = Modifier.semantics { heading() }) },
+        title = { TopBarTitle(stringResource(R.string.app_name)) },
         scrollBehavior = scrollBehavior,
         actions = {
             IconButton(onClick = onSearch) {

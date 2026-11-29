@@ -58,6 +58,7 @@ import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
+import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.setup.SetupSheet
@@ -168,7 +169,7 @@ fun SettingsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.settings_title), modifier = Modifier.semantics { heading() }) },
+                title = { TopBarTitle(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(

@@ -37,6 +37,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
+import com.mowtiie.writa.core.ui.TopBarTitle
 
 /** What the user can do on the About screen, apart from going back. */
 class AboutActions(
@@ -92,7 +93,7 @@ fun AboutScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.about_title), modifier = Modifier.semantics { heading() }) },
+                title = { TopBarTitle(stringResource(R.string.about_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
