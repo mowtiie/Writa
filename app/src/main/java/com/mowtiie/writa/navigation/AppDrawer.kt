@@ -38,10 +38,7 @@ import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalDrawerState
 
-/**
- * A place the drawer leads to. Notes, Archive, Trash and Tags are top-level: the drawer switches between them, and
- * their screens show ☰. Settings and About are pages on top.
- */
+/** A place the drawer leads to. All are top-level: the drawer switches between them, and their screens show ☰. */
 internal enum class Place(
     @param:StringRes val label: Int,
     @param:DrawableRes val icon: Int,
@@ -57,11 +54,11 @@ internal enum class Place(
 /**
  * The one navigation drawer, around every screen so it doesn't come and go with them. It opens only from ☰: a swipe
  * would fight the system Back gesture and the notes' own swipe. Once open, a swipe, Back or a tap outside closes it.
- * [selected] is the top-level place showing (Tags also in a tag view), or null on any other screen, where the drawer
- * can't be used at all.
+ * [selected] is the top-level place showing (Tags also in a tag view), or null on any other screen (the editor,
+ * sign-in), where the drawer can't be used at all.
  *
  * In a [wide] window the drawer stays open beside the top-level screens instead, and ☰ is hidden; other screens (the
- * editor, Settings) still fill the window. The modal drawer and [content] keep their place in either case, so
+ * editor, sign-in) still fill the window. The modal drawer and [content] keep their place in either case, so
  * changing the window's width keeps the screens and their state.
  */
 @Composable
