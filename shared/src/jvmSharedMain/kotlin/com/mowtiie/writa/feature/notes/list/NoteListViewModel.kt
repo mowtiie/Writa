@@ -13,6 +13,7 @@ import com.mowtiie.writa.feature.notes.SearchableNotes
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.feature.notes.ui.rangeSelection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -325,7 +326,18 @@ class NoteListViewModel(
     fun onToggleSelected(key: Long) {
         val current = currentSelection()
         setSelection(if (key in current) current - key else current + key)
+        selectionAnchor = key
     }
+
+    /** Selects every note from the last one selected or unselected to the one with [key] (Shift+click). */
+    fun onSelectRange(key: Long) {
+        val order = state.value.items.map { it.key }
+        setSelection(rangeSelection(order, currentSelection(), selectionAnchor, key))
+        selectionAnchor = key
+    }
+
+    /** Where Shift+click ranges from: the note clicked last. */
+    private var selectionAnchor: Long? = null
 
     fun onSelectAll() = setSelection(state.value.items.mapTo(LinkedHashSet()) { it.key })
 

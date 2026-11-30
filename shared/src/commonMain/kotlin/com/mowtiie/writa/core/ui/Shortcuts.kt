@@ -28,7 +28,16 @@ enum class Shortcut {
 
     /** Esc: close what was opened last (the note, the search, the selection). */
     Close,
+
+    /** Ctrl+A: select every note listed. A text field with focus selects its text instead. */
+    SelectAll,
+
+    /** Delete: move the selected notes to the trash (or, in the trash, delete them). A text field deletes a letter. */
+    Delete,
     ;
+
+    /** Whether a focused text field has its own use for the key and gets it first. */
+    val textFieldsFirst: Boolean get() = this == SelectAll || this == Delete
 
     companion object {
         /** The shortcut [event] is, if any. Only key presses count, and only with exactly the modifiers listed. */
@@ -43,10 +52,15 @@ enum class Shortcut {
                     Key.N -> NewNote
                     Key.F -> Search
                     Key.S -> Save
+                    Key.A -> SelectAll
                     else -> null
                 }
             } else {
-                if (event.key == Key.Escape) Close else null
+                when (event.key) {
+                    Key.Escape -> Close
+                    Key.Delete -> Delete
+                    else -> null
+                }
             }
         }
     }

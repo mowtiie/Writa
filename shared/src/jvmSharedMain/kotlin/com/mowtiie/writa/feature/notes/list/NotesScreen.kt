@@ -103,6 +103,7 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
+import com.mowtiie.writa.feature.notes.ui.ClickSelect
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteListItem
@@ -110,6 +111,7 @@ import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
+import com.mowtiie.writa.feature.notes.ui.rememberClickKeys
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
@@ -200,6 +202,8 @@ class NotesActions(
     val onMessageShown: () -> Unit = {},
     /** Selects or unselects a note by its list key ([NoteListItem.key]). */
     val onToggleSelected: (Long) -> Unit = {},
+    /** Selects every note from the last one clicked to this one (Shift+click on the desktop). */
+    val onSelectRange: (Long) -> Unit = {},
     val onSelectAll: () -> Unit = {},
     val onClearSelection: () -> Unit = {},
     val onPinSelected: () -> Unit = {},
@@ -241,6 +245,7 @@ fun NotesDestination(
                 onDiscardFailed = viewModel::discardFailed,
                 onMessageShown = viewModel::onMessageShown,
                 onToggleSelected = viewModel::onToggleSelected,
+                onSelectRange = viewModel::onSelectRange,
                 onSelectAll = viewModel::onSelectAll,
                 onClearSelection = viewModel::onClearSelection,
                 onPinSelected = viewModel::pinSelected,
@@ -277,6 +282,8 @@ fun NotesScreen(
     OnShortcut(Shortcut.Search, enabled = !state.isSelecting && !state.isSearchOpen) { actions.onSearchOpen() }
     OnShortcut(Shortcut.Close, enabled = state.isSearchOpen && !state.isSelecting) { actions.onSearchClose() }
     OnShortcut(Shortcut.Close, enabled = state.isSelecting) { actions.onClearSelection() }
+    OnShortcut(Shortcut.SelectAll, enabled = state.items.isNotEmpty()) { actions.onSelectAll() }
+    OnShortcut(Shortcut.Delete, enabled = state.isSelecting) { actions.onTrashSelected() }
 
     val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
@@ -826,6 +833,7 @@ private fun SwipeableNote(
 ) {
     val note = item.note
     var confirmDiscard by remember { mutableStateOf(false) }
+    val clickKeys = rememberClickKeys()
 
     val pin = stringResource(if (note.pinned) Res.string.notes_action_unpin else Res.string.notes_action_pin)
     val archive = stringResource(Res.string.notes_action_archive)
@@ -853,6 +861,11 @@ private fun SwipeableNote(
             // While swiped, the note is rounded all round, as Material's swipe-to-reveal shows it.
             shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
             onClick = {
+                when (clickKeys?.take()) {
+                    ClickSelect.Toggle -> return@NoteListItem actions.onToggleSelected(item.key)
+                    ClickSelect.Range -> return@NoteListItem actions.onSelectRange(item.key)
+                    else -> Unit
+                }
                 when {
                     selecting -> actions.onToggleSelected(item.key)
 
@@ -869,6 +882,7 @@ private fun SwipeableNote(
             showPinned = false,
             modifier =
                 Modifier
+                    .then(clickKeys?.modifier() ?: Modifier)
                     .semantics {
                         customActions =
                             buildList {

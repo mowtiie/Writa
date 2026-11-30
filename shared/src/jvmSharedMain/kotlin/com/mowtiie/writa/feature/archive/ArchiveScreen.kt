@@ -72,6 +72,7 @@ fun ArchiveScreen(
                         title = pluralStringResource(Res.plurals.notes_trash_confirm_title_many, count, count),
                         message = pluralStringResource(Res.plurals.notes_trash_confirm_message_many, count, count),
                     ),
+                    isDelete = true,
                 ) { actions.onMoveToTrash(ids) },
             )
         },
