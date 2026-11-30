@@ -5,14 +5,6 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-enum class Contrast(
-    val key: String,
-) {
-    Low("contrast_low"),
-    Medium("contrast_medium"),
-    High("contrast_high"),
-}
-
 fun colorSchemeFor(
     contrast: Contrast,
     darkTheme: Boolean,

@@ -24,6 +24,7 @@ import com.mowtiie.writa.core.security.KeystoreSecureStorageFactory
 import com.mowtiie.writa.core.security.SessionStore
 import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.crash.CrashReportStore
+import com.mowtiie.writa.feature.crash.forApp
 import com.mowtiie.writa.feature.notes.NoteCodec
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource

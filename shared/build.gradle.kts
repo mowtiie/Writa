@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 kotlin {
@@ -36,6 +38,16 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        // The data layer: both targets run on a JVM, so OkHttp and java.time are used as they are.
+        // jvmSharedMain is created by the hierarchy template below, so it is configured when it appears.
+        matching { it.name == "jvmSharedMain" }.configureEach {
+            dependencies {
+                api(libs.androidx.datastore.preferences)
+                api(libs.androidx.room.runtime)
+                api(libs.kotlinx.coroutines.core)
+                api(libs.okhttp)
+            }
+        }
     }
 
     // Both targets run on a JVM, so code that needs the JDK (javax.crypto, for one) is shared between them in
@@ -51,4 +63,15 @@ kotlin {
             }
         }
     }
+}
+
+// Room generates the database code for each target. The schema of every version is kept in schemas/, which
+// migrations and their tests are written against: never delete or edit an exported version.
+dependencies {
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspDesktop", libs.androidx.room.compiler)
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
