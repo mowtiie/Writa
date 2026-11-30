@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="markdown_shown_as_plain_text">This note is too long or too deeply nested to format, so it is shown as plain text.</string>
+</resources>

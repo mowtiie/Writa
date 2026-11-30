@@ -50,8 +50,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -265,7 +269,13 @@ class EditorScreenTest {
 
         rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithText(text(R.string.markdown_shown_as_plain_text)).fetchSemanticsNodes().isNotEmpty()
+            rule
+                .onAllNodesWithText(
+                    runBlocking {
+                        getString(Res.string.markdown_shown_as_plain_text)
+                    },
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
 
         rule.onNodeWithText("bottom", substring = true).assertIsDisplayed()

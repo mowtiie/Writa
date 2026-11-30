@@ -29,6 +29,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -165,7 +169,7 @@ class MarkdownTextTest {
     }
 
     private val plainNotice =
-        InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.markdown_shown_as_plain_text)
+        runBlocking { getString(Res.string.markdown_shown_as_plain_text) }
 
     @Test
     fun previewShowsTheHeaderAndReachesTheEndOfALongNote() {

@@ -1,8 +1,8 @@
 package com.mowtiie.writa.core.ui.markdown
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class MarkdownPlainTest {
     private fun strip(content: String) = MarkdownPlain.strip(content)
@@ -71,8 +71,8 @@ class MarkdownPlainTest {
     @Test
     fun tableCellsAreSeparated() {
         val plain = strip("| a | b |\n|---|---|\n| 1 | 2 |")
-        assertTrue(plain, plain.lines().first().contains("a") && plain.lines().first().contains("b"))
-        assertTrue(plain, !plain.contains("|") && !plain.contains("---"))
+        assertTrue(plain.lines().first().contains("a") && plain.lines().first().contains("b"), plain)
+        assertTrue(!plain.contains("|") && !plain.contains("---"), plain)
     }
 
     @Test
