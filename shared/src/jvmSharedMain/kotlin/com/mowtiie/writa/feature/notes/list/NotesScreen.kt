@@ -133,7 +133,6 @@ import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_offline
 import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
-import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.navigate_up
@@ -365,8 +364,7 @@ fun NotesScreen(
             if (!state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current)) {
                 FloatingActionButton(onClick = navigation.onCreateNote) {
                     Icon(
-                        // On the desktop, the rail's New note icon.
-                        painterResource(if (desktop) Res.drawable.ic_edit_square else Res.drawable.ic_plus),
+                        painterResource(Res.drawable.ic_edit_square),
                         contentDescription = stringResource(Res.string.notes_add_note),
                     )
                 }

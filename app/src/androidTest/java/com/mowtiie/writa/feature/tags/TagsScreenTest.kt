@@ -39,6 +39,9 @@ import com.mowtiie.writa.shared.generated.resources.tag_delete
 import com.mowtiie.writa.shared.generated.resources.tag_delete_title
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_new
+import com.mowtiie.writa.shared.generated.resources.tag_new_create
+import com.mowtiie.writa.shared.generated.resources.tag_new_exists
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
 import com.mowtiie.writa.shared.generated.resources.tags_archived
@@ -97,6 +100,7 @@ class TagsScreenTest {
                         TagsNavigation(
                             onOpenTag = { calls += "open:$it" },
                             onOpenDrawer = { calls += "drawer" },
+                            onNewTagNote = { calls += "newTag:$it" },
                         ),
                 )
             }
@@ -159,6 +163,29 @@ class TagsScreenTest {
         tagRow("work").performClick()
 
         assertEquals(listOf("open:work"), calls)
+    }
+
+    @Test
+    fun newTagAsksForANameAndStartsANoteWithIt() {
+        show()
+
+        rule.onNodeWithContentDescription(text(Res.string.tag_new)).performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("reading")
+        rule.onNodeWithText(text(Res.string.tag_new_create)).performClick()
+
+        assertEquals(listOf("newTag:reading"), calls)
+    }
+
+    @Test
+    fun aNewTagNamedLikeAnotherUsesThatTag() {
+        show()
+
+        rule.onNodeWithContentDescription(text(Res.string.tag_new)).performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("HOME")
+        rule.onNodeWithText(text(Res.string.tag_new_exists)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_new_create)).performClick()
+
+        assertEquals(listOf("newTag:home"), calls)
     }
 
     @Test

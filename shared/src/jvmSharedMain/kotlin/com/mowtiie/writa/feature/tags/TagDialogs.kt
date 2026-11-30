@@ -32,11 +32,62 @@ import com.mowtiie.writa.shared.generated.resources.tag_delete_title
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_message
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_new
+import com.mowtiie.writa.shared.generated.resources.tag_new_create
+import com.mowtiie.writa.shared.generated.resources.tag_new_exists
+import com.mowtiie.writa.shared.generated.resources.tag_new_message
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_label
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Names a new tag. A tag lives on notes, so [onCreate] starts a note with it; a name that a tag in [existing] already
+ * has (whatever its case) uses that tag's spelling, and the dialog says so.
+ */
+@Composable
+internal fun NewTagDialog(
+    existing: List<String>,
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    val name = Tags.clean(field.text)
+    val match = existing.firstOrNull { Tags.key(it) == Tags.key(name) }
+    val canCreate = name.isNotEmpty()
+    val submit = {
+        onDismiss()
+        onCreate(match ?: name)
+    }
+
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.tag_new)) },
+        text = {
+            DialogContent {
+                Text(stringResource(Res.string.tag_new_message))
+                OutlinedTextField(
+                    value = field,
+                    onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
+                    label = { Text(stringResource(Res.string.tag_rename_label)) },
+                    prefix = { Text("#") },
+                    supportingText = match?.let { { Text(stringResource(Res.string.tag_new_exists)) } },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (canCreate) submit() }),
+                    modifier = Modifier.focusRequester(focus),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = submit, enabled = canCreate) { Text(stringResource(Res.string.tag_new_create)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
+    )
+}
 
 /**
  * Renames [tag]. A name that another tag in [existing] already has (whatever its case) merges the two, after asking;

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -96,6 +97,26 @@ class TagsTest {
 
             awaitText("house")
             waitUntil("home is gone", UI_TIMEOUT_MS) { onAllNodesWithText("home").fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun newTagStartsANoteWithItBesideTheTagsNotes() =
+        app {
+            onNodeWithText("Tags").performClick()
+            awaitText("home")
+
+            onNodeWithText("New tag").performClick()
+            awaitText("Start a note")
+            onNode(hasSetTextAction()).performTextInput("reading")
+            onNodeWithText("Start a note").performClick()
+
+            // The tag's notes, with the new note open beside them carrying the tag.
+            awaitText("#reading")
+            awaitDescription("Title")
+            waitUntil("the note has the tag", UI_TIMEOUT_MS) {
+                onAllNodesWithText("#reading").fetchSemanticsNodes().size == 2 // the view's title and the chip
+            }
+            screenshot("tags-new-tag")
         }
 
     @Test
