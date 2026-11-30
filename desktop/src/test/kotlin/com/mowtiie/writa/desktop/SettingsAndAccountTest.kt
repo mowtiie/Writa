@@ -35,6 +35,8 @@ class SettingsAndAccountTest {
 
             onNodeWithText("Theme").performClick()
             awaitText("Dark")
+            // Windows tells apps of no battery saver, so there is nothing for that choice to follow.
+            assertEquals(0, onAllNodesWithText("Battery saver").fetchSemanticsNodes().size)
             onAllNodesWithText("Light").onLast().performClick()
 
             waitUntil("the theme reads Light", UI_TIMEOUT_MS) {

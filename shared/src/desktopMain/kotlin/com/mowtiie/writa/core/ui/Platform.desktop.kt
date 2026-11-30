@@ -13,6 +13,8 @@ actual fun FilterObscuredTouches() = Unit
 
 actual val dynamicColorAvailable: Boolean = false
 
+actual val batterySaverAvailable: Boolean = false
+
 @OptIn(ExperimentalComposeUiApi::class)
 actual fun plainTextClipEntry(
     label: String,

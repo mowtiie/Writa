@@ -52,6 +52,7 @@ import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.batterySaverAvailable
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
 import com.mowtiie.writa.core.ui.theme.Contrast
@@ -325,7 +326,11 @@ fun SettingsScreen(
         SettingsDialog.Theme -> {
             ChoiceDialog(
                 title = stringResource(Res.string.settings_theme),
-                options = Theme.entries.map { it to stringResource(themeLabel(it)) },
+                // "Battery saver" only where there is one to follow.
+                options =
+                    Theme.entries
+                        .filter { it != Theme.Battery || batterySaverAvailable }
+                        .map { it to stringResource(themeLabel(it)) },
                 selected = state.settings.theme,
                 onSelect = actions.onThemeChange,
                 onDismiss = { dialog = null },

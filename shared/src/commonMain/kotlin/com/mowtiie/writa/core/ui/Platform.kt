@@ -14,6 +14,9 @@ expect fun FilterObscuredTouches()
 /** Whether the platform can take the theme's colours from the wallpaper (Android 12 and later). */
 expect val dynamicColorAvailable: Boolean
 
+/** Whether the system has a battery saver the theme can follow (the phone; Windows apps are not told of one). */
+expect val batterySaverAvailable: Boolean
+
 /** A clipboard entry holding [text] as plain text, for Compose's `Clipboard`. */
 expect fun plainTextClipEntry(
     label: String,

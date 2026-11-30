@@ -83,7 +83,7 @@ class SelectionTest {
             onNodeWithContentDescription("Clear selection").requestFocus()
 
             window().performKeyInput { pressKey(Key.Delete) }
-            awaitText("No notes yet. Tap + to add one")
+            awaitText("No notes yet. Click New note or press Ctrl+N to add one")
         }
 
     @Test
