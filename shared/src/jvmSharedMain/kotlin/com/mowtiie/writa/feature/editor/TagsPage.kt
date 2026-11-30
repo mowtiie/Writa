@@ -1,6 +1,5 @@
 package com.mowtiie.writa.feature.editor
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -197,4 +197,4 @@ private fun rowColors() = ListItemDefaults.colors(containerColor = Color.Transpa
 private val RowMargin = 16.dp
 
 /** The tags page's list, for tests that scroll it. */
-internal const val TAG_CHOICES = "tag_choices"
+const val TAG_CHOICES = "tag_choices"

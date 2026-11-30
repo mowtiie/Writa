@@ -1,10 +1,5 @@
 package com.mowtiie.writa.feature.notes.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -97,36 +92,4 @@ internal fun SelectionTopBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor, scrolledContainerColor = barColor),
         scrollBehavior = scrollBehavior,
     )
-}
-
-/** A note as text to share or copy: its title, then its text as written (Markdown included). */
-internal fun noteText(note: Note): String =
-    listOfNotNull(note.title.takeIf { it.isNotBlank() }, note.content?.takeIf { it.isNotBlank() })
-        .joinToString("\n\n")
-
-internal fun shareNote(
-    context: Context,
-    note: Note,
-) {
-    val send =
-        Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, note.title)
-            putExtra(Intent.EXTRA_TEXT, noteText(note))
-        }
-    context.startActivity(Intent.createChooser(send, null))
-}
-
-/**
- * Puts the note's text on the clipboard. True when the app should say so itself: Android 13 and later show their
- * own confirmation.
- */
-internal fun copyNote(
-    context: Context,
-    note: Note,
-): Boolean {
-    context
-        .getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText(note.title, noteText(note)))
-    return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
 }

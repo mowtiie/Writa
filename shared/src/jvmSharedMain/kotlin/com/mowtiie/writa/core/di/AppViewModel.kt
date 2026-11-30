@@ -6,8 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-/** The app's [AppContainer], provided once at the root of the composition. */
-val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("No AppContainer provided") }
+/** The app's dependencies, provided once at the root of the composition. */
+val LocalAppContainer = staticCompositionLocalOf<AppDependencies> { error("No AppContainer provided") }
 
 /**
  * The [VM] of the nearest ViewModel owner (a screen's back-stack entry, or the activity above the navigation),
@@ -15,7 +15,7 @@ val LocalAppContainer = staticCompositionLocalOf<AppContainer> { error("No AppCo
  * `createSavedStateHandle()` in [create].
  */
 @Composable
-inline fun <reified VM : ViewModel> appViewModel(crossinline create: CreationExtras.(AppContainer) -> VM): VM {
+inline fun <reified VM : ViewModel> appViewModel(crossinline create: CreationExtras.(AppDependencies) -> VM): VM {
     val container = LocalAppContainer.current
     return viewModel { create(container) }
 }

@@ -59,23 +59,23 @@ import java.time.Clock
  */
 class AppContainer(
     private val context: Context,
-) {
+) : AppDependencies {
     // ------------------------------------------------------------- threads and time
 
-    val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
-    val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+    override val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    override val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 
     /** Work that must finish even when the screen that started it closes, such as an upload after a save. */
-    val applicationScope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + defaultDispatcher) }
+    override val applicationScope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + defaultDispatcher) }
 
-    val clock: Clock = Clock.systemUTC()
+    override val clock: Clock = Clock.systemUTC()
 
     // ------------------------------------------------------------- storage on this device
 
-    val settingsStore: SettingsStore by lazy { SettingsStore(preferencesDataStore(SETTINGS_FILE)) }
-    val connectionStore: ConnectionStore by lazy { ConnectionStore(preferencesDataStore(CONNECTION_FILE)) }
+    override val settingsStore: SettingsStore by lazy { SettingsStore(preferencesDataStore(SETTINGS_FILE)) }
+    override val connectionStore: ConnectionStore by lazy { ConnectionStore(preferencesDataStore(CONNECTION_FILE)) }
 
-    val sessionStore: SessionStore by lazy {
+    override val sessionStore: SessionStore by lazy {
         SessionStore(KeystoreSecureStorageFactory(context, SESSION_PREFS, SESSION_KEY_ALIAS), ioDispatcher)
     }
 
@@ -83,9 +83,9 @@ class AppContainer(
         Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.FILE_NAME).build()
     }
 
-    val assets: AssetReader by lazy { AndroidAssetReader(context, ioDispatcher) }
-    val documents: DocumentOpener by lazy { ContentResolverDocuments(context, ioDispatcher) }
-    val crashReportStore: CrashReportStore by lazy { CrashReportStore.forApp(context) }
+    override val assets: AssetReader by lazy { AndroidAssetReader(context, ioDispatcher) }
+    override val documents: DocumentOpener by lazy { ContentResolverDocuments(context, ioDispatcher) }
+    override val crashReportStore: CrashReportStore by lazy { CrashReportStore.forApp(context) }
 
     // ------------------------------------------------------------- network
 
@@ -100,8 +100,9 @@ class AppContainer(
     }
 
     val networkMonitor: NetworkMonitor by lazy { ConnectivityNetworkMonitor(context) }
-    val serverProbe: ServerProbe by lazy { HttpServerProbe(plainClient, ioDispatcher) }
-    val setupDefaults: SetupDefaults = SetupDefaults(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)
+    override val serverProbe: ServerProbe by lazy { HttpServerProbe(plainClient, ioDispatcher) }
+    override val setupDefaults: SetupDefaults = SetupDefaults(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)
+    override val versionName: String = BuildConfig.VERSION_NAME
 
     // ------------------------------------------------------------- notes
 
@@ -133,7 +134,7 @@ class AppContainer(
         SyncEngine(noteCache, remote, conflictTitle, clientIds, applicationScope)
     }
 
-    val noteRepository: NoteRepository by lazy {
+    override val noteRepository: NoteRepository by lazy {
         NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource)
     }
 
@@ -141,11 +142,18 @@ class AppContainer(
 
     // ------------------------------------------------------------- account and backups
 
-    val authRepository: AuthRepository by lazy {
+    override val authRepository: AuthRepository by lazy {
         AuthRepository(connectionStore, sessionStore, plainClient, json, ioDispatcher, applicationScope)
     }
 
-    val backupService: BackupService by lazy { BackupService(noteRepository, BackupFormat(), clock, ioDispatcher) }
+    override val backupService: BackupService by lazy {
+        BackupService(
+            noteRepository,
+            BackupFormat(),
+            clock,
+            ioDispatcher,
+        )
+    }
 
     private fun preferencesDataStore(name: String): DataStore<Preferences> =
         PreferencesDataStores.create(

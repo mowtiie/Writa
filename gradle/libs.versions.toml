@@ -9,6 +9,11 @@ composeBom = "2026.11.01"
 composeMultiplatform = "1.13.0-rc01"
 # JetBrains' multiplatform lifecycle, paired with Compose Multiplatform 1.13.
 lifecycleMultiplatform = "2.11.0"
+# The rest of the multiplatform libraries paired with Compose Multiplatform 1.13 (its release notes). On Android
+# they resolve to the androidx versions above. Adaptive stays at 1.3.0 (1.13 pairs it with an alpha).
+navigationMultiplatform = "2.10.0"
+navigationEventMultiplatform = "1.1.0"
+adaptiveMultiplatform = "1.3.0"
 # Ahead of the BOM for the list items with built-in click, selection and segmented shapes.
 material3 = "1.5.0"
 # Window size classes, to keep the drawer open on wide screens.
@@ -60,6 +65,11 @@ compose-mp-runtime = { module = "org.jetbrains.compose.runtime:runtime", version
 compose-mp-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "composeMultiplatform" }
 compose-mp-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
 compose-mp-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+jetbrains-lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycleMultiplatform" }
+jetbrains-lifecycle-viewmodel-savedstate = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "lifecycleMultiplatform" }
+jetbrains-navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigationMultiplatform" }
+jetbrains-navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationEventMultiplatform" }
+jetbrains-material3-adaptive = { module = "org.jetbrains.compose.material3.adaptive:adaptive", version.ref = "adaptiveMultiplatform" }
 jetbrains-lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycleMultiplatform" }
 compose-mp-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }

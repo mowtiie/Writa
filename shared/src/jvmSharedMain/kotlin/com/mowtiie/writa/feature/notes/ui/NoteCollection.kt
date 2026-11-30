@@ -1,6 +1,5 @@
 package com.mowtiie.writa.feature.notes.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,15 +30,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -132,7 +132,7 @@ internal fun NoteCollection(
         }
     }
     val dates = remember { NoteDates() }
-    val context = LocalContext.current
+    val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.notes_copied)
 
@@ -145,19 +145,15 @@ internal fun NoteCollection(
                 val actions =
                     actionsFor(selected) +
                         buildList {
-                            if (canShare && single != null) {
+                            if (canShare && noteText.canShare && single != null) {
                                 add(
                                     NoteAction(
                                         stringResource(Res.string.notes_action_share),
-                                    ) { shareNote(context, single) },
+                                    ) { noteText.share(single) },
                                 )
                                 add(
                                     NoteAction(stringResource(Res.string.notes_action_copy)) {
-                                        if (copyNote(
-                                                context,
-                                                single,
-                                            )
-                                        ) {
+                                        if (noteText.copy(single)) {
                                             scope.launch { snackbarHost.showSnackbar(copied) }
                                         }
                                     },

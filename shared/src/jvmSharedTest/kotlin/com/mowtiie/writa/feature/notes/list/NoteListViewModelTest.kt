@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.mowtiie.writa.core.database.CacheMeta
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.datastore.SettingsStore
@@ -92,9 +93,9 @@ class NoteListViewModelTest {
     // ---------------------------- helpers ----------------------------
 
     private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()): NoteListViewModel =
-        ViewModelProvider(viewModels, factoryOf(NoteListViewModel::class) { newViewModel(saved) })[
+        ViewModelProvider.create(viewModels, factoryOf(NoteListViewModel::class) { newViewModel(saved) })[
             "viewModel${made++}",
-            NoteListViewModel::class.java,
+            NoteListViewModel::class,
         ]
 
     /** A view model nobody clears: for a test that owns its own store. */
@@ -672,12 +673,12 @@ class NoteListViewModelTest {
             seed(note(1))
             val store = ViewModelStore()
             val viewModel =
-                ViewModelProvider(
+                ViewModelProvider.create(
                     store,
                     factoryOf(NoteListViewModel::class) {
                         newViewModel()
                     },
-                )[NoteListViewModel::class.java]
+                )[NoteListViewModel::class]
             viewModel.loaded()
             viewModel.onSwipeDelete(1)
             runCurrent()
@@ -1059,7 +1060,10 @@ class NoteListViewModelTest {
         create: () -> T,
     ) = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <V : ViewModel> create(modelClass: Class<V>): V = create() as V
+        override fun <V : ViewModel> create(
+            modelClass: KClass<V>,
+            extras: CreationExtras,
+        ): V = create() as V
     }
 
     private companion object {
