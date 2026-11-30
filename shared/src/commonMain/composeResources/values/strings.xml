@@ -34,6 +34,9 @@
     <string name="notes_search_close">Close search</string>
     <string name="notes_search_clear">Clear search</string>
     <string name="drawer_open">Open navigation</string>
+    <string name="drawer_close">Close navigation</string>
+    <string name="rail_expand">Expand navigation</string>
+    <string name="rail_collapse">Collapse navigation</string>
     <string name="drawer_notes">Notes</string>
     <string name="drawer_archive">Archive</string>
     <string name="drawer_trash">Trash</string>

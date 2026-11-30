@@ -34,8 +34,34 @@ class RailLayoutTest {
             assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
             // No + to tap on the desktop: the empty list says where New note is.
             onNodeWithText("No notes yet. Click New note or press Ctrl+N to add one").assertIsDisplayed()
+            // No wordmark: the window's title names the app.
+            assertEquals(0, onAllNodesWithText("Writa").fetchSemanticsNodes().size)
             screenshot("rail-expanded")
         }
+
+    @Test
+    fun wideWindowsCanKeepTheRailToIconsAndRememberIt() {
+        app(width = 1400) {
+            onNodeWithContentDescription("Collapse navigation").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithContentDescription("Expand navigation").fetchSemanticsNodes().isNotEmpty()
+            }
+            // Icons with small labels, and no overlay rail to open: ≡ brings the labels back in place.
+            onNodeWithText("Archive").assertIsDisplayed()
+            assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
+            screenshot("rail-wide-collapsed")
+        }
+        // The next launch keeps it collapsed; ≡ expands it again.
+        app(width = 1400) {
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithContentDescription("Expand navigation").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithContentDescription("Expand navigation").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithContentDescription("Collapse navigation").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
 
     @Test
     fun mediumWindowsShowTheRailAsIconsWithLabelsAndAMenuButton() =
@@ -47,6 +73,10 @@ class RailLayoutTest {
             onNodeWithContentDescription("Open navigation").performClick()
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Archive").fetchSemanticsNodes().size == 2 }
             screenshot("rail-collapsed-open")
+
+            // ≡ at the overlay's top closes it again.
+            onNodeWithContentDescription("Close navigation").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Archive").fetchSemanticsNodes().size == 1 }
         }
 
     @Test
