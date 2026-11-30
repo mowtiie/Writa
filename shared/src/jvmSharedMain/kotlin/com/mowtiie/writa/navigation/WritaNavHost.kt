@@ -127,12 +127,24 @@ fun WritaNavHost(
 
             NavigationStyle.Rail -> {
                 val newNoteRequested by entry.savedStateHandle.getStateFlow(NEW_NOTE, false).collectAsState()
+                val showTag by entry.savedStateHandle.getStateFlow<String?>(SHOW_TAG, null).collectAsState()
+                val openNote by entry.savedStateHandle.getStateFlow<Long?>(OPEN_NOTE, null).collectAsState()
                 NotesWithEditor(
-                    navigation = navigation,
+                    navigation =
+                        NotesNavigation(
+                            onOpenNote = navigation.onOpenNote,
+                            onCreateNote = navigation.onCreateNote,
+                            onOpenDrawer = navigation.onOpenDrawer,
+                            onBack = navigation.onBack,
+                            showTag = showTag,
+                            onShowTagHandled = { entry.savedStateHandle[SHOW_TAG] = null },
+                        ),
                     tag = tag,
                     notes = notes,
                     newNoteRequested = newNoteRequested,
                     onNewNoteHandled = { entry.savedStateHandle[NEW_NOTE] = false },
+                    openNoteRequested = openNote,
+                    onOpenNoteHandled = { entry.savedStateHandle[OPEN_NOTE] = null },
                 )
             }
         }
@@ -210,6 +222,13 @@ fun WritaNavHost(
                     TagsNavigation(
                         onOpenTag = { navController.navigate(TagRoute(it)) },
                         onOpenDrawer = openDrawer,
+                        // The desktop's Tags page: Notes, showing only the tag's notes, with [noteId] open.
+                        onShowInNotes = { tag, noteId ->
+                            navController.open(Place.Notes)
+                            val notesEntry = navController.getBackStackEntry<NotesRoute>()
+                            notesEntry.savedStateHandle[SHOW_TAG] = tag
+                            if (noteId != null) notesEntry.savedStateHandle[OPEN_NOTE] = noteId
+                        },
                         // The phone opens the editor with the tag; the desktop, the tag's notes with the new note
                         // open beside them (the rail's New note's way in).
                         onNewTagNote = { tag ->
@@ -335,3 +354,7 @@ private const val OPEN_SETUP = "open_setup"
 
 /** Set on the notes list's entry when the rail's New note is clicked. */
 private const val NEW_NOTE = "new_note"
+
+/** Set on the notes list's entry by the desktop's Tags page: the tag to show only, and a note to open. */
+private const val SHOW_TAG = "show_tag"
+private const val OPEN_NOTE = "open_note"

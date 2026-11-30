@@ -254,6 +254,12 @@ class NoteListViewModel(
         search.value = ""
     }
 
+    /** Shows only the notes with [tag] (the desktop's Tags page sends here); any search is closed. */
+    fun showOnlyTag(tag: String) {
+        onSearchClose()
+        filter.only(Tags.key(tag))
+    }
+
     /** "Tags…": puts [tag] on the notes [ids], or takes it off them ([add] false). */
     fun setTag(
         ids: Collection<Long>,

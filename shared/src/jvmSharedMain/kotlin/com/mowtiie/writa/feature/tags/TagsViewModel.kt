@@ -19,6 +19,12 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
 
+/** The tag picked on the desktop's Tags page, and the notes in the list that have it. */
+data class TagSelection(
+    val tag: String,
+    val notes: List<Note>,
+)
+
 data class TagsUiState(
     /** The tags shown: searched and sorted. */
     val tags: List<TagSummary> = emptyList(),
@@ -76,6 +82,19 @@ class TagsViewModel(
                 TagsUiState(search = search.value, isSearchOpen = searchOpen.value),
             )
 
+    /** The tag picked on the desktop's Tags page, kept like the search; its notes in the list, newest first. */
+    private val selected = MutableStateFlow(savedState.get<String>(KEY_SELECTED))
+
+    val selection: StateFlow<TagSelection?> =
+        combine(selected, repository.observeActive()) { tag, notes ->
+            tag?.let { TagSelection(it, notes.filter { note -> Tags.contains(note.tags, it) }) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun onSelect(tag: String?) {
+        savedState[KEY_SELECTED] = tag
+        selected.value = tag
+    }
+
     fun onSearchOpen() {
         savedState[KEY_SEARCH_OPEN] = true
         searchOpen.value = true
@@ -120,5 +139,6 @@ class TagsViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
         const val KEY_SEARCH = "search"
         const val KEY_SEARCH_OPEN = "searchOpen"
+        const val KEY_SELECTED = "selectedTag"
     }
 }

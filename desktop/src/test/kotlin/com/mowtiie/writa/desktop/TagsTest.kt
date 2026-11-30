@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
@@ -56,38 +57,81 @@ class TagsTest {
         }
 
     @Test
-    fun aTagOnTheTagsScreenOpensItsNotes() =
+    fun aTagOnTheTagsPageShowsItsNotesBesideItAndShowInNotesFiltersByIt() =
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
-            screenshot("tags")
-            // A column of readable width in the middle of the window, not the window's whole width.
+            awaitText("Select a tag to see its notes")
+            // The tags in their pane, as a list beside the tag picked.
             val row = onNodeWithText("home").getBoundsInRoot()
-            assertTrue("the row is ${row.width} wide", row.width <= 720.dp)
-            assertTrue("the row starts at ${row.left}", row.left > 300.dp)
+            assertTrue("the row is ${row.width} wide", row.width <= 360.dp)
 
             onNodeWithText("home").performClick()
 
-            awaitText("#home") // the tag view's title
+            awaitText("#home") // the tag's title beside the list
             awaitText("Groceries")
+            awaitText("1 note")
             assertEquals(0, onAllNodesWithText("Holiday plans").fetchSemanticsNodes().size)
+            screenshot("tags")
+
+            onNodeWithText("Show in Notes").performClick()
+
+            // Notes, showing only the tag's notes.
+            awaitText("Clear")
+            waitUntil("only home's notes", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Holiday plans").fetchSemanticsNodes().isEmpty() &&
+                    onAllNodesWithText("Groceries").fetchSemanticsNodes().isNotEmpty()
+            }
             screenshot("tag-view")
         }
 
     @Test
-    fun aTagCanBeRenamedFromItsMenu() =
+    fun aNoteOfTheTagOpensInNotes() =
+        app {
+            onNodeWithText("Tags").performClick()
+            awaitText("home")
+            onNodeWithText("home").performClick()
+            awaitText("Groceries")
+
+            onAllNodesWithText("Groceries").onLast().performClick()
+
+            waitUntil("the note opens", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithContentDescription("Title").assertTextContains("Groceries")
+        }
+
+    @Test
+    fun aTagIsRenamedInPlaceFromItsMenu() =
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
             onNodeWithText("home").performMouseInput { rightClick() }
             onNodeWithText("Rename").performClick()
-            awaitText("Rename tag")
 
-            onAllNodesWithText("home").onLast().performTextReplacement("house")
-            onAllNodesWithText("Rename").onLast().performClick()
+            // The tag's name beside the list becomes a field.
+            onNode(hasSetTextAction()).performTextReplacement("house")
+            onNode(hasSetTextAction()).performImeAction()
 
-            awaitText("house")
+            awaitText("#house")
             waitUntil("home is gone", UI_TIMEOUT_MS) { onAllNodesWithText("home").fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun f2RenamesTheFocusedTagAndEscLeavesItAsItWas() =
+        app {
+            onNodeWithText("Tags").performClick()
+            awaitText("home")
+            onNodeWithText("home").requestFocus()
+
+            onNodeWithText("home").performKeyInput { pressKey(Key.F2) }
+            awaitText("Name")
+
+            onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Escape) }
+            waitUntil("the field closes", UI_TIMEOUT_MS) {
+                onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()
+            }
+            awaitText("#home")
         }
 
     @Test

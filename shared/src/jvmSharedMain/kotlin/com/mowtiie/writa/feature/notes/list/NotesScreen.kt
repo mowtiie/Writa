@@ -212,6 +212,9 @@ class NotesNavigation(
     val onOpenDrawer: () -> Unit = {},
     /** Leaves a tag view, back to the Tags screen it was opened from. */
     val onBack: () -> Unit = {},
+    /** A tag to show only the notes of (the desktop's Tags page sends it); [onShowTagHandled] once it is shown. */
+    val showTag: String? = null,
+    val onShowTagHandled: () -> Unit = {},
 )
 
 /** What the user can do on the list, apart from going elsewhere. */
@@ -260,6 +263,12 @@ fun NotesDestination(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenStopped() }
+    LaunchedEffect(navigation.showTag) {
+        navigation.showTag?.let { tag ->
+            viewModel.showOnlyTag(tag)
+            navigation.onShowTagHandled()
+        }
+    }
     val actions =
         remember(viewModel) {
             NotesActions(

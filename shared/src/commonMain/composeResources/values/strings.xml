@@ -157,6 +157,13 @@
     <string name="notes_empty_tag">No notes tagged #%1$s</string>
     <string name="notes_empty_tags">No notes have these tags</string>
     <string name="tags_dialog_title">Tags</string>
+    <string name="tags_pane_empty">Select a tag to see its notes</string>
+    <string name="tag_show_in_notes">Show in Notes</string>
+    <string name="tag_notes_none">No notes in the list have this tag</string>
+    <plurals name="tag_note_count">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
     <plurals name="tags_dialog_title_many">
         <item quantity="one">Tags for %1$d note</item>
         <item quantity="other">Tags for %1$d notes</item>
