@@ -9,6 +9,8 @@
     <string name="setup_url_helper">e.g. https://yourproject.supabase.co</string>
     <string name="field_clear">Clear text</string>
     <string name="setup_connect">Connect</string>
+    <string name="setup_dialog_intro">Back up your notes and sync them with your phone through your own Supabase project. Your notes stay on this computer either way.</string>
+    <string name="setup_dialog_hint">Find both in your Supabase dashboard: Project Settings › API keys.</string>
     <string name="setup_connecting">Connecting</string>
 
     <string name="app_slogan">Your notes. Your server. Your rules.</string>
