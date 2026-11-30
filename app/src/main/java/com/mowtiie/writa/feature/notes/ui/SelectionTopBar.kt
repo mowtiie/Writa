@@ -6,9 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -32,9 +28,12 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_close
+import com.mowtiie.writa.shared.generated.resources.ic_more_vert
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_selected
 import com.mowtiie.writa.shared.generated.resources.notes_selection_close
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,7 +58,7 @@ internal fun SelectionTopBar(
         navigationIcon = {
             val close = stringResource(Res.string.notes_selection_close)
             TooltipIconButton(label = close, onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = close)
+                Icon(painterResource(Res.drawable.ic_close), contentDescription = close)
             }
         },
         title = {
@@ -79,7 +78,7 @@ internal fun SelectionTopBar(
                 Box {
                     val more = stringResource(Res.string.notes_menu_more)
                     TooltipIconButton(label = more, onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = more)
+                        Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         for (action in menu) {

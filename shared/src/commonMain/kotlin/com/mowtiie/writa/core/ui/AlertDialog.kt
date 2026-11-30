@@ -33,13 +33,6 @@ fun AlertDialog(
         title = title,
         text = text,
         shape = AlertDialogDefaults.shape,
-        properties =
-            DialogProperties(
-                dismissOnBackPress = properties.dismissOnBackPress,
-                dismissOnClickOutside = properties.dismissOnClickOutside,
-                securePolicy = properties.securePolicy,
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = properties.decorFitsSystemWindows,
-            ),
+        properties = properties.withFullWidth(),
     )
 }

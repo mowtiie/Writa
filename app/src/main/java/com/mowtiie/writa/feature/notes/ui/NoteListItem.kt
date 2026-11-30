@@ -23,11 +23,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -72,7 +67,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -93,7 +87,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
@@ -106,6 +99,8 @@ import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_check_circle
+import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.notes_actions
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_edited
@@ -113,6 +108,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_more_tags
 import com.mowtiie.writa.shared.generated.resources.notes_pinned
 import com.mowtiie.writa.shared.generated.resources.notes_sync_failed
 import com.mowtiie.writa.shared.generated.resources.notes_sync_pending
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -196,7 +192,7 @@ internal fun NoteListItem(
         if (note.pinned && showPinned) {
             {
                 Icon(
-                    painter = painterResource(R.drawable.ic_pin),
+                    painter = painterResource(Res.drawable.ic_pin),
                     contentDescription = stringResource(Res.string.notes_pinned),
                     modifier = Modifier.size(PinSize),
                 )
@@ -248,7 +244,7 @@ internal fun NoteListItem(
 private fun SelectionMark(selected: Boolean) {
     if (selected) {
         Icon(
-            Icons.Filled.CheckCircle,
+            painterResource(Res.drawable.ic_check_circle),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(SelectionMarkSize),

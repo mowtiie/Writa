@@ -13,9 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,12 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -52,8 +47,12 @@ import com.mowtiie.writa.shared.generated.resources.editor_tags_create
 import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
 import com.mowtiie.writa.shared.generated.resources.editor_tags_search
 import com.mowtiie.writa.shared.generated.resources.editor_tags_title
+import com.mowtiie.writa.shared.generated.resources.ic_add
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
+import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -104,13 +103,13 @@ internal fun TagsPage(
                     navigationIcon = {
                         val up = stringResource(Res.string.navigate_up)
                         TooltipIconButton(label = up, onClick = onClose) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
+                            Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
                         }
                     },
                     actions = {
                         val search = stringResource(Res.string.notes_menu_search)
                         TooltipIconButton(label = search, onClick = { searching = true }) {
-                            Icon(painterResource(R.drawable.ic_search), contentDescription = search)
+                            Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
                         }
                     },
                     colors = colors,
@@ -166,7 +165,7 @@ private fun CreateTagRow(
     ListItem(
         onClick = onClick,
         colors = rowColors().copy(contentColor = primary, leadingContentColor = primary),
-        leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
+        leadingContent = { Icon(painterResource(Res.drawable.ic_add), contentDescription = null) },
         modifier = Modifier.padding(horizontal = RowMargin),
     ) { Text(stringResource(Res.string.editor_tags_create, tag)) }
 }

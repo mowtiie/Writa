@@ -24,10 +24,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -71,7 +67,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -92,7 +87,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
@@ -117,6 +111,17 @@ import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.copyNote
 import com.mowtiie.writa.feature.notes.ui.shareNote
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_archive
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
+import com.mowtiie.writa.shared.generated.resources.ic_close
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_notes
+import com.mowtiie.writa.shared.generated.resources.ic_offline
+import com.mowtiie.writa.shared.generated.resources.ic_pin
+import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
+import com.mowtiie.writa.shared.generated.resources.ic_plus
+import com.mowtiie.writa.shared.generated.resources.ic_search
+import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
@@ -166,6 +171,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_trashed
 import com.mowtiie.writa.shared.generated.resources.notes_undo
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -316,7 +322,7 @@ fun NotesScreen(
             if (!state.isSelecting) {
                 FloatingActionButton(onClick = navigation.onCreateNote) {
                     Icon(
-                        painterResource(R.drawable.ic_plus),
+                        painterResource(Res.drawable.ic_plus),
                         contentDescription = stringResource(Res.string.notes_add_note),
                     )
                 }
@@ -377,7 +383,7 @@ private fun NotesTopBar(
             if (title != null) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
+                    Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
                 }
             } else {
                 DrawerButton(navigation.onOpenDrawer)
@@ -387,11 +393,11 @@ private fun NotesTopBar(
         actions = {
             val search = stringResource(Res.string.notes_menu_search)
             TooltipIconButton(label = search, onClick = onSearch) {
-                Icon(painterResource(R.drawable.ic_search), contentDescription = search)
+                Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
             }
             val sort = stringResource(Res.string.notes_menu_sort)
             TooltipIconButton(label = sort, onClick = onSort) {
-                Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
+                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
             }
         },
     )
@@ -419,14 +425,14 @@ private fun selectionActions(
         add(
             NoteAction(
                 stringResource(if (allPinned) Res.string.notes_action_unpin else Res.string.notes_action_pin),
-                if (allPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline,
+                if (allPinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
                 run = actions.onPinSelected,
             ),
         )
         val archive = stringResource(Res.string.notes_action_archive)
-        add(NoteAction(archive, R.drawable.ic_archive, run = actions.onArchiveSelected))
+        add(NoteAction(archive, Res.drawable.ic_archive, run = actions.onArchiveSelected))
         val trash = stringResource(Res.string.notes_action_trash)
-        add(NoteAction(trash, R.drawable.ic_delete, run = actions.onTrashSelected))
+        add(NoteAction(trash, Res.drawable.ic_delete, run = actions.onTrashSelected))
         if (single != null) {
             add(
                 NoteAction(stringResource(Res.string.notes_action_share)) {
@@ -475,7 +481,7 @@ internal fun SearchTopBar(
         navigationIcon = {
             val close = stringResource(Res.string.notes_search_close)
             TooltipIconButton(label = close, onClick = onClose) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = close)
+                Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = close)
             }
         },
         title = {
@@ -513,7 +519,7 @@ internal fun SearchTopBar(
             if (search.isNotEmpty()) {
                 val clear = stringResource(Res.string.notes_search_clear)
                 TooltipIconButton(label = clear, onClick = { onChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = clear)
+                    Icon(painterResource(Res.drawable.ic_close), contentDescription = clear)
                 }
             }
         },
@@ -765,7 +771,7 @@ private fun EmptyState(
             is EmptyReason.NoMatchForTag -> stringResource(Res.string.notes_empty_tag, reason.tag)
             EmptyReason.LoadFailed -> stringResource(Res.string.notes_empty_offline)
         }
-    val icon = if (reason == EmptyReason.LoadFailed) R.drawable.ic_offline else R.drawable.ic_notes
+    val icon = if (reason == EmptyReason.LoadFailed) Res.drawable.ic_offline else Res.drawable.ic_notes
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -825,11 +831,11 @@ private fun SwipeableNote(
     SwipeToReveal(
         actions =
             listOf(
-                RevealAction(pin, R.drawable.ic_pin) { actions.onSetPinned(note.id, !note.pinned) },
-                RevealAction(archive, R.drawable.ic_archive) { actions.onArchive(note.id) },
+                RevealAction(pin, Res.drawable.ic_pin) { actions.onSetPinned(note.id, !note.pinned) },
+                RevealAction(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) },
             ),
         // A full swipe, or the filled button, moves the note to the trash with an Undo, as the swipe always did.
-        primary = RevealAction(trash, R.drawable.ic_delete) { actions.onSwipeDelete(note.id) },
+        primary = RevealAction(trash, Res.drawable.ic_delete) { actions.onSwipeDelete(note.id) },
         closeRequested = closeRequested,
         onOpened = onOpened,
         enabled = !selecting,

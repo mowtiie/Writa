@@ -1,7 +1,6 @@
 package com.mowtiie.writa.feature.editor
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -37,10 +36,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.UndoState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -85,7 +80,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -101,7 +95,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.CollectEvents
@@ -160,6 +153,34 @@ import com.mowtiie.writa.shared.generated.resources.editor_title_new
 import com.mowtiie.writa.shared.generated.resources.editor_trash_failed
 import com.mowtiie.writa.shared.generated.resources.editor_unavailable
 import com.mowtiie.writa.shared.generated.resources.editor_undo
+import com.mowtiie.writa.shared.generated.resources.ic_archive
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_format_bold
+import com.mowtiie.writa.shared.generated.resources.ic_format_checklist
+import com.mowtiie.writa.shared.generated.resources.ic_format_code
+import com.mowtiie.writa.shared.generated.resources.ic_format_h1
+import com.mowtiie.writa.shared.generated.resources.ic_format_h2
+import com.mowtiie.writa.shared.generated.resources.ic_format_h3
+import com.mowtiie.writa.shared.generated.resources.ic_format_h4
+import com.mowtiie.writa.shared.generated.resources.ic_format_h5
+import com.mowtiie.writa.shared.generated.resources.ic_format_h6
+import com.mowtiie.writa.shared.generated.resources.ic_format_heading
+import com.mowtiie.writa.shared.generated.resources.ic_format_indent_decrease
+import com.mowtiie.writa.shared.generated.resources.ic_format_indent_increase
+import com.mowtiie.writa.shared.generated.resources.ic_format_italic
+import com.mowtiie.writa.shared.generated.resources.ic_format_link
+import com.mowtiie.writa.shared.generated.resources.ic_format_list
+import com.mowtiie.writa.shared.generated.resources.ic_format_list_numbered
+import com.mowtiie.writa.shared.generated.resources.ic_format_quote
+import com.mowtiie.writa.shared.generated.resources.ic_format_strikethrough
+import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_pin
+import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
+import com.mowtiie.writa.shared.generated.resources.ic_redo
+import com.mowtiie.writa.shared.generated.resources.ic_save
+import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
@@ -168,7 +189,9 @@ import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -367,7 +390,7 @@ private fun EditorTopBar(
         navigationIcon = {
             val up = stringResource(Res.string.navigate_up)
             TooltipIconButton(label = up, onClick = onNavigateUp) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
+                Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
             }
         },
         actions = {
@@ -375,20 +398,20 @@ private fun EditorTopBar(
             // Only Save sits in the bar, so the title has room; everything else is in ⋮.
             val save = stringResource(Res.string.editor_menu_save)
             TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
-                Icon(painterResource(R.drawable.ic_save), contentDescription = save)
+                Icon(painterResource(Res.drawable.ic_save), contentDescription = save)
             }
             // The menu shares a box with its button so it opens under ⋮, not at the start of the actions.
             Box {
                 val more = stringResource(Res.string.notes_menu_more)
                 TooltipIconButton(label = more, onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = more)
+                    Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     val pinned = state.draft.pinned
                     MenuItem(
                         label = stringResource(pinToggleLabel(pinned)),
                         // Filled when pinned, outlined when not, as in the list.
-                        icon = if (pinned) R.drawable.ic_pin else R.drawable.ic_pin_outline,
+                        icon = if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
                         onClick = {
                             menuOpen = false
                             actions.onPinToggle()
@@ -396,7 +419,7 @@ private fun EditorTopBar(
                     )
                     MenuItem(
                         label = stringResource(Res.string.editor_menu_tags),
-                        icon = R.drawable.ic_label,
+                        icon = Res.drawable.ic_label,
                         onClick = {
                             menuOpen = false
                             onOpenTags()
@@ -406,7 +429,7 @@ private fun EditorTopBar(
                     if (!state.isNew) {
                         MenuItem(
                             label = stringResource(archiveToggleLabel(state.archived)),
-                            icon = R.drawable.ic_archive,
+                            icon = Res.drawable.ic_archive,
                             enabled = !state.isSaving,
                             onClick = {
                                 menuOpen = false
@@ -415,7 +438,7 @@ private fun EditorTopBar(
                         )
                         MenuItem(
                             label = stringResource(Res.string.editor_menu_delete),
-                            icon = R.drawable.ic_delete,
+                            icon = Res.drawable.ic_delete,
                             enabled = !state.isSaving,
                             onClick = {
                                 menuOpen = false
@@ -777,7 +800,7 @@ private fun UndoRedoButtons(
         },
         enabled = history.canUndo,
     ) {
-        Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(Res.string.editor_undo))
+        Icon(painterResource(Res.drawable.ic_undo), contentDescription = stringResource(Res.string.editor_undo))
     }
     IconButton(
         onClick = {
@@ -786,7 +809,7 @@ private fun UndoRedoButtons(
         },
         enabled = history.canRedo,
     ) {
-        Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(Res.string.editor_redo))
+        Icon(painterResource(Res.drawable.ic_redo), contentDescription = stringResource(Res.string.editor_redo))
     }
 }
 
@@ -807,7 +830,7 @@ private fun HeadingButton(
         }
     IconButton(onClick = onClick, modifier = Modifier.semantics { stateDescription = state }) {
         Icon(
-            painterResource(headingIcons.getOrElse(level) { R.drawable.ic_format_heading }),
+            painterResource(headingIcons.getOrElse(level) { Res.drawable.ic_format_heading }),
             contentDescription = stringResource(Res.string.editor_format_heading),
             tint = if (level == 0) LocalContentColor.current else MaterialTheme.colorScheme.primary,
         )
@@ -817,13 +840,13 @@ private fun HeadingButton(
 /** The Heading button's icon for each level; index 0 is a line that isn't a heading. */
 private val headingIcons =
     listOf(
-        R.drawable.ic_format_heading,
-        R.drawable.ic_format_h1,
-        R.drawable.ic_format_h2,
-        R.drawable.ic_format_h3,
-        R.drawable.ic_format_h4,
-        R.drawable.ic_format_h5,
-        R.drawable.ic_format_h6,
+        Res.drawable.ic_format_heading,
+        Res.drawable.ic_format_h1,
+        Res.drawable.ic_format_h2,
+        Res.drawable.ic_format_h3,
+        Res.drawable.ic_format_h4,
+        Res.drawable.ic_format_h5,
+        Res.drawable.ic_format_h6,
     )
 
 /** A short line between groups of toolbar buttons. Decoration only: screen readers skip it. */
@@ -838,32 +861,42 @@ private fun ToolbarDivider() {
 /** The toolbar's buttons in their order on screen, each with the group it belongs to. */
 private enum class FormatButton(
     val action: FormatAction,
-    val icon: Int,
+    val icon: DrawableResource,
     val label: StringResource,
     val group: Group,
 ) {
-    Bold(FormatAction.Bold, R.drawable.ic_format_bold, Res.string.editor_format_bold, Group.Text),
-    Italic(FormatAction.Italic, R.drawable.ic_format_italic, Res.string.editor_format_italic, Group.Text),
+    Bold(FormatAction.Bold, Res.drawable.ic_format_bold, Res.string.editor_format_bold, Group.Text),
+    Italic(FormatAction.Italic, Res.drawable.ic_format_italic, Res.string.editor_format_italic, Group.Text),
     Strikethrough(
         FormatAction.Strikethrough,
-        R.drawable.ic_format_strikethrough,
+        Res.drawable.ic_format_strikethrough,
         Res.string.editor_format_strikethrough,
         Group.Text,
     ),
-    Heading(FormatAction.Heading, R.drawable.ic_format_heading, Res.string.editor_format_heading, Group.Text),
-    BulletList(FormatAction.BulletList, R.drawable.ic_format_list, Res.string.editor_format_list, Group.Lists),
+    Heading(FormatAction.Heading, Res.drawable.ic_format_heading, Res.string.editor_format_heading, Group.Text),
+    BulletList(FormatAction.BulletList, Res.drawable.ic_format_list, Res.string.editor_format_list, Group.Lists),
     NumberedList(
         FormatAction.NumberedList,
-        R.drawable.ic_format_list_numbered,
+        Res.drawable.ic_format_list_numbered,
         Res.string.editor_format_numbered_list,
         Group.Lists,
     ),
-    Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, Res.string.editor_format_checklist, Group.Lists),
-    Indent(FormatAction.Indent, R.drawable.ic_format_indent_increase, Res.string.editor_format_indent, Group.Lists),
-    Outdent(FormatAction.Outdent, R.drawable.ic_format_indent_decrease, Res.string.editor_format_outdent, Group.Lists),
-    Quote(FormatAction.Quote, R.drawable.ic_format_quote, Res.string.editor_format_quote, Group.Blocks),
-    Code(FormatAction.Code, R.drawable.ic_format_code, Res.string.editor_format_code, Group.Blocks),
-    Link(FormatAction.Link, R.drawable.ic_format_link, Res.string.editor_format_link, Group.Blocks),
+    Checklist(
+        FormatAction.Checklist,
+        Res.drawable.ic_format_checklist,
+        Res.string.editor_format_checklist,
+        Group.Lists,
+    ),
+    Indent(FormatAction.Indent, Res.drawable.ic_format_indent_increase, Res.string.editor_format_indent, Group.Lists),
+    Outdent(
+        FormatAction.Outdent,
+        Res.drawable.ic_format_indent_decrease,
+        Res.string.editor_format_outdent,
+        Group.Lists,
+    ),
+    Quote(FormatAction.Quote, Res.drawable.ic_format_quote, Res.string.editor_format_quote, Group.Blocks),
+    Code(FormatAction.Code, Res.drawable.ic_format_code, Res.string.editor_format_code, Group.Blocks),
+    Link(FormatAction.Link, Res.drawable.ic_format_link, Res.string.editor_format_link, Group.Blocks),
     ;
 
     /** Text styles; lists and their nesting; quotes, code and links. */
@@ -998,7 +1031,7 @@ private fun archiveToggleLabel(archived: Boolean) =
 @Composable
 private fun MenuItem(
     label: String,
-    @DrawableRes icon: Int,
+    icon: DrawableResource,
     onClick: () -> Unit,
     enabled: Boolean = true,
 ) {

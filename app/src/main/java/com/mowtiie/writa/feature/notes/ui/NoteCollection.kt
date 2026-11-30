@@ -1,7 +1,6 @@
 package com.mowtiie.writa.feature.notes.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,6 +50,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_copied
 import com.mowtiie.writa.shared.generated.resources.notes_select
 import com.mowtiie.writa.shared.generated.resources.notes_select_all
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -59,7 +59,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 internal class NoteAction(
     val label: String,
-    @param:DrawableRes val icon: Int? = null,
+    val icon: DrawableResource? = null,
     val confirmation: Confirmation? = null,
     /** Running it leaves the selection as it is, as Select all does; any other action ends it. */
     val keepsSelection: Boolean = false,

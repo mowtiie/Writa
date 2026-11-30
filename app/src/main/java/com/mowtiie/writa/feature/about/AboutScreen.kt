@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,13 +23,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.BuildConfig
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DrawerButton
@@ -52,9 +48,15 @@ import com.mowtiie.writa.shared.generated.resources.about_support
 import com.mowtiie.writa.shared.generated.resources.about_support_summary
 import com.mowtiie.writa.shared.generated.resources.about_title
 import com.mowtiie.writa.shared.generated.resources.about_version
+import com.mowtiie.writa.shared.generated.resources.ic_author
+import com.mowtiie.writa.shared.generated.resources.ic_donate
+import com.mowtiie.writa.shared.generated.resources.ic_info
+import com.mowtiie.writa.shared.generated.resources.ic_license
+import com.mowtiie.writa.shared.generated.resources.ic_source_code
 import com.mowtiie.writa.shared.generated.resources.url_author
 import com.mowtiie.writa.shared.generated.resources.url_source_code
 import com.mowtiie.writa.shared.generated.resources.url_support
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do on the About screen, apart from going back. */
@@ -134,31 +136,31 @@ fun AboutScreen(
                             title = stringResource(Res.string.about_license),
                             summary = stringResource(Res.string.about_license_name),
                             onClick = actions.onLicenseOpen,
-                            icon = R.drawable.ic_license,
+                            icon = Res.drawable.ic_license,
                         ),
                         Preference.Action(
                             title = stringResource(Res.string.about_source_code),
                             summary = stringResource(Res.string.about_source_code_summary),
                             onClick = { actions.onOpenLink(sourceCode) },
-                            icon = R.drawable.ic_source_code,
+                            icon = Res.drawable.ic_source_code,
                         ),
                         Preference.Action(
                             title = stringResource(Res.string.about_support),
                             summary = stringResource(Res.string.about_support_summary),
                             onClick = { actions.onOpenLink(support) },
-                            icon = R.drawable.ic_donate,
+                            icon = Res.drawable.ic_donate,
                         ),
                         Preference.Action(
                             title = stringResource(Res.string.about_author),
                             summary = stringResource(Res.string.about_author_name),
                             onClick = { actions.onOpenLink(author) },
-                            icon = R.drawable.ic_author,
+                            icon = Res.drawable.ic_author,
                         ),
                         Preference.Action(
                             title = stringResource(Res.string.about_version),
                             summary = versionName,
                             onClick = actions.onVersionTap,
-                            icon = R.drawable.ic_info,
+                            icon = Res.drawable.ic_info,
                         ),
                     ),
             )
@@ -190,7 +192,7 @@ private fun LicenseDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
-        icon = { Icon(painterResource(R.drawable.ic_license), contentDescription = null) },
+        icon = { Icon(painterResource(Res.drawable.ic_license), contentDescription = null) },
         title = { Text(stringResource(Res.string.about_license)) },
         text = {
             val paragraphs = remember(text) { reflowLicense(text) }

@@ -1,8 +1,6 @@
 package com.mowtiie.writa.feature.trash
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -15,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
@@ -23,6 +20,9 @@ import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_restore_from_trash
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.trash_delete_forever
 import com.mowtiie.writa.shared.generated.resources.trash_delete_forever_message_many
@@ -33,6 +33,7 @@ import com.mowtiie.writa.shared.generated.resources.trash_empty_title
 import com.mowtiie.writa.shared.generated.resources.trash_menu_empty
 import com.mowtiie.writa.shared.generated.resources.trash_restore
 import com.mowtiie.writa.shared.generated.resources.trash_title
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -83,12 +84,12 @@ fun TrashScreen(
             val ids = notes.map { it.id }
             val count = notes.size
             listOf(
-                NoteAction(stringResource(Res.string.trash_restore), R.drawable.ic_restore_from_trash) {
+                NoteAction(stringResource(Res.string.trash_restore), Res.drawable.ic_restore_from_trash) {
                     actions.onRestore(ids)
                 },
                 NoteAction(
                     stringResource(Res.string.trash_delete_forever),
-                    R.drawable.ic_delete,
+                    Res.drawable.ic_delete,
                     Confirmation(
                         title = pluralStringResource(Res.plurals.trash_delete_forever_title_many, count, count),
                         message = pluralStringResource(Res.plurals.trash_delete_forever_message_many, count, count),
@@ -101,7 +102,7 @@ fun TrashScreen(
             Box {
                 val more = stringResource(Res.string.notes_menu_more)
                 TooltipIconButton(label = more, onClick = { menuOpen = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = more)
+                    Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(

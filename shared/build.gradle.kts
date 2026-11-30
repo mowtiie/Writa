@@ -32,6 +32,7 @@ kotlin {
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.material3)
             implementation(libs.compose.mp.ui)
+            implementation(libs.jetbrains.lifecycle.runtime.compose)
             api(libs.compose.mp.resources)
             implementation(libs.jetbrains.markdown)
             implementation(libs.markdown.renderer.m3)
