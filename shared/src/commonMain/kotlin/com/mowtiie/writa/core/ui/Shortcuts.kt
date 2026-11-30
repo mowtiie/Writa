@@ -38,6 +38,11 @@ enum class Shortcut {
     /** Ctrl+Shift+P: the editor's next view, Write → Preview → Split. */
     NextView,
 
+    /** Ctrl+B, Ctrl+I, Ctrl+K: bold, italic and a link, in the note's text (as the formatting toolbar does). */
+    Bold,
+    Italic,
+    Link,
+
     /** Ctrl+1 … 4: the notes, the archive, the trash, the tags. */
     GoToNotes,
     GoToArchive,
@@ -63,6 +68,9 @@ enum class Shortcut {
             return if (event.isCtrlPressed) {
                 when (event.key) {
                     Key.N -> NewNote
+                    Key.B -> Bold
+                    Key.I -> Italic
+                    Key.K -> Link
                     Key.F -> Search
                     Key.S -> Save
                     Key.A -> SelectAll

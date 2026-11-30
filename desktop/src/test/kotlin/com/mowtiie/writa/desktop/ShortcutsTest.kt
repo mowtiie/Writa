@@ -13,10 +13,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.TextRange
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -81,6 +83,29 @@ class ShortcutsTest {
 
             press(Key.Escape)
             awaitText("Select a note to read or edit it")
+        }
+
+    @Test
+    fun ctrlBIAndKFormatTheSelectedText() =
+        app {
+            openNote("Groceries")
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+
+            text.performTextInputSelection(TextRange(0, 4)) // "Milk"
+            ctrl(Key.B)
+            waitForIdle()
+            text.assertTextContains("**Milk**", substring = true)
+
+            text.performTextInputSelection(TextRange(10, 14)) // "eggs", after "**Milk**, "
+            ctrl(Key.I)
+            waitForIdle()
+            text.assertTextContains("_eggs_", substring = true)
+
+            text.performTextInputSelection(TextRange(2, 6)) // "Milk" again, inside the bold
+            ctrl(Key.K)
+            waitForIdle()
+            text.assertTextContains("[Milk](", substring = true)
         }
 
     @Test

@@ -21,6 +21,7 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.shortcut_close
 import com.mowtiie.writa.shared.generated.resources.shortcut_ctrl_click
 import com.mowtiie.writa.shared.generated.resources.shortcut_delete
+import com.mowtiie.writa.shared.generated.resources.shortcut_format
 import com.mowtiie.writa.shared.generated.resources.shortcut_help
 import com.mowtiie.writa.shared.generated.resources.shortcut_new_note
 import com.mowtiie.writa.shared.generated.resources.shortcut_places
@@ -43,6 +44,7 @@ private val ShortcutList: List<Pair<String, StringResource>> =
         "Ctrl+S" to Res.string.shortcut_save,
         "Esc" to Res.string.shortcut_close,
         "Ctrl+Shift+P" to Res.string.shortcut_view,
+        "Ctrl+B / I / K" to Res.string.shortcut_format,
         "Ctrl+click" to Res.string.shortcut_ctrl_click,
         "Shift+click" to Res.string.shortcut_shift_click,
         "Ctrl+A" to Res.string.shortcut_select_all,

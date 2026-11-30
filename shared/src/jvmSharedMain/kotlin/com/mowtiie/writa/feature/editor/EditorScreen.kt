@@ -636,6 +636,10 @@ internal fun WritePage(
     var contentFocused by remember { mutableStateOf(false) }
     var toolbarFocused by remember { mutableStateOf(false) }
     val showToolbar = markdown && (contentFocused || toolbarFocused)
+    // The toolbar's three most used, from the keyboard, while the note's text has the focus.
+    for ((shortcut, action) in FormatKeys) {
+        OnShortcut(shortcut, enabled = markdown && contentFocused) { content.format(action) }
+    }
 
     if (floatingToolbar) {
         Box(Modifier.fillMaxSize()) {
@@ -992,6 +996,14 @@ internal fun ToolbarDivider() {
         modifier = Modifier.padding(horizontal = 4.dp).height(24.dp),
     )
 }
+
+/** The formatting the keyboard reaches (Ctrl+B, Ctrl+I, Ctrl+K). */
+private val FormatKeys =
+    listOf(
+        Shortcut.Bold to FormatAction.Bold,
+        Shortcut.Italic to FormatAction.Italic,
+        Shortcut.Link to FormatAction.Link,
+    )
 
 /** The toolbar's buttons in their order on screen, each with the group it belongs to. */
 internal enum class FormatButton(
