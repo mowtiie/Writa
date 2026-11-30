@@ -64,6 +64,16 @@ internal fun runApp(
     seed: suspend DesktopContainer.() -> Unit = {},
     windowTitle: WindowTitle = WindowTitle(),
     checks: ComposeUiTest.() -> Unit,
+) = runAppWith(dir, width, seed, windowTitle) { checks() }
+
+/** [runApp], with the app's [DesktopContainer] at hand in [checks], to wait for what it stores. */
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
+internal fun runAppWith(
+    dir: File,
+    width: Int,
+    seed: suspend DesktopContainer.() -> Unit = {},
+    windowTitle: WindowTitle = WindowTitle(),
+    checks: ComposeUiTest.(DesktopContainer) -> Unit,
 ) {
     Dispatchers.setMain(Dispatchers.Unconfined)
     val container = DesktopContainer(dir)
@@ -76,7 +86,7 @@ internal fun runApp(
             setContent { TestWindowContent(container, windowTitle) }
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Notes").fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
-            checks()
+            checks(container)
         }
     } finally {
         container.close()

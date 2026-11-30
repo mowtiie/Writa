@@ -46,6 +46,7 @@ class SettingsStoreTest {
             store.setSort(Sort.TITLE_ZA)
             store.setRenderMarkdown(false)
             store.setRailCollapsed(true)
+            store.setListPaneWidth(420)
 
             val expected =
                 AppSettings(
@@ -56,6 +57,7 @@ class SettingsStoreTest {
                     Sort.TITLE_ZA,
                     renderMarkdown = false,
                     railCollapsed = true,
+                    listPaneWidth = 420,
                 )
             assertEquals(expected, store.settings.first())
         }

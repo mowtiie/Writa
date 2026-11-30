@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -24,6 +25,9 @@ actual fun FilterObscuredTouches() {
         onDispose { view.filterTouchesWhenObscured = previous }
     }
 }
+
+/** The phone has no pointer to change; a mouse on it keeps the usual one. */
+actual val ResizeHorizontalPointerIcon: PointerIcon = PointerIcon.Default
 
 actual val dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 

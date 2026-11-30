@@ -1,6 +1,7 @@
 package com.mowtiie.writa.core.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
 import com.mowtiie.writa.feature.notes.Note
 
@@ -41,6 +42,9 @@ expect fun rememberNoteTextActions(): NoteTextActions
 fun noteText(note: Note): String =
     listOfNotNull(note.title.takeIf { it.isNotBlank() }, note.content?.takeIf { it.isNotBlank() })
         .joinToString("\n\n")
+
+/** The pointer over something dragged left and right, such as the divider between the list and a note. */
+expect val ResizeHorizontalPointerIcon: PointerIcon
 
 /** The file pickers for exporting and importing a backup. Each calls back with the chosen file's address. */
 interface BackupFilePickers {
