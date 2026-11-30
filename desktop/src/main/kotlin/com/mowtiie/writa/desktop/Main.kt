@@ -10,13 +10,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +42,8 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import java.io.File
+import kotlin.math.roundToInt
 
 fun main() {
     val container = DesktopContainer(DesktopDirs.data)
@@ -45,16 +52,43 @@ fun main() {
     container.desktopSync.start()
     val shortcuts = Shortcuts()
     val windowTitle = WindowTitle()
+    // Where the window was last time, if that is still on a screen.
+    val boundsStore = WindowBoundsStore(File(DesktopDirs.data, WINDOW_FILE))
+    val saved = boundsStore.load()?.fittedTo(screenBounds())
     application {
+        val state =
+            rememberWindowState(
+                placement = if (saved?.maximized == true) WindowPlacement.Maximized else WindowPlacement.Floating,
+                position = saved?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition(Alignment.Center),
+                size = saved?.let { DpSize(it.width.dp, it.height.dp) } ?: DpSize(1200.dp, 800.dp),
+            )
+        // The bounds the window last had while not maximized: what it goes back to when restored next time.
+        var floating by remember { mutableStateOf(saved?.copy(maximized = false)) }
+        LaunchedEffect(state) {
+            val bounds = snapshotFlow { Triple(state.placement, state.position, state.size) }
+            bounds.collect { (placement, position, size) ->
+                if (placement == WindowPlacement.Floating && position is WindowPosition.Absolute) {
+                    floating =
+                        WindowBounds(
+                            x = position.x.value.roundToInt(),
+                            y = position.y.value.roundToInt(),
+                            width = size.width.value.roundToInt(),
+                            height = size.height.value.roundToInt(),
+                            maximized = false,
+                        )
+                }
+            }
+        }
         Window(
             // Keys that nothing focused took, such as Ctrl+N right after a note closed.
             onKeyEvent = { event -> Shortcut.of(event)?.let(shortcuts::dispatch) ?: false },
             onCloseRequest = {
+                floating?.let { boundsStore.save(it.copy(maximized = state.placement == WindowPlacement.Maximized)) }
                 container.close()
                 exitApplication()
             },
             title = windowTitle.text(stringResource(Res.string.app_name)),
-            state = rememberWindowState(width = 1200.dp, height = 800.dp),
+            state = state,
         ) {
             // Each time the window comes to the front, the notes are brought up to date.
             val focused = LocalWindowInfo.current.isWindowFocused
@@ -63,6 +97,9 @@ fun main() {
         }
     }
 }
+
+/** The window's size and place between launches, in the data folder. */
+private const val WINDOW_FILE = "window.properties"
 
 /** Runs the shortcut [event] is, if it is one of those handled at this point ([Shortcut.textFieldsFirst]). */
 private fun dispatch(
