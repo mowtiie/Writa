@@ -93,6 +93,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.LocalPaneColor
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
@@ -289,7 +290,13 @@ private val SelectionMarkSize = 24.dp
 @Composable
 internal fun noteListItemColors() =
     ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // On the desktop's tinted list column, a step further from it, so the notes stand out (frame 01).
+        containerColor =
+            if (LocalPaneColor.current != null) {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     )
 

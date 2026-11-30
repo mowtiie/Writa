@@ -43,6 +43,7 @@ import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
@@ -208,7 +209,7 @@ internal fun NoteCollection(
             }
         },
         snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = paneColor(),
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
