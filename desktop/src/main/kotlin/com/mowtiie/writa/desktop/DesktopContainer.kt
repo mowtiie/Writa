@@ -146,6 +146,9 @@ class DesktopContainer(
         NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource)
     }
 
+    /** Fetches and uploads when the window comes to the front, and every few minutes (the phone's pull-to-refresh). */
+    val desktopSync: DesktopSync by lazy { DesktopSync(noteRepository::refresh, applicationScope) }
+
     /** Uploads what is waiting whenever the computer comes online (and once at the start, if it is). */
     val reconnectSync: ReconnectSync by lazy { ReconnectSync(networkMonitor, syncEngine, applicationScope) }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -40,6 +42,7 @@ fun main() {
     val container = DesktopContainer(DesktopDirs.data)
     container.applicationScope.launch { container.sessionStore.warmUp() }
     container.reconnectSync.start()
+    container.desktopSync.start()
     val shortcuts = Shortcuts()
     val windowTitle = WindowTitle()
     application {
@@ -53,6 +56,9 @@ fun main() {
             title = windowTitle.text(stringResource(Res.string.app_name)),
             state = rememberWindowState(width = 1200.dp, height = 800.dp),
         ) {
+            // Each time the window comes to the front, the notes are brought up to date.
+            val focused = LocalWindowInfo.current.isWindowFocused
+            LaunchedEffect(focused) { if (focused) container.desktopSync.onWindowFocused() }
             WritaWindowContent(container, shortcuts, windowTitle)
         }
     }
