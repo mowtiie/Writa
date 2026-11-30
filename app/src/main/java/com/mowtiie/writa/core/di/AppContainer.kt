@@ -1,0 +1,158 @@
+package com.mowtiie.writa.core.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room.Room
+import com.mowtiie.writa.BuildConfig
+import com.mowtiie.writa.R
+import com.mowtiie.writa.core.assets.AndroidAssetReader
+import com.mowtiie.writa.core.assets.AssetReader
+import com.mowtiie.writa.core.database.AppDatabase
+import com.mowtiie.writa.core.database.RoomTransactionRunner
+import com.mowtiie.writa.core.datastore.ConnectionStore
+import com.mowtiie.writa.core.datastore.PreferencesDataStores
+import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.network.ConnectivityNetworkMonitor
+import com.mowtiie.writa.core.network.HttpClients
+import com.mowtiie.writa.core.network.NetworkMonitor
+import com.mowtiie.writa.core.network.TokenAuthenticator
+import com.mowtiie.writa.core.network.apiJson
+import com.mowtiie.writa.core.security.KeystoreNoteCrypto
+import com.mowtiie.writa.core.security.KeystoreSecureStorageFactory
+import com.mowtiie.writa.core.security.SessionStore
+import com.mowtiie.writa.feature.auth.AuthRepository
+import com.mowtiie.writa.feature.crash.CrashReportStore
+import com.mowtiie.writa.feature.notes.NoteCodec
+import com.mowtiie.writa.feature.notes.NoteRepository
+import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
+import com.mowtiie.writa.feature.notes.cache.NoteCache
+import com.mowtiie.writa.feature.notes.cache.SessionCacheOwnerSource
+import com.mowtiie.writa.feature.notes.cache.UuidClientIdGenerator
+import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
+import com.mowtiie.writa.feature.notes.sync.ConflictTitle
+import com.mowtiie.writa.feature.notes.sync.ReconnectSync
+import com.mowtiie.writa.feature.notes.sync.SyncEngine
+import com.mowtiie.writa.feature.settings.backup.BackupFormat
+import com.mowtiie.writa.feature.settings.backup.BackupService
+import com.mowtiie.writa.feature.settings.backup.ContentResolverDocuments
+import com.mowtiie.writa.feature.settings.backup.DocumentOpener
+import com.mowtiie.writa.feature.setup.HttpServerProbe
+import com.mowtiie.writa.feature.setup.ServerProbe
+import com.mowtiie.writa.feature.setup.SetupDefaults
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import java.time.Clock
+
+/**
+ * Every object the app shares, built on first use and kept for the life of the process. It is the whole dependency
+ * graph in one place: each property calls a constructor, so a missing dependency fails the build. ViewModels are
+ * not kept here; screens create them with [appViewModel], which keeps them as long as their screen.
+ */
+class AppContainer(
+    private val context: Context,
+) {
+    // ------------------------------------------------------------- threads and time
+
+    val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+
+    /** Work that must finish even when the screen that started it closes, such as an upload after a save. */
+    val applicationScope: CoroutineScope by lazy { CoroutineScope(SupervisorJob() + defaultDispatcher) }
+
+    val clock: Clock = Clock.systemUTC()
+
+    // ------------------------------------------------------------- storage on this device
+
+    val settingsStore: SettingsStore by lazy { SettingsStore(preferencesDataStore(SETTINGS_FILE)) }
+    val connectionStore: ConnectionStore by lazy { ConnectionStore(preferencesDataStore(CONNECTION_FILE)) }
+
+    val sessionStore: SessionStore by lazy {
+        SessionStore(KeystoreSecureStorageFactory(context, SESSION_PREFS, SESSION_KEY_ALIAS), ioDispatcher)
+    }
+
+    private val database: AppDatabase by lazy {
+        Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.FILE_NAME).build()
+    }
+
+    val assets: AssetReader by lazy { AndroidAssetReader(context, ioDispatcher) }
+    val documents: DocumentOpener by lazy { ContentResolverDocuments(context, ioDispatcher) }
+    val crashReportStore: CrashReportStore by lazy { CrashReportStore.forApp(context) }
+
+    // ------------------------------------------------------------- network
+
+    val json: Json = apiJson
+
+    /** For calls that need no account: setup checks, sign-in and token refresh. */
+    val plainClient: OkHttpClient by lazy { HttpClients.plain() }
+
+    /** Sends the session's token, and refreshes it once when the server turns it down. */
+    private val authedClient: OkHttpClient by lazy {
+        HttpClients.authed(plainClient, TokenAuthenticator(connectionStore, sessionStore, plainClient, json))
+    }
+
+    val networkMonitor: NetworkMonitor by lazy { ConnectivityNetworkMonitor(context) }
+    val serverProbe: ServerProbe by lazy { HttpServerProbe(plainClient, ioDispatcher) }
+    val setupDefaults: SetupDefaults = SetupDefaults(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)
+
+    // ------------------------------------------------------------- notes
+
+    private val clientIds = UuidClientIdGenerator()
+
+    private val cacheOwnerSource: CacheOwnerSource by lazy { SessionCacheOwnerSource(connectionStore, sessionStore) }
+
+    private val noteCache: NoteCache by lazy {
+        NoteCache(
+            dao = database.noteDao(),
+            transactions = RoomTransactionRunner(database),
+            codec = NoteCodec(KeystoreNoteCrypto(CACHE_KEY_ALIAS), json),
+            ownerSource = cacheOwnerSource,
+            clock = clock,
+            clientIds = clientIds,
+            defaultDispatcher = defaultDispatcher,
+        )
+    }
+
+    private val remote: NoteRemoteDataSource by lazy {
+        NoteRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher)
+    }
+
+    private val syncEngine: SyncEngine by lazy {
+        val conflictTitle = ConflictTitle { title -> context.getString(R.string.note_conflict_copy_title, title) }
+        SyncEngine(noteCache, remote, conflictTitle, clientIds, applicationScope)
+    }
+
+    val noteRepository: NoteRepository by lazy {
+        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource)
+    }
+
+    val reconnectSync: ReconnectSync by lazy { ReconnectSync(networkMonitor, syncEngine, applicationScope) }
+
+    // ------------------------------------------------------------- account and backups
+
+    val authRepository: AuthRepository by lazy {
+        AuthRepository(connectionStore, sessionStore, plainClient, json, ioDispatcher, applicationScope)
+    }
+
+    val backupService: BackupService by lazy { BackupService(noteRepository, BackupFormat(), clock, ioDispatcher) }
+
+    private fun preferencesDataStore(name: String): DataStore<Preferences> =
+        PreferencesDataStores.create(
+            scope = CoroutineScope(SupervisorJob() + ioDispatcher),
+            produceFile = { context.preferencesDataStoreFile(name) },
+        )
+
+    private companion object {
+        // The file names and key aliases hold existing users' data: never rename them.
+        const val SETTINGS_FILE = "settings"
+        const val CONNECTION_FILE = "connection"
+        const val SESSION_PREFS = "writa_session"
+        const val SESSION_KEY_ALIAS = "writa_session_key"
+        const val CACHE_KEY_ALIAS = "writa_cache_key"
+    }
+}

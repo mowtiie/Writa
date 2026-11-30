@@ -19,265 +19,260 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import java.time.Clock
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * The notes the app shows. Room is the single source of truth: the observers read the cache, [refresh] and the
  * sync engine write into it, and no server response goes straight to the UI. Every edit is written locally first
  * (it throws if that fails, so a screen can stay open) and uploaded in the background.
  */
-@Singleton
-class NoteRepository
-    @Inject
-    constructor(
-        private val cache: NoteCache,
-        private val remote: NoteRemoteDataSource,
-        private val syncEngine: SyncEngine,
-        private val clock: Clock,
-        private val ownerSource: CacheOwnerSource,
-    ) {
-        /** Whether someone is signed in to a server, so notes are backed up and synced. False for a notebook kept only here. */
-        val isSyncing: Flow<Boolean> = ownerSource.owner.map { it != CacheOwner.LOCAL }.distinctUntilChanged()
+class NoteRepository(
+    private val cache: NoteCache,
+    private val remote: NoteRemoteDataSource,
+    private val syncEngine: SyncEngine,
+    private val clock: Clock,
+    private val ownerSource: CacheOwnerSource,
+) {
+    /** Whether someone is signed in to a server, so notes are backed up and synced. False for a notebook kept only here. */
+    val isSyncing: Flow<Boolean> = ownerSource.owner.map { it != CacheOwner.LOCAL }.distinctUntilChanged()
 
-        private val refreshLock = Mutex()
-        private val _refreshState = MutableStateFlow<RefreshState>(RefreshState.Idle)
+    private val refreshLock = Mutex()
+    private val _refreshState = MutableStateFlow<RefreshState>(RefreshState.Idle)
 
-        val refreshState: StateFlow<RefreshState> = _refreshState.asStateFlow()
+    val refreshState: StateFlow<RefreshState> = _refreshState.asStateFlow()
 
-        private val _addedToAccount = MutableStateFlow<Int?>(null)
+    private val _addedToAccount = MutableStateFlow<Int?>(null)
 
-        /**
-         * How many notes from this device a sign-in added to the account, known once a refresh has uploaded them and
-         * kept until [onAddedToAccountShown].
-         */
-        val addedToAccount: StateFlow<Int?> = _addedToAccount.asStateFlow()
+    /**
+     * How many notes from this device a sign-in added to the account, known once a refresh has uploaded them and
+     * kept until [onAddedToAccountShown].
+     */
+    val addedToAccount: StateFlow<Int?> = _addedToAccount.asStateFlow()
 
-        fun onAddedToAccountShown() {
-            _addedToAccount.value = null
-        }
+    fun onAddedToAccountShown() {
+        _addedToAccount.value = null
+    }
 
-        // ---------------------------- reading ----------------------------
+    // ---------------------------- reading ----------------------------
 
-        fun observeActive(): Flow<List<Note>> = cache.observeActive()
+    fun observeActive(): Flow<List<Note>> = cache.observeActive()
 
-        fun observeArchived(): Flow<List<Note>> = cache.observeArchived()
+    fun observeArchived(): Flow<List<Note>> = cache.observeArchived()
 
-        fun observeTrashed(): Flow<List<Note>> = cache.observeTrashed()
+    fun observeTrashed(): Flow<List<Note>> = cache.observeTrashed()
 
-        /** Notes with unsent changes, including the ones that failed for good. */
-        fun observePendingCount(): Flow<Int> = cache.observePendingCount()
+    /** Notes with unsent changes, including the ones that failed for good. */
+    fun observePendingCount(): Flow<Int> = cache.observePendingCount()
 
-        /** Current id to the id a note first had, for list keys that must not change when an upload renames a note. */
-        fun observeStableKeys(): Flow<Map<Long, Long>> = cache.observeStableKeys()
+    /** Current id to the id a note first had, for list keys that must not change when an upload renames a note. */
+    fun observeStableKeys(): Flow<Map<Long, Long>> = cache.observeStableKeys()
 
-        /** Tags of the notes that exist (trash excluded), most used first, for suggestions in the editor. */
-        fun observeKnownTags(): Flow<List<String>> =
-            combine(cache.observeActive(), cache.observeArchived()) { active, archived ->
-                Tags.usage((active + archived).map { it.tags }).keys.toList()
-            }.distinctUntilChanged()
+    /** Tags of the notes that exist (trash excluded), most used first, for suggestions in the editor. */
+    fun observeKnownTags(): Flow<List<String>> =
+        combine(cache.observeActive(), cache.observeArchived()) { active, archived ->
+            Tags.usage((active + archived).map { it.tags }).keys.toList()
+        }.distinctUntilChanged()
 
-        suspend fun get(id: Long): Note? = cache.get(id)
+    suspend fun get(id: Long): Note? = cache.get(id)
 
-        /** The id a note has now, for screens that still hold the temporary one it had before it was uploaded. */
-        suspend fun resolveId(id: Long): Long = cache.resolveId(id)
+    /** The id a note has now, for screens that still hold the temporary one it had before it was uploaded. */
+    suspend fun resolveId(id: Long): Long = cache.resolveId(id)
 
-        // ---------------------------- refreshing ----------------------------
+    // ---------------------------- refreshing ----------------------------
 
-        /**
-         * Downloads every note and merges it into the cache. Unsent changes are uploaded first, and uploads wait
-         * while the merge runs, so a note that was just uploaded is never overwritten by an older server copy.
-         * The outcome is [refreshState]; a refresh that is already running is not started twice. Without an account
-         * there is nothing to download, so it does nothing.
-         */
-        suspend fun refresh() {
-            if (!isSyncing.first()) return
-            if (!refreshLock.tryLock()) return
-            try {
-                _refreshState.value = RefreshState.Loading
-                syncEngine.sync()
-                syncEngine.withPassesPaused { cache.mergeServerNotes(remote.fetchAll().map { it.toNote() }) }
-                cache.takeAddedToAccount()?.let { _addedToAccount.value = it }
-                _refreshState.value = RefreshState.Idle
-            } catch (e: CancellationException) {
-                _refreshState.value = RefreshState.Idle
-                throw e
-            } catch (e: Exception) {
-                _refreshState.value = RefreshState.Failed(RefreshFailure.of(e))
-            } finally {
-                refreshLock.unlock()
-            }
-        }
-
-        // ---------------------------- editing ----------------------------
-
-        suspend fun create(
-            title: String,
-            content: String?,
-            tags: List<String>,
-            pinned: Boolean,
-        ): Note {
-            val note = cache.createLocal(title, content, tags, pinned)
-            syncEngine.trigger()
-            return note
-        }
-
-        /** Adds [notes] to this device, for example from a backup, and uploads them when there is an account. */
-        suspend fun createAll(notes: List<NewNote>): Int {
-            val created = cache.createLocalAll(notes)
-            if (created > 0) syncEngine.trigger()
-            return created
-        }
-
-        /**
-         * Stores [edited], the whole wanted state of an existing note, and uploads what changed. Null if there is no
-         * such note. Nothing is written when nothing changed.
-         */
-        suspend fun save(edited: Note): Note? {
-            val stored = cache.get(edited.id) ?: return null
-            val candidate = edited.copy(tags = Tags.normalize(edited.tags))
-            val changed = changedParts(stored, candidate)
-            if (changed == 0) return stored
-            return cache.saveLocal(candidate, changed)?.also { syncEngine.trigger() }
-        }
-
-        suspend fun setPinned(
-            id: Long,
-            pinned: Boolean,
-        ): Note? = change(id) { it.copy(pinned = pinned) }
-
-        suspend fun setArchived(
-            id: Long,
-            archived: Boolean,
-        ): Note? = change(id) { it.copy(archived = archived) }
-
-        suspend fun moveToTrash(id: Long): Note? =
-            change(id) { it.copy(deletedAt = it.deletedAt ?: clock.instant().toString()) }
-
-        suspend fun restore(id: Long): Note? = change(id) { it.copy(deletedAt = null) }
-
-        // Several notes at once, written in one transaction with one upload. Each returns how many notes changed.
-
-        suspend fun setPinned(
-            ids: Collection<Long>,
-            pinned: Boolean,
-        ): Int = changeAll(ids) { it.copy(pinned = pinned) }
-
-        suspend fun setArchived(
-            ids: Collection<Long>,
-            archived: Boolean,
-        ): Int = changeAll(ids) { it.copy(archived = archived) }
-
-        suspend fun moveToTrash(ids: Collection<Long>): Int {
-            val now = clock.instant().toString()
-            return changeAll(ids) { it.copy(deletedAt = it.deletedAt ?: now) }
-        }
-
-        suspend fun restore(ids: Collection<Long>): Int = changeAll(ids) { it.copy(deletedAt = null) }
-
-        /** Deletes [ids] for good, as [deletePermanently] does each. Returns how many were deleted. */
-        suspend fun deletePermanently(ids: Collection<Long>): Int {
-            val deleted = ids.distinct().count { cache.deleteLocal(it) }
-            if (deleted > 0) syncEngine.trigger()
-            return deleted
-        }
-
-        /**
-         * Renames [from] to [to] on every note that has it, archived and trashed ones included. If another tag already
-         * has that name the two merge, and a note with both keeps one. Each changed note uploads like an edit, and
-         * keeps its edited date. Returns how many notes changed; nothing happens if [to] cleans down to nothing.
-         */
-        suspend fun renameTag(
-            from: String,
-            to: String,
-        ): Int {
-            val target = Tags.clean(to)
-            if (target.isEmpty()) return 0
-            val key = Tags.key(from)
-            return retag { tags ->
-                if (tags.none { Tags.key(it) == key }) {
-                    tags
-                } else {
-                    Tags.normalize(
-                        tags.map {
-                            if (Tags.key(it) ==
-                                key
-                            ) {
-                                target
-                            } else {
-                                it
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
-        /** Removes [tag] from every note that has it; the notes themselves stay. Returns how many notes changed. */
-        suspend fun deleteTag(tag: String): Int {
-            val key = Tags.key(tag)
-            return retag { tags -> tags.filterNot { Tags.key(it) == key } }
-        }
-
-        private suspend fun retag(transform: (List<String>) -> List<String>): Int =
-            cache.retagAll(transform).also { if (it > 0) syncEngine.trigger() }
-
-        /** Deletes a note for good: at once if the server never saw it, otherwise when the delete is uploaded. */
-        suspend fun deletePermanently(id: Long): Boolean {
-            val deleted = cache.deleteLocal(id)
-            if (deleted) syncEngine.trigger()
-            return deleted
-        }
-
-        /** Deletes every note in the trash for good. False if one of them could not be deleted. */
-        suspend fun emptyTrash(): Boolean =
-            cache
-                .observeTrashed()
-                .first()
-                .map { deletePermanently(it.id) }
-                .all { it }
-
-        /** Lets a note whose upload the server refused be tried again. */
-        suspend fun retryFailed(id: Long) {
-            cache.retryFailed(id)
-            syncEngine.trigger()
-        }
-
-        /** Forgets the unsent changes of a failed note; the server's copy comes back with the next refresh. */
-        suspend fun discardFailed(id: Long) = cache.syncDropped(id)
-
-        /** Deletes the local copy, including unsent changes. For sign out and Change server. */
-
-        private suspend fun change(
-            id: Long,
-            transform: (Note) -> Note,
-        ): Note? = cache.get(id)?.let { save(transform(it)) }
-
-        private suspend fun changeAll(
-            ids: Collection<Long>,
-            transform: (Note) -> Note,
-        ): Int {
-            val edits =
-                ids.distinct().mapNotNull { id ->
-                    val stored = cache.get(id) ?: return@mapNotNull null
-                    val candidate = transform(stored).let { it.copy(tags = Tags.normalize(it.tags)) }
-                    val changed = changedParts(stored, candidate)
-                    if (changed == 0) null else candidate to changed
-                }
-            if (edits.isEmpty()) return 0
-            return cache.saveLocalAll(edits).also { if (it > 0) syncEngine.trigger() }
-        }
-
-        private fun changedParts(
-            stored: Note,
-            edited: Note,
-        ): Int {
-            var mask = 0
-            if (stored.title != edited.title || stored.content != edited.content) mask = mask or DirtyMask.TEXT
-            if (stored.tags != edited.tags) mask = mask or DirtyMask.TAGS
-            if (stored.pinned != edited.pinned) mask = mask or DirtyMask.PINNED
-            if (stored.archived != edited.archived) mask = mask or DirtyMask.ARCHIVED
-            if (stored.isTrashed != edited.isTrashed) mask = mask or DirtyMask.TRASH
-            return mask
+    /**
+     * Downloads every note and merges it into the cache. Unsent changes are uploaded first, and uploads wait
+     * while the merge runs, so a note that was just uploaded is never overwritten by an older server copy.
+     * The outcome is [refreshState]; a refresh that is already running is not started twice. Without an account
+     * there is nothing to download, so it does nothing.
+     */
+    suspend fun refresh() {
+        if (!isSyncing.first()) return
+        if (!refreshLock.tryLock()) return
+        try {
+            _refreshState.value = RefreshState.Loading
+            syncEngine.sync()
+            syncEngine.withPassesPaused { cache.mergeServerNotes(remote.fetchAll().map { it.toNote() }) }
+            cache.takeAddedToAccount()?.let { _addedToAccount.value = it }
+            _refreshState.value = RefreshState.Idle
+        } catch (e: CancellationException) {
+            _refreshState.value = RefreshState.Idle
+            throw e
+        } catch (e: Exception) {
+            _refreshState.value = RefreshState.Failed(RefreshFailure.of(e))
+        } finally {
+            refreshLock.unlock()
         }
     }
+
+    // ---------------------------- editing ----------------------------
+
+    suspend fun create(
+        title: String,
+        content: String?,
+        tags: List<String>,
+        pinned: Boolean,
+    ): Note {
+        val note = cache.createLocal(title, content, tags, pinned)
+        syncEngine.trigger()
+        return note
+    }
+
+    /** Adds [notes] to this device, for example from a backup, and uploads them when there is an account. */
+    suspend fun createAll(notes: List<NewNote>): Int {
+        val created = cache.createLocalAll(notes)
+        if (created > 0) syncEngine.trigger()
+        return created
+    }
+
+    /**
+     * Stores [edited], the whole wanted state of an existing note, and uploads what changed. Null if there is no
+     * such note. Nothing is written when nothing changed.
+     */
+    suspend fun save(edited: Note): Note? {
+        val stored = cache.get(edited.id) ?: return null
+        val candidate = edited.copy(tags = Tags.normalize(edited.tags))
+        val changed = changedParts(stored, candidate)
+        if (changed == 0) return stored
+        return cache.saveLocal(candidate, changed)?.also { syncEngine.trigger() }
+    }
+
+    suspend fun setPinned(
+        id: Long,
+        pinned: Boolean,
+    ): Note? = change(id) { it.copy(pinned = pinned) }
+
+    suspend fun setArchived(
+        id: Long,
+        archived: Boolean,
+    ): Note? = change(id) { it.copy(archived = archived) }
+
+    suspend fun moveToTrash(id: Long): Note? =
+        change(id) { it.copy(deletedAt = it.deletedAt ?: clock.instant().toString()) }
+
+    suspend fun restore(id: Long): Note? = change(id) { it.copy(deletedAt = null) }
+
+    // Several notes at once, written in one transaction with one upload. Each returns how many notes changed.
+
+    suspend fun setPinned(
+        ids: Collection<Long>,
+        pinned: Boolean,
+    ): Int = changeAll(ids) { it.copy(pinned = pinned) }
+
+    suspend fun setArchived(
+        ids: Collection<Long>,
+        archived: Boolean,
+    ): Int = changeAll(ids) { it.copy(archived = archived) }
+
+    suspend fun moveToTrash(ids: Collection<Long>): Int {
+        val now = clock.instant().toString()
+        return changeAll(ids) { it.copy(deletedAt = it.deletedAt ?: now) }
+    }
+
+    suspend fun restore(ids: Collection<Long>): Int = changeAll(ids) { it.copy(deletedAt = null) }
+
+    /** Deletes [ids] for good, as [deletePermanently] does each. Returns how many were deleted. */
+    suspend fun deletePermanently(ids: Collection<Long>): Int {
+        val deleted = ids.distinct().count { cache.deleteLocal(it) }
+        if (deleted > 0) syncEngine.trigger()
+        return deleted
+    }
+
+    /**
+     * Renames [from] to [to] on every note that has it, archived and trashed ones included. If another tag already
+     * has that name the two merge, and a note with both keeps one. Each changed note uploads like an edit, and
+     * keeps its edited date. Returns how many notes changed; nothing happens if [to] cleans down to nothing.
+     */
+    suspend fun renameTag(
+        from: String,
+        to: String,
+    ): Int {
+        val target = Tags.clean(to)
+        if (target.isEmpty()) return 0
+        val key = Tags.key(from)
+        return retag { tags ->
+            if (tags.none { Tags.key(it) == key }) {
+                tags
+            } else {
+                Tags.normalize(
+                    tags.map {
+                        if (Tags.key(it) ==
+                            key
+                        ) {
+                            target
+                        } else {
+                            it
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    /** Removes [tag] from every note that has it; the notes themselves stay. Returns how many notes changed. */
+    suspend fun deleteTag(tag: String): Int {
+        val key = Tags.key(tag)
+        return retag { tags -> tags.filterNot { Tags.key(it) == key } }
+    }
+
+    private suspend fun retag(transform: (List<String>) -> List<String>): Int =
+        cache.retagAll(transform).also { if (it > 0) syncEngine.trigger() }
+
+    /** Deletes a note for good: at once if the server never saw it, otherwise when the delete is uploaded. */
+    suspend fun deletePermanently(id: Long): Boolean {
+        val deleted = cache.deleteLocal(id)
+        if (deleted) syncEngine.trigger()
+        return deleted
+    }
+
+    /** Deletes every note in the trash for good. False if one of them could not be deleted. */
+    suspend fun emptyTrash(): Boolean =
+        cache
+            .observeTrashed()
+            .first()
+            .map { deletePermanently(it.id) }
+            .all { it }
+
+    /** Lets a note whose upload the server refused be tried again. */
+    suspend fun retryFailed(id: Long) {
+        cache.retryFailed(id)
+        syncEngine.trigger()
+    }
+
+    /** Forgets the unsent changes of a failed note; the server's copy comes back with the next refresh. */
+    suspend fun discardFailed(id: Long) = cache.syncDropped(id)
+
+    /** Deletes the local copy, including unsent changes. For sign out and Change server. */
+
+    private suspend fun change(
+        id: Long,
+        transform: (Note) -> Note,
+    ): Note? = cache.get(id)?.let { save(transform(it)) }
+
+    private suspend fun changeAll(
+        ids: Collection<Long>,
+        transform: (Note) -> Note,
+    ): Int {
+        val edits =
+            ids.distinct().mapNotNull { id ->
+                val stored = cache.get(id) ?: return@mapNotNull null
+                val candidate = transform(stored).let { it.copy(tags = Tags.normalize(it.tags)) }
+                val changed = changedParts(stored, candidate)
+                if (changed == 0) null else candidate to changed
+            }
+        if (edits.isEmpty()) return 0
+        return cache.saveLocalAll(edits).also { if (it > 0) syncEngine.trigger() }
+    }
+
+    private fun changedParts(
+        stored: Note,
+        edited: Note,
+    ): Int {
+        var mask = 0
+        if (stored.title != edited.title || stored.content != edited.content) mask = mask or DirtyMask.TEXT
+        if (stored.tags != edited.tags) mask = mask or DirtyMask.TAGS
+        if (stored.pinned != edited.pinned) mask = mask or DirtyMask.PINNED
+        if (stored.archived != edited.archived) mask = mask or DirtyMask.ARCHIVED
+        if (stored.isTrashed != edited.isTrashed) mask = mask or DirtyMask.TRASH
+        return mask
+    }
+}

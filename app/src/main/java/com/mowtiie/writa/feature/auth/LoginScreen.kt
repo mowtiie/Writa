@@ -43,9 +43,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
 import com.mowtiie.writa.core.ui.ClearTextButton
 import com.mowtiie.writa.core.ui.CollectEvents
@@ -59,7 +60,10 @@ import kotlinx.coroutines.flow.emptyFlow
 @Composable
 fun LoginDestination(
     onBack: () -> Unit,
-    viewModel: LoginViewModel = hiltViewModel(),
+    viewModel: LoginViewModel =
+        appViewModel { app ->
+            LoginViewModel(createSavedStateHandle(), app.authRepository, app.connectionStore)
+        },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LoginScreen(

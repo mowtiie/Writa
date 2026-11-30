@@ -30,10 +30,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.BuildConfig
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
@@ -52,7 +52,7 @@ class AboutActions(
 @Composable
 fun AboutDestination(
     onOpenDrawer: () -> Unit,
-    viewModel: AboutViewModel = hiltViewModel(),
+    viewModel: AboutViewModel = appViewModel { app -> AboutViewModel(app.assets) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current

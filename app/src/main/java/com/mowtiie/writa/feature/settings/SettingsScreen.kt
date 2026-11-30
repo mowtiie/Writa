@@ -48,10 +48,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.datastore.Theme
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.CollectEvents
@@ -88,7 +88,19 @@ class SettingsActions(
 @Composable
 fun SettingsDestination(
     navigation: SettingsNavigation,
-    viewModel: SettingsViewModel = hiltViewModel(),
+    viewModel: SettingsViewModel =
+        appViewModel { app ->
+            SettingsViewModel(
+                app.settingsStore,
+                app.noteRepository,
+                app.backupService,
+                app.documents,
+                app.authRepository,
+                app.connectionStore,
+                app.sessionStore,
+                app.applicationScope,
+            )
+        },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val exportFile =

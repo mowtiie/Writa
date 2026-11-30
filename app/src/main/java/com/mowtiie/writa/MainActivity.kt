@@ -16,20 +16,27 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.ui.applyScreenPrivacy
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.rememberBatterySaver
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.crash.CrashReportHost
 import com.mowtiie.writa.navigation.WritaNavHost
-import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private val viewModel: MainViewModel by viewModels()
+    private val container get() = (application as WritaApp).container
+
+    private val viewModel: MainViewModel by viewModels {
+        viewModelFactory {
+            initializer { MainViewModel(container.connectionStore, container.sessionStore, container.settingsStore) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,10 +54,12 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
-                CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
-                    WritaNavHost(authState)
+                CompositionLocalProvider(LocalAppContainer provides container) {
+                    CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
+                        WritaNavHost(authState)
+                    }
+                    CrashReportHost()
                 }
-                CrashReportHost()
             }
         }
     }

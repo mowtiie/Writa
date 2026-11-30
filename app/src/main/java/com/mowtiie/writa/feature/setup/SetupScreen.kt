@@ -40,9 +40,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.ClearTextButton
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
@@ -60,7 +61,10 @@ import kotlinx.coroutines.flow.emptyFlow
 @Composable
 fun SetupSheet(
     onDismiss: () -> Unit,
-    viewModel: SetupViewModel = hiltViewModel(),
+    viewModel: SetupViewModel =
+        appViewModel { app ->
+            SetupViewModel(createSavedStateHandle(), app.setupDefaults, app.serverProbe, app.connectionStore)
+        },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val isLoading by rememberUpdatedState(state.isLoading)

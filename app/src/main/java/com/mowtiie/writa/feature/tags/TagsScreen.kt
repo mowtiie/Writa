@@ -46,9 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
@@ -83,7 +84,10 @@ class TagsActions(
 @Composable
 fun TagsDestination(
     navigation: TagsNavigation,
-    viewModel: TagsViewModel = hiltViewModel(),
+    viewModel: TagsViewModel =
+        appViewModel { app ->
+            TagsViewModel(createSavedStateHandle(), app.noteRepository, app.settingsStore)
+        },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =

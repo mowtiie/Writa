@@ -6,7 +6,6 @@ import com.mowtiie.writa.core.datastore.AppSettings
 import com.mowtiie.writa.core.datastore.ConnectionStore
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.datastore.Theme
-import com.mowtiie.writa.core.di.ApplicationScope
 import com.mowtiie.writa.core.security.SessionStore
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.auth.AuthRepository
@@ -20,7 +19,6 @@ import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.settings.backup.InvalidBackupException
 import com.mowtiie.writa.feature.settings.backup.UnsupportedBackupVersionException
 import com.mowtiie.writa.navigation.AuthState
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -35,7 +33,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.net.URI
-import javax.inject.Inject
 
 enum class Busy { Exporting, Importing }
 
@@ -96,180 +93,177 @@ private data class Account(
  * system file picker. Change server runs in the application scope: it ends with the app leaving this screen, which
  * must not cancel it half way.
  */
-@HiltViewModel
-class SettingsViewModel
-    @Inject
-    constructor(
-        private val settingsStore: SettingsStore,
-        private val repository: NoteRepository,
-        private val backup: BackupService,
-        private val documents: DocumentOpener,
-        private val auth: AuthRepository,
-        private val connectionStore: ConnectionStore,
-        sessionStore: SessionStore,
-        @ApplicationScope private val applicationScope: CoroutineScope,
-    ) : ViewModel() {
-        private val local = MutableStateFlow(Local())
-        private var chosenBackup: List<BackupNote> = emptyList()
+class SettingsViewModel(
+    private val settingsStore: SettingsStore,
+    private val repository: NoteRepository,
+    private val backup: BackupService,
+    private val documents: DocumentOpener,
+    private val auth: AuthRepository,
+    private val connectionStore: ConnectionStore,
+    sessionStore: SessionStore,
+    private val applicationScope: CoroutineScope,
+) : ViewModel() {
+    private val local = MutableStateFlow(Local())
+    private var chosenBackup: List<BackupNote> = emptyList()
 
-        private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
-        val events: Flow<SettingsEvent> = _events.receiveAsFlow()
+    private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
+    val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
-        private val account: Flow<Account> =
-            combine(connectionStore.connection, sessionStore.session) { connection, session ->
-                Account(AuthState.of(connection, session), session?.email, connection?.baseUrl?.let(::hostOf))
-            }.distinctUntilChanged()
+    private val account: Flow<Account> =
+        combine(connectionStore.connection, sessionStore.session) { connection, session ->
+            Account(AuthState.of(connection, session), session?.email, connection?.baseUrl?.let(::hostOf))
+        }.distinctUntilChanged()
 
-        val state: StateFlow<SettingsUiState> =
-            combine(
-                settingsStore.settings,
-                repository.observePendingCount(),
-                local,
-                account,
-                repository.refreshState,
-            ) { settings, pending, local, account, refresh ->
-                SettingsUiState(
-                    settings = settings,
-                    pendingChanges = pending,
-                    busy = local.busy,
-                    importCount = local.importCount,
-                    message = local.message,
-                    account = account.state,
-                    email = account.email,
-                    server = account.server,
-                    syncing = refresh is RefreshState.Loading,
-                    syncFailure = (refresh as? RefreshState.Failed)?.reason,
-                )
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
+    val state: StateFlow<SettingsUiState> =
+        combine(
+            settingsStore.settings,
+            repository.observePendingCount(),
+            local,
+            account,
+            repository.refreshState,
+        ) { settings, pending, local, account, refresh ->
+            SettingsUiState(
+                settings = settings,
+                pendingChanges = pending,
+                busy = local.busy,
+                importCount = local.importCount,
+                message = local.message,
+                account = account.state,
+                email = account.email,
+                server = account.server,
+                syncing = refresh is RefreshState.Loading,
+                syncFailure = (refresh as? RefreshState.Failed)?.reason,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
-        fun onThemeChange(theme: Theme) = write { settingsStore.setTheme(theme) }
+    fun onThemeChange(theme: Theme) = write { settingsStore.setTheme(theme) }
 
-        fun onContrastChange(contrast: Contrast) = write { settingsStore.setContrast(contrast) }
+    fun onContrastChange(contrast: Contrast) = write { settingsStore.setContrast(contrast) }
 
-        fun onDynamicColorChange(enabled: Boolean) = write { settingsStore.setDynamicColor(enabled) }
+    fun onDynamicColorChange(enabled: Boolean) = write { settingsStore.setDynamicColor(enabled) }
 
-        fun onScreenPrivacyChange(enabled: Boolean) = write { settingsStore.setScreenPrivacy(enabled) }
+    fun onScreenPrivacyChange(enabled: Boolean) = write { settingsStore.setScreenPrivacy(enabled) }
 
-        fun onRenderMarkdownChange(enabled: Boolean) = write { settingsStore.setRenderMarkdown(enabled) }
+    fun onRenderMarkdownChange(enabled: Boolean) = write { settingsStore.setRenderMarkdown(enabled) }
 
-        fun onExport() {
-            viewModelScope.launch {
-                if (backup.exportableCount() == 0) {
-                    show(SettingsMessage.NothingToExport)
-                } else {
-                    _events.send(SettingsEvent.ChooseExportFile(backup.suggestedFileName()))
-                }
+    fun onExport() {
+        viewModelScope.launch {
+            if (backup.exportableCount() == 0) {
+                show(SettingsMessage.NothingToExport)
+            } else {
+                _events.send(SettingsEvent.ChooseExportFile(backup.suggestedFileName()))
             }
-        }
-
-        fun onExportFileChosen(uri: String) {
-            viewModelScope.launch {
-                local.update { it.copy(busy = Busy.Exporting) }
-                val message =
-                    if (attempt {
-                            documents.write(uri) { out -> backup.export(out) }
-                            true
-                        }
-                    ) {
-                        SettingsMessage.ExportDone
-                    } else {
-                        SettingsMessage.ExportFailed
-                    }
-                local.update { it.copy(busy = null, message = message) }
-            }
-        }
-
-        fun onImportFileChosen(uri: String) {
-            viewModelScope.launch {
-                local.update { it.copy(busy = Busy.Importing) }
-                val notes = readBackup(uri)
-                chosenBackup = notes.orEmpty()
-                local.update { it.copy(busy = null, importCount = notes?.size) }
-            }
-        }
-
-        fun onImportConfirm() {
-            val notes = chosenBackup
-            onImportDismiss()
-            viewModelScope.launch {
-                local.update { it.copy(busy = Busy.Importing) }
-                val message = importMessage(notes)
-                local.update { it.copy(busy = null, message = message) }
-            }
-        }
-
-        fun onImportDismiss() {
-            chosenBackup = emptyList()
-            local.update { it.copy(importCount = null) }
-        }
-
-        /** Uploads the changes made on this device and fetches the account's notes. */
-        fun onSyncNow() {
-            viewModelScope.launch { repository.refresh() }
-        }
-
-        /** Ends the session. The notes stay on this device; see NoteCache.verify. */
-        fun onSignOut() {
-            applicationScope.launch { auth.signOut() }
-        }
-
-        /** Signs out and forgets the server. The notes stay on this device. */
-        fun onChangeServer() {
-            applicationScope.launch {
-                auth.signOut()
-                connectionStore.clear()
-            }
-        }
-
-        fun onMessageShown() = local.update { it.copy(message = null) }
-
-        private fun write(change: suspend () -> Unit) {
-            viewModelScope.launch { change() }
-        }
-
-        private fun show(message: SettingsMessage) = local.update { it.copy(message = message) }
-
-        /** The notes of the chosen file, or null after telling the user why it cannot be used. */
-        private suspend fun readBackup(uri: String): List<BackupNote>? {
-            val notes =
-                try {
-                    documents.read(uri) { backup.read(it) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: InvalidBackupException) {
-                    return failedToRead(SettingsMessage.ImportInvalid)
-                } catch (_: UnsupportedBackupVersionException) {
-                    return failedToRead(SettingsMessage.ImportUnsupportedVersion)
-                } catch (_: Exception) {
-                    return failedToRead(SettingsMessage.ImportFailed)
-                }
-            return notes.ifEmpty { failedToRead(SettingsMessage.ImportInvalid) }
-        }
-
-        private fun failedToRead(message: SettingsMessage): List<BackupNote>? {
-            show(message)
-            return null
-        }
-
-        private suspend fun importMessage(notes: List<BackupNote>): SettingsMessage =
-            try {
-                SettingsMessage.ImportDone(backup.import(notes))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                SettingsMessage.ImportFailed
-            }
-
-        private data class Local(
-            val busy: Busy? = null,
-            val importCount: Int? = null,
-            val message: SettingsMessage? = null,
-        )
-
-        private companion object {
-            const val STOP_TIMEOUT_MS = 5_000L
-
-            /** The host of a server address, or the address itself when it has none. */
-            fun hostOf(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
         }
     }
+
+    fun onExportFileChosen(uri: String) {
+        viewModelScope.launch {
+            local.update { it.copy(busy = Busy.Exporting) }
+            val message =
+                if (attempt {
+                        documents.write(uri) { out -> backup.export(out) }
+                        true
+                    }
+                ) {
+                    SettingsMessage.ExportDone
+                } else {
+                    SettingsMessage.ExportFailed
+                }
+            local.update { it.copy(busy = null, message = message) }
+        }
+    }
+
+    fun onImportFileChosen(uri: String) {
+        viewModelScope.launch {
+            local.update { it.copy(busy = Busy.Importing) }
+            val notes = readBackup(uri)
+            chosenBackup = notes.orEmpty()
+            local.update { it.copy(busy = null, importCount = notes?.size) }
+        }
+    }
+
+    fun onImportConfirm() {
+        val notes = chosenBackup
+        onImportDismiss()
+        viewModelScope.launch {
+            local.update { it.copy(busy = Busy.Importing) }
+            val message = importMessage(notes)
+            local.update { it.copy(busy = null, message = message) }
+        }
+    }
+
+    fun onImportDismiss() {
+        chosenBackup = emptyList()
+        local.update { it.copy(importCount = null) }
+    }
+
+    /** Uploads the changes made on this device and fetches the account's notes. */
+    fun onSyncNow() {
+        viewModelScope.launch { repository.refresh() }
+    }
+
+    /** Ends the session. The notes stay on this device; see NoteCache.verify. */
+    fun onSignOut() {
+        applicationScope.launch { auth.signOut() }
+    }
+
+    /** Signs out and forgets the server. The notes stay on this device. */
+    fun onChangeServer() {
+        applicationScope.launch {
+            auth.signOut()
+            connectionStore.clear()
+        }
+    }
+
+    fun onMessageShown() = local.update { it.copy(message = null) }
+
+    private fun write(change: suspend () -> Unit) {
+        viewModelScope.launch { change() }
+    }
+
+    private fun show(message: SettingsMessage) = local.update { it.copy(message = message) }
+
+    /** The notes of the chosen file, or null after telling the user why it cannot be used. */
+    private suspend fun readBackup(uri: String): List<BackupNote>? {
+        val notes =
+            try {
+                documents.read(uri) { backup.read(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: InvalidBackupException) {
+                return failedToRead(SettingsMessage.ImportInvalid)
+            } catch (_: UnsupportedBackupVersionException) {
+                return failedToRead(SettingsMessage.ImportUnsupportedVersion)
+            } catch (_: Exception) {
+                return failedToRead(SettingsMessage.ImportFailed)
+            }
+        return notes.ifEmpty { failedToRead(SettingsMessage.ImportInvalid) }
+    }
+
+    private fun failedToRead(message: SettingsMessage): List<BackupNote>? {
+        show(message)
+        return null
+    }
+
+    private suspend fun importMessage(notes: List<BackupNote>): SettingsMessage =
+        try {
+            SettingsMessage.ImportDone(backup.import(notes))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            SettingsMessage.ImportFailed
+        }
+
+    private data class Local(
+        val busy: Busy? = null,
+        val importCount: Int? = null,
+        val message: SettingsMessage? = null,
+    )
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+
+        /** The host of a server address, or the address itself when it has none. */
+        fun hostOf(url: String): String = runCatching { URI(url).host }.getOrNull() ?: url
+    }
+}

@@ -4,8 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
-import com.mowtiie.writa.core.di.ApplicationScope
-import com.mowtiie.writa.core.di.DefaultDispatcher
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteListQuery
 import com.mowtiie.writa.feature.notes.NoteRepository
@@ -15,7 +13,6 @@ import com.mowtiie.writa.feature.notes.SearchableNotes
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.Tags
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -35,7 +32,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
-import javax.inject.Inject
 
 /** Notes that were swiped away or trashed from the selection, waiting out the undo period before the trash. */
 data class PendingDelete(
@@ -90,377 +86,374 @@ data class NoteListUiState(
  * Swiping a note away (or trashing the selection) hides it and starts an undo period. The move to the trash is committed when the period ends,
  * when another note is swiped, or when the screen stops, and Undo within the period cancels it.
  */
-@HiltViewModel
-class NoteListViewModel
-    @Inject
-    constructor(
-        private val savedState: SavedStateHandle,
-        private val repository: NoteRepository,
-        private val settingsStore: SettingsStore,
-        @ApplicationScope private val applicationScope: CoroutineScope,
-        @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
-    ) : ViewModel() {
-        private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
-        private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
-        private val tag: String? = savedState.get<String>(KEY_TAG)
-        private val tagKey: String? = tag?.let(Tags::key)
-        private val pendingDelete = MutableStateFlow<PendingDelete?>(null)
-        private val committing = MutableStateFlow<Set<Long>>(emptySet())
-        private val message = MutableStateFlow<NoteListMessage?>(null)
-        private val selection = MutableStateFlow(savedState.get<LongArray>(KEY_SELECTED)?.toSet() ?: emptySet())
-        private var undoTimer: Job? = null
+class NoteListViewModel(
+    private val savedState: SavedStateHandle,
+    private val repository: NoteRepository,
+    private val settingsStore: SettingsStore,
+    private val applicationScope: CoroutineScope,
+    private val defaultDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+    private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
+    private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
+    private val tag: String? = savedState.get<String>(KEY_TAG)
+    private val tagKey: String? = tag?.let(Tags::key)
+    private val pendingDelete = MutableStateFlow<PendingDelete?>(null)
+    private val committing = MutableStateFlow<Set<Long>>(emptySet())
+    private val message = MutableStateFlow<NoteListMessage?>(null)
+    private val selection = MutableStateFlow(savedState.get<LongArray>(KEY_SELECTED)?.toSet() ?: emptySet())
+    private var undoTimer: Job? = null
 
-        private val sort: Flow<Sort> = settingsStore.settings.map { it.sort }.distinctUntilChanged()
+    private val sort: Flow<Sort> = settingsStore.settings.map { it.sort }.distinctUntilChanged()
 
-        /** The notes the user can see: a note being swiped away, or on its way to the trash, is left out. */
-        private val visible: Flow<Visible> =
-            combine(repository.observeActive(), repository.observeStableKeys(), pendingDelete, committing) {
-                notes,
-                keys,
-                pending,
-                committing,
-                ->
-                val hidden = committing + pending?.noteIds.orEmpty()
-                Visible(notes.filterNot { it.id in hidden }.map { NoteListItem(keys[it.id] ?: it.id, it) }, pending)
-            }
+    /** The notes the user can see: a note being swiped away, or on its way to the trash, is left out. */
+    private val visible: Flow<Visible> =
+        combine(repository.observeActive(), repository.observeStableKeys(), pendingDelete, committing) {
+            notes,
+            keys,
+            pending,
+            committing,
+            ->
+            val hidden = committing + pending?.noteIds.orEmpty()
+            Visible(notes.filterNot { it.id in hidden }.map { NoteListItem(keys[it.id] ?: it.id, it) }, pending)
+        }
 
-        /** The search text of every note is lowercased once per change of the notes, not once per keystroke. */
-        private val indexed: Flow<Indexed> = visible.map(::index).flowOn(defaultDispatcher)
+    /** The search text of every note is lowercased once per change of the notes, not once per keystroke. */
+    private val indexed: Flow<Indexed> = visible.map(::index).flowOn(defaultDispatcher)
 
-        private fun index(visible: Visible) =
-            Indexed(visible.items, SearchableNotes(visible.items.map { it.note }), visible.pendingDelete)
+    private fun index(visible: Visible) =
+        Indexed(visible.items, SearchableNotes(visible.items.map { it.note }), visible.pendingDelete)
 
-        private val listing: Flow<Listing> =
-            combine(indexed, search, sort) { indexed, search, sort ->
-                indexed.shape(search, tagKey, sort)
-            }.flowOn(defaultDispatcher)
+    private val listing: Flow<Listing> =
+        combine(indexed, search, sort) { indexed, search, sort ->
+            indexed.shape(search, tagKey, sort)
+        }.flowOn(defaultDispatcher)
 
-        private val chrome: Flow<Chrome> =
-            combine(search, searchOpen, sort, message, ::Chrome)
+    private val chrome: Flow<Chrome> =
+        combine(search, searchOpen, sort, message, ::Chrome)
 
-        /** Stays true while the schema is checked again, so the update screen does not flicker away and back. */
-        private val schemaOutdated: Flow<Boolean> =
-            repository.refreshState
-                .scan(false) { outdated, refresh ->
-                    when (refresh) {
-                        is RefreshState.Failed -> refresh.reason == RefreshFailure.SchemaOutdated
-                        RefreshState.Idle -> false
-                        RefreshState.Loading -> outdated
-                    }
-                }.distinctUntilChanged()
+    /** Stays true while the schema is checked again, so the update screen does not flicker away and back. */
+    private val schemaOutdated: Flow<Boolean> =
+        repository.refreshState
+            .scan(false) { outdated, refresh ->
+                when (refresh) {
+                    is RefreshState.Failed -> refresh.reason == RefreshFailure.SchemaOutdated
+                    RefreshState.Idle -> false
+                    RefreshState.Loading -> outdated
+                }
+            }.distinctUntilChanged()
 
-        private val sync: Flow<Sync> =
-            combine(
-                repository.refreshState,
-                repository.observePendingCount(),
-                schemaOutdated,
-                repository.isSyncing,
-                ::Sync,
+    private val sync: Flow<Sync> =
+        combine(
+            repository.refreshState,
+            repository.observePendingCount(),
+            schemaOutdated,
+            repository.isSyncing,
+            ::Sync,
+        )
+
+    val state: StateFlow<NoteListUiState> =
+        combine(listing, chrome, sync, selection) { listing, chrome, sync, selection ->
+            val refresh = sync.refresh
+            val pendingChanges = sync.pendingChanges
+            NoteListUiState(
+                items = listing.items,
+                isLoaded = true,
+                search = chrome.search,
+                isSearchOpen = chrome.searchOpen,
+                tag = tag,
+                sort = listing.sort,
+                isRefreshing = refresh is RefreshState.Loading,
+                banner = NotesBanner.of(refresh, pendingChanges),
+                emptyReason =
+                    EmptyReason.of(
+                        isLoaded = true,
+                        totalNotes = listing.total,
+                        shown = listing.items.size,
+                        search = listing.search,
+                        loadFailed = refresh is RefreshState.Failed,
+                        tag = tag,
+                    ),
+                pendingChanges = pendingChanges,
+                schemaOutdated = sync.schemaOutdated,
+                pendingDelete = listing.pendingDelete,
+                message = chrome.message,
+                isSyncing = sync.isSyncing,
+                selected = listing.items.mapNotNullTo(LinkedHashSet()) { it.key.takeIf(selection::contains) },
             )
-
-        val state: StateFlow<NoteListUiState> =
-            combine(listing, chrome, sync, selection) { listing, chrome, sync, selection ->
-                val refresh = sync.refresh
-                val pendingChanges = sync.pendingChanges
-                NoteListUiState(
-                    items = listing.items,
-                    isLoaded = true,
-                    search = chrome.search,
-                    isSearchOpen = chrome.searchOpen,
-                    tag = tag,
-                    sort = listing.sort,
-                    isRefreshing = refresh is RefreshState.Loading,
-                    banner = NotesBanner.of(refresh, pendingChanges),
-                    emptyReason =
-                        EmptyReason.of(
-                            isLoaded = true,
-                            totalNotes = listing.total,
-                            shown = listing.items.size,
-                            search = listing.search,
-                            loadFailed = refresh is RefreshState.Failed,
-                            tag = tag,
-                        ),
-                    pendingChanges = pendingChanges,
-                    schemaOutdated = sync.schemaOutdated,
-                    pendingDelete = listing.pendingDelete,
-                    message = chrome.message,
-                    isSyncing = sync.isSyncing,
-                    selected = listing.items.mapNotNullTo(LinkedHashSet()) { it.key.takeIf(selection::contains) },
-                )
-            }.stateIn(
-                viewModelScope,
-                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-                NoteListUiState(search = search.value, isSearchOpen = searchOpen.value, tag = tag),
-            )
-
-        init {
-            // Refresh on opening, and again whenever someone signs in: the notes made on this device upload, and the
-            // account's notes come down. Without an account a refresh does nothing.
-            viewModelScope.launch {
-                repository.isSyncing.distinctUntilChanged().collect { syncing -> if (syncing) repository.refresh() }
-            }
-            viewModelScope.launch {
-                repository.addedToAccount.filterNotNull().collect { count ->
-                    message.value = NoteListMessage.AddedToAccount(count)
-                    repository.onAddedToAccountShown()
-                }
-            }
-            viewModelScope.launch {
-                repository.observeActive().collect { notes ->
-                    forgetCommittedNotesThatAreGone(notes.mapTo(HashSet()) { it.id })
-                }
-            }
-        }
-
-        // ---------------------------- refreshing ----------------------------
-
-        fun refresh() {
-            viewModelScope.launch { repository.refresh() }
-        }
-
-        // ---------------------------- search and sort ----------------------------
-
-        fun onSearchOpen() {
-            savedState[KEY_SEARCH_OPEN] = true
-            searchOpen.value = true
-        }
-
-        fun onSearchChange(text: String) {
-            if (text != search.value) setSelection(emptySet())
-            savedState[KEY_SEARCH] = text
-            search.value = text
-        }
-
-        /** Closing the search forgets what was typed. */
-        fun onSearchClose() {
-            savedState[KEY_SEARCH_OPEN] = false
-            savedState[KEY_SEARCH] = ""
-            setSelection(emptySet())
-            searchOpen.value = false
-            search.value = ""
-        }
-
-        fun onSortSelected(sort: Sort) {
-            viewModelScope.launch { settingsStore.setSort(sort) }
-        }
-
-        // ---------------------------- swiping a note away ----------------------------
-
-        fun onSwipeDelete(noteId: Long) = startPendingDelete(setOf(noteId))
-
-        private fun startPendingDelete(noteIds: Set<Long>) {
-            commitPendingDelete()
-            pendingDelete.value = PendingDelete(noteIds)
-            undoTimer =
-                viewModelScope.launch {
-                    delay(UNDO_DURATION_MS)
-                    commitPendingDelete()
-                }
-        }
-
-        fun onUndo() {
-            undoTimer?.cancel()
-            undoTimer = null
-            pendingDelete.value = null
-        }
-
-        /** The screen is no longer in front: a note waiting out its undo period goes to the trash now. */
-        fun onScreenStopped() = commitPendingDelete()
-
-        private fun commitPendingDelete() {
-            val pending = pendingDelete.value ?: return
-            undoTimer?.cancel()
-            undoTimer = null
-            committing.update { it + pending.noteIds }
-            pendingDelete.value = null
-            viewModelScope.launch {
-                try {
-                    repository.moveToTrash(pending.noteIds)
-                } catch (e: IOException) {
-                    showAgain(pending.noteIds)
-                } catch (e: GeneralSecurityException) {
-                    showAgain(pending.noteIds)
-                }
-            }
-        }
-
-        /**
-         * A note that was sent to the trash stays hidden until the database list has caught up. Un-hiding it when the
-         * write returns would show it again for a moment, because the list is updated a little later.
-         */
-        private fun forgetCommittedNotesThatAreGone(listed: Set<Long>) {
-            committing.update { ids -> ids.filterTo(HashSet()) { it in listed } }
-        }
-
-        /** Only a failed move brings the notes back; moved ones stay hidden until the list stops containing them. */
-        private fun showAgain(noteIds: Set<Long>) {
-            committing.update { it - noteIds }
-            message.value = NoteListMessage.ActionFailed
-        }
-
-        override fun onCleared() {
-            // The screen is gone for good (for example the session ended); finish what the user asked for.
-            pendingDelete.value?.let { pending ->
-                applicationScope.launch {
-                    try {
-                        repository.moveToTrash(pending.noteIds)
-                    } catch (_: IOException) {
-                        // Signed out or unwritable: the note simply stays where it was.
-                    } catch (_: GeneralSecurityException) {
-                        // Same.
-                    }
-                }
-            }
-        }
-
-        // ---------------------------- actions on a note ----------------------------
-
-        fun setPinned(
-            noteId: Long,
-            pinned: Boolean,
-        ) = act { repository.setPinned(noteId, pinned) }
-
-        fun archive(noteId: Long) = act { repository.setArchived(noteId, true) }
-
-        fun retryFailed(noteId: Long) = act { repository.retryFailed(noteId) }
-
-        fun discardFailed(noteId: Long) = act { repository.discardFailed(noteId) }
-
-        // ---------------------------- the selection ----------------------------
-
-        /** Selects the note with [key] (a [NoteListItem.key]), or unselects it if it is selected. */
-        fun onToggleSelected(key: Long) {
-            val current = currentSelection()
-            setSelection(if (key in current) current - key else current + key)
-        }
-
-        fun onSelectAll() = setSelection(state.value.items.mapTo(LinkedHashSet()) { it.key })
-
-        fun onClearSelection() = setSelection(emptySet())
-
-        /** Pins every selected note, or unpins them all when every one is pinned already. */
-        fun pinSelected() {
-            val notes = takeSelected()
-            if (notes.isEmpty()) return
-            val pin = !notes.all { it.pinned }
-            act { repository.setPinned(notes.map { it.id }, pin) }
-        }
-
-        fun archiveSelected() {
-            val ids = takeSelected().map { it.id }
-            if (ids.isNotEmpty()) act { repository.setArchived(ids, true) }
-        }
-
-        /** Hides the selected notes at once and moves them to the trash when the undo period ends, as a swipe does. */
-        fun trashSelected() {
-            val ids = takeSelected().mapTo(LinkedHashSet()) { it.id }
-            if (ids.isNotEmpty()) startPendingDelete(ids)
-        }
-
-        fun retrySelected() {
-            val ids = takeSelected().filter { it.syncState == SyncState.Failed }.map { it.id }
-            if (ids.isNotEmpty()) act { ids.forEach { repository.retryFailed(it) } }
-        }
-
-        fun discardSelected() {
-            val ids = takeSelected().filter { it.syncState == SyncState.Failed }.map { it.id }
-            if (ids.isNotEmpty()) act { ids.forEach { repository.discardFailed(it) } }
-        }
-
-        /** The selected notes; running an action on them ends the selection. */
-        private fun takeSelected(): List<Note> {
-            val keys = currentSelection()
-            onClearSelection()
-            return state.value.items
-                .filter { it.key in keys }
-                .map { it.note }
-        }
-
-        /**
-         * The selection as just changed, limited to the listed notes. [state] may not have caught up with a change
-         * made a moment ago, so two quick taps are both counted.
-         */
-        private fun currentSelection(): Set<Long> {
-            val listed = state.value.items.mapTo(HashSet()) { it.key }
-            return selection.value.filterTo(LinkedHashSet()) { it in listed }
-        }
-
-        private fun setSelection(keys: Set<Long>) {
-            savedState[KEY_SELECTED] = keys.toLongArray()
-            selection.value = keys
-        }
-
-        fun onMessageShown() {
-            message.value = null
-        }
-
-        private fun act(action: suspend () -> Unit) {
-            viewModelScope.launch {
-                try {
-                    action()
-                } catch (_: IOException) {
-                    message.value = NoteListMessage.ActionFailed
-                } catch (_: GeneralSecurityException) {
-                    message.value = NoteListMessage.ActionFailed
-                }
-            }
-        }
-
-        // ---------------------------- shaping the list ----------------------------
-
-        /** The notes the user can see, and the swipe that is waiting out its undo period, which hid one of them. */
-        private class Sync(
-            val refresh: RefreshState,
-            val pendingChanges: Int,
-            val schemaOutdated: Boolean,
-            val isSyncing: Boolean,
+        }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            NoteListUiState(search = search.value, isSearchOpen = searchOpen.value, tag = tag),
         )
 
-        private class Visible(
-            val items: List<NoteListItem>,
-            val pendingDelete: PendingDelete?,
-        )
-
-        private class Chrome(
-            val search: String,
-            val searchOpen: Boolean,
-            val sort: Sort,
-            val message: NoteListMessage?,
-        )
-
-        /** The list together with the search and sort it was made for, so the screen never mixes old and new. */
-        private class Listing(
-            val items: List<NoteListItem>,
-            val total: Int,
-            val search: String,
-            val sort: Sort,
-            val pendingDelete: PendingDelete?,
-        )
-
-        private class Indexed(
-            val items: List<NoteListItem>,
-            val searchable: SearchableNotes,
-            val pendingDelete: PendingDelete?,
-        ) {
-            fun shape(
-                search: String,
-                tagKey: String?,
-                sort: Sort,
-            ): Listing {
-                val byId = items.associateBy { it.note.id }
-                val shown = searchable.apply(NoteListQuery(search, tagKey, sort)).map { byId.getValue(it.id) }
-                return Listing(shown, items.size, search, sort, pendingDelete)
+    init {
+        // Refresh on opening, and again whenever someone signs in: the notes made on this device upload, and the
+        // account's notes come down. Without an account a refresh does nothing.
+        viewModelScope.launch {
+            repository.isSyncing.distinctUntilChanged().collect { syncing -> if (syncing) repository.refresh() }
+        }
+        viewModelScope.launch {
+            repository.addedToAccount.filterNotNull().collect { count ->
+                message.value = NoteListMessage.AddedToAccount(count)
+                repository.onAddedToAccountShown()
             }
         }
-
-        companion object {
-            const val UNDO_DURATION_MS = 6_000L
-            private const val STOP_TIMEOUT_MS = 5_000L
-            private const val KEY_SEARCH = "search"
-            private const val KEY_SEARCH_OPEN = "searchOpen"
-            private const val KEY_SELECTED = "selected"
-
-            /** The tag view's tag: the name [com.mowtiie.writa.navigation.TagRoute] gives it in the saved state. */
-            const val KEY_TAG = "tag"
+        viewModelScope.launch {
+            repository.observeActive().collect { notes ->
+                forgetCommittedNotesThatAreGone(notes.mapTo(HashSet()) { it.id })
+            }
         }
     }
+
+    // ---------------------------- refreshing ----------------------------
+
+    fun refresh() {
+        viewModelScope.launch { repository.refresh() }
+    }
+
+    // ---------------------------- search and sort ----------------------------
+
+    fun onSearchOpen() {
+        savedState[KEY_SEARCH_OPEN] = true
+        searchOpen.value = true
+    }
+
+    fun onSearchChange(text: String) {
+        if (text != search.value) setSelection(emptySet())
+        savedState[KEY_SEARCH] = text
+        search.value = text
+    }
+
+    /** Closing the search forgets what was typed. */
+    fun onSearchClose() {
+        savedState[KEY_SEARCH_OPEN] = false
+        savedState[KEY_SEARCH] = ""
+        setSelection(emptySet())
+        searchOpen.value = false
+        search.value = ""
+    }
+
+    fun onSortSelected(sort: Sort) {
+        viewModelScope.launch { settingsStore.setSort(sort) }
+    }
+
+    // ---------------------------- swiping a note away ----------------------------
+
+    fun onSwipeDelete(noteId: Long) = startPendingDelete(setOf(noteId))
+
+    private fun startPendingDelete(noteIds: Set<Long>) {
+        commitPendingDelete()
+        pendingDelete.value = PendingDelete(noteIds)
+        undoTimer =
+            viewModelScope.launch {
+                delay(UNDO_DURATION_MS)
+                commitPendingDelete()
+            }
+    }
+
+    fun onUndo() {
+        undoTimer?.cancel()
+        undoTimer = null
+        pendingDelete.value = null
+    }
+
+    /** The screen is no longer in front: a note waiting out its undo period goes to the trash now. */
+    fun onScreenStopped() = commitPendingDelete()
+
+    private fun commitPendingDelete() {
+        val pending = pendingDelete.value ?: return
+        undoTimer?.cancel()
+        undoTimer = null
+        committing.update { it + pending.noteIds }
+        pendingDelete.value = null
+        viewModelScope.launch {
+            try {
+                repository.moveToTrash(pending.noteIds)
+            } catch (e: IOException) {
+                showAgain(pending.noteIds)
+            } catch (e: GeneralSecurityException) {
+                showAgain(pending.noteIds)
+            }
+        }
+    }
+
+    /**
+     * A note that was sent to the trash stays hidden until the database list has caught up. Un-hiding it when the
+     * write returns would show it again for a moment, because the list is updated a little later.
+     */
+    private fun forgetCommittedNotesThatAreGone(listed: Set<Long>) {
+        committing.update { ids -> ids.filterTo(HashSet()) { it in listed } }
+    }
+
+    /** Only a failed move brings the notes back; moved ones stay hidden until the list stops containing them. */
+    private fun showAgain(noteIds: Set<Long>) {
+        committing.update { it - noteIds }
+        message.value = NoteListMessage.ActionFailed
+    }
+
+    override fun onCleared() {
+        // The screen is gone for good (for example the session ended); finish what the user asked for.
+        pendingDelete.value?.let { pending ->
+            applicationScope.launch {
+                try {
+                    repository.moveToTrash(pending.noteIds)
+                } catch (_: IOException) {
+                    // Signed out or unwritable: the note simply stays where it was.
+                } catch (_: GeneralSecurityException) {
+                    // Same.
+                }
+            }
+        }
+    }
+
+    // ---------------------------- actions on a note ----------------------------
+
+    fun setPinned(
+        noteId: Long,
+        pinned: Boolean,
+    ) = act { repository.setPinned(noteId, pinned) }
+
+    fun archive(noteId: Long) = act { repository.setArchived(noteId, true) }
+
+    fun retryFailed(noteId: Long) = act { repository.retryFailed(noteId) }
+
+    fun discardFailed(noteId: Long) = act { repository.discardFailed(noteId) }
+
+    // ---------------------------- the selection ----------------------------
+
+    /** Selects the note with [key] (a [NoteListItem.key]), or unselects it if it is selected. */
+    fun onToggleSelected(key: Long) {
+        val current = currentSelection()
+        setSelection(if (key in current) current - key else current + key)
+    }
+
+    fun onSelectAll() = setSelection(state.value.items.mapTo(LinkedHashSet()) { it.key })
+
+    fun onClearSelection() = setSelection(emptySet())
+
+    /** Pins every selected note, or unpins them all when every one is pinned already. */
+    fun pinSelected() {
+        val notes = takeSelected()
+        if (notes.isEmpty()) return
+        val pin = !notes.all { it.pinned }
+        act { repository.setPinned(notes.map { it.id }, pin) }
+    }
+
+    fun archiveSelected() {
+        val ids = takeSelected().map { it.id }
+        if (ids.isNotEmpty()) act { repository.setArchived(ids, true) }
+    }
+
+    /** Hides the selected notes at once and moves them to the trash when the undo period ends, as a swipe does. */
+    fun trashSelected() {
+        val ids = takeSelected().mapTo(LinkedHashSet()) { it.id }
+        if (ids.isNotEmpty()) startPendingDelete(ids)
+    }
+
+    fun retrySelected() {
+        val ids = takeSelected().filter { it.syncState == SyncState.Failed }.map { it.id }
+        if (ids.isNotEmpty()) act { ids.forEach { repository.retryFailed(it) } }
+    }
+
+    fun discardSelected() {
+        val ids = takeSelected().filter { it.syncState == SyncState.Failed }.map { it.id }
+        if (ids.isNotEmpty()) act { ids.forEach { repository.discardFailed(it) } }
+    }
+
+    /** The selected notes; running an action on them ends the selection. */
+    private fun takeSelected(): List<Note> {
+        val keys = currentSelection()
+        onClearSelection()
+        return state.value.items
+            .filter { it.key in keys }
+            .map { it.note }
+    }
+
+    /**
+     * The selection as just changed, limited to the listed notes. [state] may not have caught up with a change
+     * made a moment ago, so two quick taps are both counted.
+     */
+    private fun currentSelection(): Set<Long> {
+        val listed = state.value.items.mapTo(HashSet()) { it.key }
+        return selection.value.filterTo(LinkedHashSet()) { it in listed }
+    }
+
+    private fun setSelection(keys: Set<Long>) {
+        savedState[KEY_SELECTED] = keys.toLongArray()
+        selection.value = keys
+    }
+
+    fun onMessageShown() {
+        message.value = null
+    }
+
+    private fun act(action: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                action()
+            } catch (_: IOException) {
+                message.value = NoteListMessage.ActionFailed
+            } catch (_: GeneralSecurityException) {
+                message.value = NoteListMessage.ActionFailed
+            }
+        }
+    }
+
+    // ---------------------------- shaping the list ----------------------------
+
+    /** The notes the user can see, and the swipe that is waiting out its undo period, which hid one of them. */
+    private class Sync(
+        val refresh: RefreshState,
+        val pendingChanges: Int,
+        val schemaOutdated: Boolean,
+        val isSyncing: Boolean,
+    )
+
+    private class Visible(
+        val items: List<NoteListItem>,
+        val pendingDelete: PendingDelete?,
+    )
+
+    private class Chrome(
+        val search: String,
+        val searchOpen: Boolean,
+        val sort: Sort,
+        val message: NoteListMessage?,
+    )
+
+    /** The list together with the search and sort it was made for, so the screen never mixes old and new. */
+    private class Listing(
+        val items: List<NoteListItem>,
+        val total: Int,
+        val search: String,
+        val sort: Sort,
+        val pendingDelete: PendingDelete?,
+    )
+
+    private class Indexed(
+        val items: List<NoteListItem>,
+        val searchable: SearchableNotes,
+        val pendingDelete: PendingDelete?,
+    ) {
+        fun shape(
+            search: String,
+            tagKey: String?,
+            sort: Sort,
+        ): Listing {
+            val byId = items.associateBy { it.note.id }
+            val shown = searchable.apply(NoteListQuery(search, tagKey, sort)).map { byId.getValue(it.id) }
+            return Listing(shown, items.size, search, sort, pendingDelete)
+        }
+    }
+
+    companion object {
+        const val UNDO_DURATION_MS = 6_000L
+        private const val STOP_TIMEOUT_MS = 5_000L
+        private const val KEY_SEARCH = "search"
+        private const val KEY_SEARCH_OPEN = "searchOpen"
+        private const val KEY_SELECTED = "selected"
+
+        /** The tag view's tag: the name [com.mowtiie.writa.navigation.TagRoute] gives it in the saved state. */
+        const val KEY_TAG = "tag"
+    }
+}

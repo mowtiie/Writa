@@ -37,9 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
 import kotlinx.coroutines.launch
 
@@ -53,7 +53,7 @@ private val HEADER_ICON_SIZE = 125.dp
 @Composable
 fun SchemaOutdatedDestination(
     onCheckAgain: () -> Unit,
-    viewModel: SchemaViewModel = hiltViewModel(),
+    viewModel: SchemaViewModel = appViewModel { app -> SchemaViewModel(app.assets) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     SchemaOutdatedScreen(state, onCheckAgain)
