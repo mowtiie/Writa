@@ -39,6 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 fun main() {
     val container = DesktopContainer(DesktopDirs.data)
     container.applicationScope.launch { container.sessionStore.warmUp() }
+    container.reconnectSync.start()
     val shortcuts = Shortcuts()
     val windowTitle = WindowTitle()
     application {
