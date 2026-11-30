@@ -1,8 +1,11 @@
 package com.mowtiie.writa.feature.archive
 
+import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.datastore.testPreferences
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
+import com.mowtiie.writa.feature.notes.Sort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -27,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.rules.Timeout
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -60,8 +64,15 @@ class ArchiveViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /** The settings, kept for the test: the sort is a setting. */
+    private var settings: SettingsStore? = null
+
+    private fun TestScope.settings(): SettingsStore =
+        settings ?: SettingsStore(testPreferences(backgroundScope, File(folder.root, "settings.preferences_pb")))
+            .also { settings = it }
+
     private fun TestScope.viewModel(): ArchiveViewModel =
-        ArchiveViewModel(repository).also {
+        ArchiveViewModel(repository, settings()).also {
             backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { it.state.collect {} }
         }
 
@@ -89,6 +100,43 @@ class ArchiveViewModelTest {
                     .notes
                     .map { it.id },
             )
+        }
+
+    @Test
+    fun theSearchKeepsTheNotesThatMatchAndClosingItShowsThemAll() =
+        runTest {
+            seed(1)
+            seed(2)
+            val viewModel = viewModel()
+            viewModel.state.first { it.isLoaded }
+
+            viewModel.searchActions.onOpen()
+            viewModel.searchActions.onChange("t2")
+
+            val searched = viewModel.state.first { it.search.search == "t2" }
+            assertEquals(listOf(2L), searched.notes.map { it.id })
+            assertEquals(2, searched.total)
+            assertTrue(searched.search.isSearchOpen)
+
+            viewModel.searchActions.onClose()
+            val closed = viewModel.state.first { !it.search.isSearchOpen }
+            assertEquals(setOf(1L, 2L), closed.notes.map { it.id }.toSet())
+            assertEquals("", closed.search.search)
+        }
+
+    @Test
+    fun theArchiveIsSortedAsTheNotesListIs() =
+        runTest {
+            seed(1)
+            seed(2)
+            val viewModel = viewModel()
+            viewModel.state.first { it.isLoaded }
+
+            viewModel.searchActions.onSortSelected(Sort.TITLE_ZA)
+
+            val sorted = viewModel.state.first { it.search.sort == Sort.TITLE_ZA }
+            assertEquals(listOf("t2", "t1"), sorted.notes.map { it.title })
+            assertEquals(Sort.TITLE_ZA, settings().settings.first().sort) // the Notes list's setting
         }
 
     @Test

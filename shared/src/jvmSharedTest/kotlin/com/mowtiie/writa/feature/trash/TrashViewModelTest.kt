@@ -1,8 +1,11 @@
 package com.mowtiie.writa.feature.trash
 
+import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.datastore.testPreferences
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
+import com.mowtiie.writa.feature.notes.Sort
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -27,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.rules.Timeout
+import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -60,9 +64,17 @@ class TrashViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /** The settings, kept for the test: the sort is a setting. */
+    private var settings: SettingsStore? = null
+
+    private fun TestScope.settings(): SettingsStore =
+        settings ?: SettingsStore(testPreferences(backgroundScope, File(folder.root, "settings.preferences_pb")))
+            .also { settings = it }
+
     private fun TestScope.viewModel(): TrashViewModel =
         TrashViewModel(
             repository,
+            settings(),
         ).also { backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { it.state.collect {} } }
 
     private fun seed(
@@ -94,6 +106,42 @@ class TrashViewModelTest {
             seed(4, deletedAt = null)
 
             assertEquals(listOf(2L, 3L, 1L), viewModel().loaded().notes.map { it.id })
+        }
+
+    @Test
+    fun oldestFirstShowsTheLongestTrashedFirst() =
+        runTest {
+            seed(1, deletedAt = "2026-11-02T00:00:00Z")
+            seed(2, deletedAt = "2026-11-04T00:00:00Z")
+            seed(3, deletedAt = "2026-11-03T00:00:00Z")
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.searchActions.onSortSelected(Sort.OLDEST)
+
+            assertEquals(
+                listOf(1L, 3L, 2L),
+                viewModel.state
+                    .first { it.search.sort == Sort.OLDEST }
+                    .notes
+                    .map { it.id },
+            )
+        }
+
+    @Test
+    fun theSearchKeepsTheTrashedNotesThatMatch() =
+        runTest {
+            seed(1)
+            seed(2)
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.searchActions.onOpen()
+            viewModel.searchActions.onChange("c1")
+
+            val searched = viewModel.state.first { it.search.search == "c1" }
+            assertEquals(listOf(1L), searched.notes.map { it.id })
+            assertEquals(2, searched.total)
         }
 
     @Test

@@ -4,10 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
+import com.mowtiie.writa.feature.notes.ui.NoteSearchActions
+import com.mowtiie.writa.feature.notes.ui.emptyText
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.archive_empty
 import com.mowtiie.writa.shared.generated.resources.archive_title
@@ -31,14 +34,15 @@ class ArchiveActions(
 fun ArchiveDestination(
     onOpenNote: (Long) -> Unit,
     onOpenDrawer: () -> Unit,
-    viewModel: ArchiveViewModel = appViewModel { app -> ArchiveViewModel(app.noteRepository) },
+    viewModel: ArchiveViewModel =
+        appViewModel { app -> ArchiveViewModel(app.noteRepository, app.settingsStore, createSavedStateHandle()) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =
         remember(viewModel) {
             ArchiveActions(viewModel::onUnarchive, viewModel::onMoveToTrash, viewModel::onMessageShown)
         }
-    ArchiveScreen(state, actions, onOpenNote, onOpenDrawer)
+    ArchiveScreen(state, actions, onOpenNote, onOpenDrawer, viewModel.searchActions)
 }
 
 @Composable
@@ -47,10 +51,13 @@ fun ArchiveScreen(
     actions: ArchiveActions,
     onOpenNote: (Long) -> Unit,
     onOpenDrawer: () -> Unit,
+    searchActions: NoteSearchActions = NoteSearchActions(),
 ) {
     NoteCollection(
         title = stringResource(Res.string.archive_title),
-        emptyText = stringResource(Res.string.archive_empty),
+        emptyText = emptyText(state.search.search, state.total, Res.string.archive_empty),
+        search = state.search,
+        searchActions = searchActions,
         notes = state.notes,
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,

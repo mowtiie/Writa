@@ -20,15 +20,22 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.Sort
+import com.mowtiie.writa.feature.notes.ui.NoteSearchActions
+import com.mowtiie.writa.feature.notes.ui.NoteSearchState
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_failed
 import com.mowtiie.writa.shared.generated.resources.notes_action_share
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_empty_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import com.mowtiie.writa.shared.generated.resources.notes_select_all
 import com.mowtiie.writa.shared.generated.resources.notes_selected
+import com.mowtiie.writa.shared.generated.resources.notes_sort_title_az
 import com.mowtiie.writa.shared.generated.resources.trash_delete_forever
 import com.mowtiie.writa.shared.generated.resources.trash_delete_forever_title_many
 import com.mowtiie.writa.shared.generated.resources.trash_empty
@@ -77,10 +84,35 @@ class TrashScreenTest {
 
     private fun show(initial: TrashUiState) {
         state = initial
-        rule.setContent { WritaTheme { TrashScreen(state, actions, onOpenDrawer = { calls += "drawer" }) } }
+        rule.setContent {
+            WritaTheme {
+                TrashScreen(
+                    state,
+                    actions,
+                    onOpenDrawer = { calls += "drawer" },
+                    searchActions =
+                        NoteSearchActions(
+                            onOpen = { calls += "searchOpen" },
+                            onSortSelected = { calls += "sort:$it" },
+                        ),
+                )
+            }
+        }
     }
 
-    private fun withNotes() = TrashUiState(listOf(note(1), note(2)), isLoaded = true)
+    private fun withNotes() = TrashUiState(listOf(note(1), note(2)), isLoaded = true, total = 2)
+
+    @Test
+    fun searchAndSortAreInTheBarBesideTheMenu() {
+        show(withNotes())
+
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_sort_title_az)).performClick()
+
+        assertEquals(listOf("searchOpen", "sort:${Sort.TITLE_AZ}"), calls)
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).assertIsDisplayed()
+    }
 
     private fun openMenu() = rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
 

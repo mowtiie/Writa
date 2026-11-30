@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -38,26 +39,36 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.list.DesktopListHeader
 import com.mowtiie.writa.feature.notes.list.NoteDates
+import com.mowtiie.writa.feature.notes.list.SearchTopBar
+import com.mowtiie.writa.feature.notes.list.SortDialog
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_notes
+import com.mowtiie.writa.shared.generated.resources.ic_search
+import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_failed
 import com.mowtiie.writa.shared.generated.resources.notes_action_share
 import com.mowtiie.writa.shared.generated.resources.notes_copied
 import com.mowtiie.writa.shared.generated.resources.notes_menu_open
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import com.mowtiie.writa.shared.generated.resources.notes_select
 import com.mowtiie.writa.shared.generated.resources.notes_select_all
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -103,7 +114,11 @@ internal fun NoteCollection(
     onOpen: ((Note) -> Unit)? = null,
     canShare: Boolean = false,
     topBarActions: @Composable RowScope.() -> Unit = {},
+    /** The list's search and sort, as Notes has them; none when null. */
+    search: NoteSearchState? = null,
+    searchActions: NoteSearchActions = NoteSearchActions(),
 ) {
+    var showSort by rememberSaveable { mutableStateOf(false) }
     val snackbarHost = remember { SnackbarHostState() }
     val failedText = stringResource(Res.string.notes_action_failed)
     LaunchedEffect(actionFailed) {
@@ -154,6 +169,11 @@ internal fun NoteCollection(
     OnShortcut(Shortcut.SelectAll, enabled = notes.isNotEmpty()) { selection = notes.mapTo(LinkedHashSet()) { it.id } }
     OnShortcut(Shortcut.Delete, enabled = deleteAction != null) { deleteAction?.let(request) }
     OnShortcut(Shortcut.Close, enabled = selecting) { selection = emptySet() }
+    // Ctrl+F opens the search and Esc closes it, as on the notes list.
+    val searchOpen = search?.isSearchOpen == true
+    OnShortcut(Shortcut.Search, enabled = search != null && !searchOpen && !selecting) { searchActions.onOpen() }
+    OnShortcut(Shortcut.Close, enabled = searchOpen && !selecting) { searchActions.onClose() }
+    val desktop = LocalShortcuts.current != null
 
     val dates = remember { NoteDates() }
     val openLabel = stringResource(Res.string.notes_menu_open)
@@ -199,11 +219,33 @@ internal fun NoteCollection(
                     onClose = { selection = emptySet() },
                     scrollBehavior = scrollBehavior,
                 )
+            } else if (search != null && search.isSearchOpen) {
+                SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
+            } else if (search != null && desktop) {
+                DesktopListHeader(
+                    title = title,
+                    navigationIcon = { DrawerButton(onOpenDrawer) },
+                    onSearch = searchActions.onOpen,
+                    onSort = { showSort = true },
+                    actions = topBarActions,
+                )
             } else {
                 TopAppBar(
                     title = { TopBarTitle(title) },
                     navigationIcon = { DrawerButton(onOpenDrawer) },
-                    actions = topBarActions,
+                    actions = {
+                        if (search != null) {
+                            val searchLabel = stringResource(Res.string.notes_menu_search)
+                            TooltipIconButton(label = searchLabel, onClick = searchActions.onOpen) {
+                                Icon(painterResource(Res.drawable.ic_search), contentDescription = searchLabel)
+                            }
+                            val sortLabel = stringResource(Res.string.notes_menu_sort)
+                            TooltipIconButton(label = sortLabel, onClick = { showSort = true }) {
+                                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sortLabel)
+                            }
+                        }
+                        topBarActions()
+                    },
                     scrollBehavior = scrollBehavior,
                 )
             }
@@ -287,6 +329,9 @@ internal fun NoteCollection(
                 onDismiss = { confirming = null },
             )
         }
+    }
+    if (showSort && search != null) {
+        SortDialog(current = search.sort, onSelected = searchActions.onSortSelected, onDismiss = { showSort = false })
     }
 }
 
