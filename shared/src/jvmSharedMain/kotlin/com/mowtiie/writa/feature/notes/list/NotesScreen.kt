@@ -1094,15 +1094,6 @@ private fun SwipeableNote(
                 selected = selected,
                 // The Pinned heading already says it.
                 showPinned = false,
-                // The swipe's actions, under the pointer (the desktop's; RightClickMenu is only there too).
-                hoverActions =
-                    if (LocalShortcuts.current != null &&
-                        !selecting
-                    ) {
-                        listOf(pinItem, archiveItem, trashItem)
-                    } else {
-                        emptyList()
-                    },
                 modifier =
                     Modifier
                         .then(clickKeys?.modifier() ?: Modifier)

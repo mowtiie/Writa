@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -68,7 +69,8 @@ internal class RevealAction(
  * and it stops at its buttons: there is no full swipe. That suits a short item that stays where it is after its
  * primary action, such as one that asks to confirm first.
  *
- * With [enabled] false the item cannot be swiped, for example while the list is selecting notes.
+ * With [enabled] false the item cannot be swiped, for example while the list is selecting notes. On the desktop
+ * ([LocalShortcuts]) it never can: there the right-click menu has the same actions.
  */
 @Composable
 internal fun SwipeToReveal(
@@ -81,6 +83,7 @@ internal fun SwipeToReveal(
     enabled: Boolean = true,
     content: @Composable (moved: Boolean, close: () -> Unit) -> Unit,
 ) {
+    val swipes = enabled && LocalShortcuts.current == null
     val state = remember { AnchoredDraggableState(RevealValue.Closed) }
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.animateTo(RevealValue.Closed) } }
@@ -172,7 +175,7 @@ internal fun SwipeToReveal(
                 .anchoredDraggable(
                     state = state,
                     orientation = Orientation.Horizontal,
-                    enabled = enabled,
+                    enabled = swipes,
                     flingBehavior = AnchoredDraggableDefaults.flingBehavior(state),
                 ),
         ) { content(moved, close) }

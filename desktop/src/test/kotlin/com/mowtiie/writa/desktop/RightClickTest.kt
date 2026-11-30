@@ -1,13 +1,18 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.withKeyDown
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -37,6 +42,37 @@ class RightClickTest {
 
             onNodeWithText("Pin").performClick()
             awaitText("Pinned")
+        }
+
+    @Test
+    fun theMenuKeyAndShiftF10OpenTheFocusedNotesMenu() =
+        app {
+            onAllNodesWithText("Beta").onLast().requestFocus()
+            onAllNodesWithText("Beta").onLast().performKeyInput { pressKey(Key.Menu) }
+            awaitText("Move to trash")
+
+            // Offscreen, keys reach only what has the focus; in the app the menu takes it as it opens.
+            onNodeWithText("Move to trash").requestFocus()
+            onNodeWithText("Move to trash").performKeyInput { pressKey(Key.Escape) }
+            waitUntil("the menu closes", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Move to trash").fetchSemanticsNodes().isEmpty()
+            }
+
+            onAllNodesWithText("Beta").onLast().requestFocus()
+            onAllNodesWithText("Beta").onLast().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.F10) } }
+            awaitText("Move to trash")
+        }
+
+    @Test
+    fun aTagsMenuOpensFromTheKeyboardToo() =
+        app {
+            onNodeWithText("Tags").performClick()
+            awaitText("home")
+            onNodeWithText("home").requestFocus()
+
+            onNodeWithText("home").performKeyInput { pressKey(Key.Menu) }
+
+            awaitText("Rename")
         }
 
     @Test
