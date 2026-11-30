@@ -62,6 +62,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -311,9 +312,11 @@ fun EditorScreen(
     val editable = state.load == EditorLoad.Ready && !tagsOpen && !showDiscard && !showTrash
     OnShortcut(Shortcut.Save, enabled = editable && !state.isSaving) { actions.onSave() }
     OnShortcut(Shortcut.Close, enabled = !tagsOpen && !showDiscard && !showTrash) { currentRequestClose() }
+    // The desktop edits the tags in place, under the title; the phone opens the tags page.
+    val tagField = if (LocalDesktopEditor.current) remember { InlineTagField() } else null
     val openTags = {
         actions.onTagPickerOpened()
-        tagsOpen = true
+        if (tagField != null) tagField.isOpen = true else tagsOpen = true
     }
 
     val ready = state.load == EditorLoad.Ready
@@ -330,7 +333,9 @@ fun EditorScreen(
             },
         )
     } else {
-        EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
+        CompositionLocalProvider(LocalInlineTagField provides tagField) {
+            EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
+        }
     }
 
     if (showDiscard) {
@@ -663,7 +668,12 @@ internal fun WritePage(
                         error = titleError,
                         modifier = Modifier.focusRequester(titleFocus),
                     )
-                    TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
+                    val tagField = LocalInlineTagField.current
+                    if (tagField != null) {
+                        InlineTags(state, actions, tagField, Modifier.padding(top = 8.dp, bottom = 16.dp))
+                    } else {
+                        TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
+                    }
                     ContentField(
                         content = content,
                         markdown = markdown,

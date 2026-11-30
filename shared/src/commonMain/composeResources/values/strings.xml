@@ -99,6 +99,8 @@
     <string name="notes_menu_copy_one_only">Copy text (one note only)</string>
     <string name="notes_selection_hint">Ctrl+click adds a note · Shift+click selects a range</string>
     <string name="editor_add_tag">Tag</string>
+    <string name="editor_tag_field">Add a tag</string>
+    <string name="editor_tag_remove">Remove #%1$s</string>
     <string name="editor_status_edited">Edited %1$s</string>
     <plurals name="editor_status_words">
         <item quantity="one">%1$d word</item>

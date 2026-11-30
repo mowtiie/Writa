@@ -43,7 +43,7 @@ class TabOrderTest {
 
             tab()
 
-            onAllNodesWithText("#home").onLast().assertIsFocused() // the chip; the list's card has it too
+            onNodeWithContentDescription("Remove #home").assertIsFocused() // the tag's ×, its one stop
             title().assertTextEquals("Groceries")
         }
 
