@@ -25,12 +25,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -41,10 +38,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
-import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.SavedStateHandle
@@ -54,7 +48,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
-import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.drawer_notes
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.drawer_settings
@@ -62,7 +55,6 @@ import com.mowtiie.writa.shared.generated.resources.drawer_tags
 import com.mowtiie.writa.shared.generated.resources.drawer_trash
 import com.mowtiie.writa.text
 import org.jetbrains.compose.resources.StringResource
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -76,7 +68,6 @@ class WritaNavHostTest {
 
     private var authState by mutableStateOf<AuthState?>(null)
     private var wide by mutableStateOf(false)
-    private var drawer by mutableStateOf(DrawerData(noteCount = 3))
 
     /** Stands in for the list's ViewModel, which reads the tag view's tag from its saved state. */
     class TagProbe(
@@ -99,7 +90,6 @@ class WritaNavHostTest {
                     Button(onClick = onBack, modifier = Modifier.testTag(BACK)) { Text("back") }
                 }
             },
-            drawerData = { drawer },
             wide = wide,
             tags = { navigation ->
                 Column {
@@ -548,7 +538,6 @@ class WritaNavHostTest {
             inputMode = LocalInputModeManager.current
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                drawerData = { DrawerData() },
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
         }
@@ -701,55 +690,18 @@ class WritaNavHostTest {
         rule.onNodeWithTag(STARTS_WITH).assertTextEquals("starts:untagged")
     }
 
-    // ---------------------------- counts ----------------------------
-
-    private fun countText(
-        label: String,
-        count: Int,
-    ) = text(Res.plurals.drawer_item_with_count, count, label, count)
+    // ---------------------------- no counts ----------------------------
 
     @Test
-    fun notesShowTheirCountAndAreReadWithIt() {
+    fun theDrawerShowsNoCounts() {
         show(AuthState.SignedIn)
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.onNodeWithContentDescription(countText(text(Res.string.drawer_notes), 3)).assertIsDisplayed()
-        assertEquals("work, 1 note", countText("work", 1))
-        rule.onNodeWithText("3").assertIsDisplayed()
-    }
-
-    @Test
-    fun theArchiveTheTrashAndTagsHaveNoCount() {
-        show(AuthState.SignedIn)
-
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-
-        for (label in listOf(Res.string.drawer_archive, Res.string.drawer_trash, Res.string.drawer_tags)) {
+        // Each place reads as its name alone ("Notes", not "Notes, 3 notes").
+        for (label in listOf(Res.string.drawer_notes, Res.string.drawer_archive, Res.string.drawer_tags)) {
             rule.onNode(hasText(text(label)) and hasContentDescriptionPrefix()).assertDoesNotExist()
         }
-    }
-
-    @Test
-    fun noNotesShowsNoCount() {
-        drawer = DrawerData()
-        show(AuthState.SignedIn)
-
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-
-        rule.onNode(hasText(text(Res.string.drawer_notes)) and hasContentDescriptionPrefix()).assertDoesNotExist()
-        rule.onAllNodesWithText("0").assertCountEquals(0)
-    }
-
-    @Test
-    fun countsFollowTheNotes() {
-        show(AuthState.SignedIn)
-        rule.onNodeWithTag(OPEN_DRAWER).performClick()
-
-        rule.runOnUiThread { drawer = DrawerData(noteCount = 4) }
-        rule.waitForIdle()
-
-        rule.onNodeWithContentDescription(countText(text(Res.string.drawer_notes), 4)).assertIsDisplayed()
     }
 
     // ---------------------------- wide windows ----------------------------
@@ -838,7 +790,6 @@ class WritaNavHostTest {
         rule.setContent {
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                drawerData = { DrawerData() },
                 wide = true,
                 notes = { DrawerButton(it.onOpenDrawer) },
             )

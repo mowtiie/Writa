@@ -71,7 +71,6 @@ fun WritaNavHost(
     authState: AuthState?,
     login: @Composable (onBack: () -> Unit) -> Unit = { LoginDestination(onBack = it) },
     notes: @Composable (NotesNavigation) -> Unit = { NotesDestination(it) },
-    drawerData: @Composable () -> DrawerData = { collectDrawerData() },
     /** Whether the window is wide enough (Material's "expanded", 840dp) for the drawer to stay open. */
     wide: Boolean = isWideWindow(),
     /** The phone's drawer, or the desktop's rail (which follows the window's width itself). */
@@ -195,7 +194,7 @@ fun WritaNavHost(
     }
     when (style) {
         NavigationStyle.Drawer -> {
-            AppDrawer(drawerState, showing, drawerData(), onSelect, wide, screens)
+            AppDrawer(drawerState, showing, onSelect, wide, screens)
         }
 
         NavigationStyle.Rail -> {
@@ -207,7 +206,7 @@ fun WritaNavHost(
             OnShortcut(Shortcut.GoToSettings) { onSelect(Place.Settings) }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             CompositionLocalProvider(LocalDesktopEditor provides true) {
-                AppRail(railState, showing, drawerData(), onSelect, collectSyncStatus(), screens)
+                AppRail(railState, showing, onSelect, collectSyncStatus(), screens)
             }
         }
     }

@@ -39,12 +39,10 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
-import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.ic_menu
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** How the app's top-level places are reached. */
@@ -77,9 +75,6 @@ internal enum class RailMode {
 }
 
 private val ExpandedRailMinWidth = 1200.dp
-
-/** The label and count's width in the expanded rail, so the counts line up at the end. */
-private val ExpandedLabelWidth = 140.dp
 private val CollapsedRailMinWidth = 840.dp
 
 /**
@@ -95,7 +90,6 @@ private val CollapsedRailMinWidth = 840.dp
 internal fun AppRail(
     modalState: WideNavigationRailState,
     selected: Place?,
-    data: DrawerData,
     onSelect: (Place) -> Unit,
     /** What the sync card at the foot of the docked rail says; null while it is not known yet. */
     syncStatus: SyncStatus? = null,
@@ -145,14 +139,14 @@ internal fun AppRail(
                                 { RailMenuButton { scope.launch { modalState.expand() } } }
                             },
                     ) {
-                        RailItems(Place.content, selected, data, expanded, onSelect)
+                        RailItems(Place.content, selected, expanded, onSelect)
                     }
                     // Lined up with the items above: at their start when expanded, centred when not.
                     Column(
                         horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     ) {
-                        RailItems(listOf(Place.Settings), selected, data, expanded, onSelect)
+                        RailItems(listOf(Place.Settings), selected, expanded, onSelect)
                         // Under Settings, at the very foot (frame 01); it opens the settings, where sync is set up.
                         syncStatus?.let { status ->
                             SyncCard(
@@ -185,7 +179,7 @@ internal fun AppRail(
                 hideOnCollapse = true,
                 header = { RailTitle() },
             ) {
-                RailItems(Place.content + Place.Settings, selected, data, railExpanded = true) { place ->
+                RailItems(Place.content + Place.Settings, selected, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
                     onSelect(place)
                 }
@@ -217,40 +211,18 @@ private fun RailTitle() {
 private fun RailItems(
     places: List<Place>,
     selected: Place?,
-    data: DrawerData,
     railExpanded: Boolean,
     onSelect: (Place) -> Unit,
 ) {
     for (place in places) {
         val label = stringResource(place.label)
-        // The count is read out with the label.
-        val count =
-            when (place) {
-                Place.Notes -> data.noteCount
-                Place.Archive -> data.archivedCount
-                Place.Trash -> data.trashedCount
-                Place.Tags -> data.tagCount
-                else -> 0
-            }.takeIf { it > 0 }
-        val description =
-            count?.let { pluralStringResource(Res.plurals.drawer_item_with_count, it, label, it) } ?: label
         WideNavigationRailItem(
             selected = place == selected,
             onClick = { onSelect(place) },
             icon = { Icon(painterResource(place.icon), contentDescription = null) },
-            // Expanded, the label with the count at its end; collapsed, a small label under the icon (frame 06).
-            label = {
-                if (railExpanded && count != null) {
-                    Row(Modifier.width(ExpandedLabelWidth), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Text(count.toString(), style = MaterialTheme.typography.labelLarge)
-                    }
-                } else {
-                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            },
+            // Expanded, the label beside the icon; collapsed, a small label under it (frame 06).
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             railExpanded = railExpanded,
-            modifier = Modifier.semantics { contentDescription = description },
         )
     }
 }
