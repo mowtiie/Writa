@@ -107,6 +107,7 @@ import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Note
@@ -371,7 +372,7 @@ fun NotesScreen(
             }
         },
         snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = paneColor(),
     ) { padding ->
         if (state.isSyncing) {
             PullToRefreshBox(

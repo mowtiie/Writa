@@ -10,7 +10,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalWideNavigationRail
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.WideNavigationRail
+import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
@@ -115,6 +117,11 @@ internal fun AppRail(
                 val expanded = mode == RailMode.Expanded
                 WideNavigationRail(
                     state = dockedState,
+                    // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
+                    colors =
+                        WideNavigationRailDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        ),
                     header =
                         if (expanded) {
                             { RailTitle() }
@@ -124,6 +131,7 @@ internal fun AppRail(
                 ) {
                     RailItems(selected, data, expanded, onSelect)
                 }
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             Box(Modifier.weight(1f)) {
                 CompositionLocalProvider(LocalDrawerAlwaysShown provides docked, content = content)

@@ -3,6 +3,7 @@ package com.mowtiie.writa.feature.editor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -172,29 +174,33 @@ internal fun DesktopEditorTopBar(
     onModeSelect: (EditorMode) -> Unit,
 ) {
     val editable = state.load == EditorLoad.Ready
-    TopAppBar(
-        title = {
-            // Plain-text notes have nothing to preview.
-            if (editable && LocalRenderMarkdown.current) ModeButtons(state.mode, onModeSelect)
-        },
-        navigationIcon = {
-            val up = stringResource(Res.string.navigate_up)
-            TooltipIconButton(label = up, onClick = onNavigateUp) {
-                Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
-            }
-        },
-        actions = {
-            if (!editable) return@TopAppBar
-            SaveState(state, actions.onSave)
-            Spacer(Modifier.width(8.dp))
-            EditorMoreMenu(state, actions, onTrash, onOpenTags)
-        },
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                scrolledContainerColor = MaterialTheme.colorScheme.background,
-            ),
-    )
+    Column {
+        TopAppBar(
+            title = {
+                // Plain-text notes have nothing to preview.
+                if (editable && LocalRenderMarkdown.current) ModeButtons(state.mode, onModeSelect)
+            },
+            navigationIcon = {
+                val up = stringResource(Res.string.navigate_up)
+                TooltipIconButton(label = up, onClick = onNavigateUp) {
+                    Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
+                }
+            },
+            actions = {
+                if (!editable) return@TopAppBar
+                SaveState(state, actions.onSave)
+                Spacer(Modifier.width(8.dp))
+                EditorMoreMenu(state, actions, onTrash, onOpenTags)
+            },
+            colors =
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
+        )
+        // The line under the bar, between the note's controls and its text (frame 01).
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 /** Write, Preview and Split as one connected group: one is always chosen, and screen readers hear them as choices. */

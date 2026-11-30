@@ -30,6 +30,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
+import com.mowtiie.writa.core.ui.LocalPaneColor
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.EditorViewModel
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
@@ -142,7 +143,11 @@ internal fun ListWithEditor(
             // The list keeps its place whether or not the editor is beside it, so it keeps its scroll and search.
             if (twoPane || noteId == null) {
                 Box(if (twoPane) Modifier.width(ListPaneWidth).fillMaxHeight() else Modifier.weight(1f)) {
-                    CompositionLocalProvider(LocalOpenNote provides noteId) { list(openers) }
+                    CompositionLocalProvider(
+                        LocalOpenNote provides noteId,
+                        // Beside the editor, a tone darker, so the list and the note read as two panes (frame 01).
+                        LocalPaneColor provides if (twoPane) MaterialTheme.colorScheme.surfaceContainerLow else null,
+                    ) { list(openers) }
                 }
             }
             if (twoPane) VerticalDivider()
