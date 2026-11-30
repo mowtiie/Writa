@@ -12,3 +12,6 @@
 *.keystore
 /CLAUDE.md
 /Writa-New-Stack-Plan.md
+
+# Kotlin compiler session files
+.kotlin/

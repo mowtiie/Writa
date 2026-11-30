@@ -4,17 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -50,6 +54,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
@@ -65,12 +70,14 @@ import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_new_label
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tags_archived
 import com.mowtiie.writa.shared.generated.resources.tags_empty
@@ -92,6 +99,8 @@ import org.jetbrains.compose.resources.stringResource
 class TagsNavigation(
     val onOpenTag: (String) -> Unit = {},
     val onOpenDrawer: () -> Unit = {},
+    /** Starts a note with a new tag (tags live on notes). */
+    val onNewTagNote: (String) -> Unit = {},
 )
 
 /**
@@ -147,6 +156,9 @@ fun TagsScreen(
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var showSort by rememberSaveable { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    // The desktop has New tag in the bar, beside search and sort; the phone, as a floating button.
+    val desktop = LocalShortcuts.current != null
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     ReadableColumn {
@@ -167,6 +179,20 @@ fun TagsScreen(
                             title = { TopBarTitle(stringResource(Res.string.tags_title)) },
                             navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                             actions = {
+                                if (desktop) {
+                                    FilledTonalButton(
+                                        onClick = { naming = true },
+                                        modifier = Modifier.padding(end = 4.dp),
+                                    ) {
+                                        Icon(
+                                            painterResource(Res.drawable.ic_new_label),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(stringResource(Res.string.tag_new))
+                                    }
+                                }
                                 val search = stringResource(Res.string.notes_menu_search)
                                 TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
                                     Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
@@ -177,6 +203,16 @@ fun TagsScreen(
                                 }
                             },
                             scrollBehavior = scrollBehavior,
+                        )
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (!desktop) {
+                    FloatingActionButton(onClick = { naming = true }) {
+                        Icon(
+                            painterResource(Res.drawable.ic_new_label),
+                            contentDescription = stringResource(Res.string.tag_new),
                         )
                     }
                 }
@@ -222,6 +258,13 @@ fun TagsScreen(
             existing = state.allTags,
             onRename = { to -> actions.rename(tag, to) },
             onDismiss = { renaming = null },
+        )
+    }
+    if (naming) {
+        NewTagDialog(
+            existing = state.allTags,
+            onCreate = navigation.onNewTagNote,
+            onDismiss = { naming = false },
         )
     }
     deleting?.let { tag ->

@@ -56,6 +56,10 @@
     <string name="tags_sort_least_used">Least used</string>
     <string name="tag_rename">Rename</string>
     <string name="tag_delete">Delete</string>
+    <string name="tag_new">New tag</string>
+    <string name="tag_new_message">Tags live on notes, so a new note starts with this one.</string>
+    <string name="tag_new_exists">Already a tag: the new note gets it</string>
+    <string name="tag_new_create">Start a note</string>
     <string name="tag_rename_title">Rename tag</string>
     <string name="tag_rename_label">Name</string>
     <string name="tag_merge_title">Merge into #%1$s?</string>
