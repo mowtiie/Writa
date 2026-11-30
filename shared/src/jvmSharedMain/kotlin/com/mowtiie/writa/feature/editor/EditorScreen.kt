@@ -115,6 +115,7 @@ import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.toggleTask
+import com.mowtiie.writa.core.ui.menuItemEnd
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
@@ -1198,7 +1199,7 @@ private fun pinToggleLabel(pinned: Boolean) = if (pinned) Res.string.editor_menu
 private fun archiveToggleLabel(archived: Boolean) =
     if (archived) Res.string.editor_menu_unarchive else Res.string.editor_menu_archive
 
-/** An item of the editor's ⋮ menu, with its icon. */
+/** An item of the editor's ⋮ menu, its icon at the end. */
 @Composable
 private fun MenuItem(
     label: String,
@@ -1208,7 +1209,7 @@ private fun MenuItem(
 ) {
     DropdownMenuItem(
         text = { Text(label) },
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+        trailingIcon = menuItemEnd(icon),
         enabled = enabled,
         onClick = onClick,
     )

@@ -3,8 +3,6 @@ package com.mowtiie.writa.core.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +30,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 
 /** How far in from an item's start the keyboard opens its menu. */
 private val KeyboardInset = 16.dp
@@ -114,17 +111,7 @@ fun RightClickMenu(
             for (item in current) {
                 DropdownMenuItem(
                     text = { Text(item.label) },
-                    leadingIcon = item.icon?.let { icon -> { Icon(painterResource(icon), contentDescription = null) } },
-                    trailingIcon =
-                        item.shortcut?.let { keys ->
-                            {
-                                Text(
-                                    keys,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
+                    trailingIcon = menuItemEnd(item.icon, item.shortcut),
                     enabled = item.enabled,
                     onClick = {
                         open = false
