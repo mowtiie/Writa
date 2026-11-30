@@ -64,7 +64,9 @@ class SettingsAndAccountTest {
         app {
             openSettings()
             onNodeWithText("Connect a server").performScrollTo().performClick()
-            awaitText("Server Setup")
+            // A centred dialog on the desktop (frame 04), not the phone's sheet.
+            awaitText("Find both in your Supabase dashboard: Project Settings › API keys.")
+            assertEquals(0, onAllNodesWithText("Server Setup").fetchSemanticsNodes().size)
 
             onAllNodesWithText("Server URL").onFirst().performTextReplacement("http://example.com")
             onAllNodesWithText("Publishable key").onFirst().performTextReplacement("sb_publishable_test")
@@ -72,6 +74,13 @@ class SettingsAndAccountTest {
 
             awaitText("URL must start with https://")
             screenshot("setup")
+
+            onNodeWithText("Cancel").performClick()
+            waitUntil("the dialog closes", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Find both in your Supabase dashboard: Project Settings › API keys.")
+                    .fetchSemanticsNodes()
+                    .isEmpty()
+            }
         }
 
     @Test

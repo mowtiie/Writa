@@ -49,6 +49,7 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.TopBarTitle
@@ -57,6 +58,7 @@ import com.mowtiie.writa.core.ui.dynamicColorAvailable
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.RefreshFailure
+import com.mowtiie.writa.feature.setup.SetupDialog
 import com.mowtiie.writa.feature.setup.SetupSheet
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
@@ -215,7 +217,14 @@ fun SettingsDestination(
         dynamicColorAvailable = dynamicColorAvailable,
         onOpenDrawer = navigation.onOpenDrawer,
     )
-    if (setupOpen) SetupSheet(onDismiss = { setupOpen = false })
+    if (setupOpen) {
+        // The desktop's is a centred dialog (frame 04); the phone's a sheet above its keyboard.
+        if (LocalShortcuts.current != null) {
+            SetupDialog(onDismiss = { setupOpen = false })
+        } else {
+            SetupSheet(onDismiss = { setupOpen = false })
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
