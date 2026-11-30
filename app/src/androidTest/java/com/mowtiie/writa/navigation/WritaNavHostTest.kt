@@ -53,7 +53,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.drawer_about
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
 import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.drawer_notes
@@ -146,12 +145,6 @@ class WritaNavHostTest {
                     ) { Text("drawer") }
                 }
             },
-            about = { onOpenDrawer ->
-                Column {
-                    Text("about", Modifier.testTag(ABOUT))
-                    Button(onClick = onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) { Text("drawer") }
-                }
-            },
             settings = { navigation ->
                 Column {
                     Text("settings", Modifier.testTag(SETTINGS))
@@ -208,7 +201,6 @@ class WritaNavHostTest {
             ARCHIVE,
             TRASH,
             SETTINGS,
-            ABOUT,
         ) - tag) {
             rule.onAllNodesWithTag(other).assertCountEquals(0)
         }
@@ -519,8 +511,8 @@ class WritaNavHostTest {
         show(AuthState.SignedIn)
         goTo(Res.string.drawer_settings)
 
-        goTo(Res.string.drawer_about)
-        assertOnly(ABOUT)
+        goTo(Res.string.drawer_trash)
+        assertOnly(TRASH)
 
         pressBack()
         assertOnly(NOTES)
@@ -537,18 +529,16 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun theAboutScreenIsATopLevelPlaceThatBackLeavesForTheNotes() {
+    fun settingsSitsAtTheBottomOfTheDrawerBelowTheOtherPlaces() {
         show(AuthState.SignedIn)
-        goTo(Res.string.drawer_trash)
 
-        goTo(Res.string.drawer_about)
-        assertOnly(ABOUT)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.onNodeWithText(text(Res.string.drawer_about)).assertIsSelected()
-        pressBack()
 
-        pressBack()
-        assertOnly(NOTES)
+        val tags = rule.onNodeWithText(text(Res.string.drawer_tags)).fetchSemanticsNode().boundsInRoot
+        val settings = rule.onNodeWithText(text(Res.string.drawer_settings)).fetchSemanticsNode().boundsInRoot
+        assertTrue("Settings is below Tags", settings.top > tags.bottom)
+        // About is a group in the settings now, not a place of its own.
+        rule.onAllNodesWithText("About").assertCountEquals(0)
     }
 
     @Test
@@ -876,7 +866,6 @@ class WritaNavHostTest {
         const val TRASH = "trash"
         const val SETTINGS = "settings"
         const val SIGN_IN = "sign_in"
-        const val ABOUT = "about"
         const val OPEN_DRAWER = "open-drawer"
         const val BACK = "back"
         const val NEW_NOTE = "new"

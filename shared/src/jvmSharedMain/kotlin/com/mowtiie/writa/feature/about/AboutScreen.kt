@@ -1,39 +1,23 @@
 package com.mowtiie.writa.feature.about
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
-import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
-import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.about_author
 import com.mowtiie.writa.shared.generated.resources.about_author_name
@@ -59,7 +43,7 @@ import com.mowtiie.writa.shared.generated.resources.url_support
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What the user can do on the About screen, apart from going back. */
+/** What the user can do in the About group. */
 class AboutActions(
     val onLicenseOpen: () -> Unit = {},
     val onLicenseClose: () -> Unit = {},
@@ -68,9 +52,13 @@ class AboutActions(
     val onOpenLink: (String) -> Unit = {},
 )
 
+/**
+ * About Writa, as the last group of the settings (it used to be a page of its own in the navigation). The easter egg
+ * shows in [snackbarHost], the settings' own.
+ */
 @Composable
-fun AboutDestination(
-    onOpenDrawer: () -> Unit,
+fun AboutSection(
+    snackbarHost: SnackbarHostState,
     viewModel: AboutViewModel = appViewModel { app -> AboutViewModel(app.assets) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,18 +73,20 @@ fun AboutDestination(
                 onOpenLink = uriHandler::openUri,
             )
         }
-    AboutScreen(state, actions, versionName = LocalAppContainer.current.versionName, onOpenDrawer = onOpenDrawer)
+    AboutGroup(state, actions, versionName = LocalAppContainer.current.versionName, snackbarHost = snackbarHost)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The About group: the licence (opened in a dialog), the source code, support and the author (opened in the browser),
+ * and the version, which hides an easter egg for those who tap it enough.
+ */
 @Composable
-fun AboutScreen(
+fun AboutGroup(
     state: AboutUiState,
     actions: AboutActions,
     versionName: String,
-    onOpenDrawer: () -> Unit,
+    snackbarHost: SnackbarHostState,
 ) {
-    val snackbarHost = remember { SnackbarHostState() }
     val easterEgg = stringResource(Res.string.about_easter_egg)
     LaunchedEffect(state.easterEgg) {
         if (state.easterEgg) {
@@ -108,64 +98,42 @@ fun AboutScreen(
     val sourceCode = stringResource(Res.string.url_source_code)
     val support = stringResource(Res.string.url_support)
     val author = stringResource(Res.string.url_author)
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = { TopBarTitle(stringResource(Res.string.about_title)) },
-                navigationIcon = { DrawerButton(onOpenDrawer) },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = 8.dp),
-        ) {
-            PreferenceGroup(
-                title = null,
-                items =
-                    listOf(
-                        Preference.Action(
-                            title = stringResource(Res.string.about_license),
-                            summary = stringResource(Res.string.about_license_name),
-                            onClick = actions.onLicenseOpen,
-                            icon = Res.drawable.ic_license,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.about_source_code),
-                            summary = stringResource(Res.string.about_source_code_summary),
-                            onClick = { actions.onOpenLink(sourceCode) },
-                            icon = Res.drawable.ic_source_code,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.about_support),
-                            summary = stringResource(Res.string.about_support_summary),
-                            onClick = { actions.onOpenLink(support) },
-                            icon = Res.drawable.ic_donate,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.about_author),
-                            summary = stringResource(Res.string.about_author_name),
-                            onClick = { actions.onOpenLink(author) },
-                            icon = Res.drawable.ic_author,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.about_version),
-                            summary = versionName,
-                            onClick = actions.onVersionTap,
-                            icon = Res.drawable.ic_info,
-                        ),
-                    ),
-            )
-        }
-    }
+    PreferenceGroup(
+        title = Res.string.about_title,
+        items =
+            listOf(
+                Preference.Action(
+                    title = stringResource(Res.string.about_license),
+                    summary = stringResource(Res.string.about_license_name),
+                    onClick = actions.onLicenseOpen,
+                    icon = Res.drawable.ic_license,
+                ),
+                Preference.Action(
+                    title = stringResource(Res.string.about_source_code),
+                    summary = stringResource(Res.string.about_source_code_summary),
+                    onClick = { actions.onOpenLink(sourceCode) },
+                    icon = Res.drawable.ic_source_code,
+                ),
+                Preference.Action(
+                    title = stringResource(Res.string.about_support),
+                    summary = stringResource(Res.string.about_support_summary),
+                    onClick = { actions.onOpenLink(support) },
+                    icon = Res.drawable.ic_donate,
+                ),
+                Preference.Action(
+                    title = stringResource(Res.string.about_author),
+                    summary = stringResource(Res.string.about_author_name),
+                    onClick = { actions.onOpenLink(author) },
+                    icon = Res.drawable.ic_author,
+                ),
+                Preference.Action(
+                    title = stringResource(Res.string.about_version),
+                    summary = versionName,
+                    onClick = actions.onVersionTap,
+                    icon = Res.drawable.ic_info,
+                ),
+            ),
+    )
 
     when (val license = state.license) {
         LicenseState.Hidden -> {

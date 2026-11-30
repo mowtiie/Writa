@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import com.mowtiie.writa.core.datastore.AppSettings
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.feature.about.AboutActions
-import com.mowtiie.writa.feature.about.AboutScreen
+import com.mowtiie.writa.feature.about.AboutGroup
 import com.mowtiie.writa.feature.about.AboutUiState
 import com.mowtiie.writa.feature.archive.ArchiveActions
 import com.mowtiie.writa.feature.archive.ArchiveScreen
@@ -121,9 +121,9 @@ object SampleScreens {
                     SettingsActions(),
                     true,
                     {},
+                    about = { host -> AboutGroup(AboutUiState(), AboutActions(), "1.0.0", host) },
                 )
             },
-            "about" to { AboutScreen(AboutUiState(), AboutActions(), "1.0.0", {}) },
             "schema" to {
                 SchemaOutdatedScreen(
                     SchemaUiState(sql = "create table if not exists public.notes (\n  id bigint\n);"),
