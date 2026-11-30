@@ -23,6 +23,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -623,7 +624,8 @@ class NotesScreenTest {
         rule.onNodeWithContentDescription(text(Res.string.notes_action_tags)).performClick()
 
         rule.onNodeWithText(text(Res.string.tags_dialog_done)).assertIsDisplayed()
-        rule.onNodeWithText("#work").assertIsDisplayed()
+        // The dialog's row for the tag (the note's row shows it too).
+        rule.onNode(hasText("#work") and isToggleable()).assertIsDisplayed()
         assertTrue("clearSelection" in calls)
     }
 

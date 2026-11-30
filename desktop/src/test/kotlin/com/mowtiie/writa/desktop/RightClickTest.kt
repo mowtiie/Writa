@@ -110,9 +110,9 @@ class RightClickTest {
             rightClick("home")
 
             awaitText("Delete")
-            onNodeWithText("Rename").performClick()
-            awaitText("Rename tag")
             screenshot("menu-tag-rename")
+            onNodeWithText("Rename").performClick()
+            awaitText("Name") // the tag's name, a field beside the list
         }
 
     private fun ComposeUiTest.rightClick(text: String) {

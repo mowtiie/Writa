@@ -38,10 +38,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,11 +66,15 @@ import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.paneColor
+import com.mowtiie.writa.feature.editor.LocalDesktopEditor
+import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.noteListItemColors
+import com.mowtiie.writa.feature.notes.ui.openNoteListItemColors
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.ic_delete
@@ -99,6 +109,8 @@ import org.jetbrains.compose.resources.stringResource
 class TagsNavigation(
     val onOpenTag: (String) -> Unit = {},
     val onOpenDrawer: () -> Unit = {},
+    /** The desktop's Tags page: Notes showing only [tag]'s notes, with a note open when given. */
+    val onShowInNotes: (tag: String, noteId: Long?) -> Unit = { _, _ -> },
     /** Starts a note with a new tag (tags live on notes). */
     val onNewTagNote: (String) -> Unit = {},
 )
@@ -136,7 +148,13 @@ fun TagsDestination(
                 onSortSelected = viewModel::onSortSelected,
             )
         }
-    TagsScreen(state, actions, navigation)
+    // The desktop's: the tags beside the one picked, its notes and its rename in place.
+    if (LocalDesktopEditor.current) {
+        val selection by viewModel.selection.collectAsStateWithLifecycle()
+        TagsWithDetail(state, actions, navigation, selection, viewModel::onSelect)
+    } else {
+        TagsScreen(state, actions, navigation)
+    }
 }
 
 /**
@@ -150,6 +168,10 @@ fun TagsScreen(
     state: TagsUiState,
     actions: TagsActions,
     navigation: TagsNavigation,
+    /** The tag shown beside the list (the desktop's), marked in it. */
+    selectedTag: String? = null,
+    /** Renames in place beside the list (the desktop's) instead of in a dialog. */
+    onRenameInPlace: ((String) -> Unit)? = null,
 ) {
     // At most one tag is swiped open.
     var openTag by remember { mutableStateOf<String?>(null) }
@@ -217,7 +239,7 @@ fun TagsScreen(
                     }
                 }
             },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = paneColor(),
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
                 LazyColumn(
@@ -233,9 +255,10 @@ fun TagsScreen(
                             closeRequested = openTag != tag.name,
                             onOpened = { openTag = tag.name },
                             onOpen = { navigation.onOpenTag(tag.name) },
+                            selected = selectedTag?.let { Tags.key(it) == Tags.key(tag.name) } == true,
                             onRename = {
                                 openTag = null
-                                renaming = tag.name
+                                if (onRenameInPlace != null) onRenameInPlace(tag.name) else renaming = tag.name
                             },
                             onDelete = {
                                 openTag = null
@@ -285,6 +308,7 @@ private fun TagRow(
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    selected: Boolean = false,
 ) {
     val rename = stringResource(Res.string.tag_rename)
     val delete = stringResource(Res.string.tag_delete)
@@ -308,25 +332,37 @@ private fun TagRow(
                 onClick = { if (moved) close() else onOpen() },
                 // While swiped, the tag is rounded all round, as a swiped note is.
                 shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
-                colors = noteListItemColors(),
+                colors = if (selected) openNoteListItemColors() else noteListItemColors(),
                 leadingContent = { Icon(painterResource(Res.drawable.ic_label), contentDescription = null) },
                 supportingContent = where?.let { { Text(it) } },
                 trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
                 modifier =
-                    Modifier.fillMaxWidth().semantics {
-                        contentDescription = description
-                        customActions =
-                            listOf(
-                                CustomAccessibilityAction(rename) {
-                                    onRename()
-                                    true
-                                },
-                                CustomAccessibilityAction(delete) {
-                                    onDelete()
-                                    true
-                                },
-                            )
-                    },
+                    Modifier
+                        .fillMaxWidth()
+                        // F2 renames and Delete deletes the focused tag (a hardware keyboard's).
+                        .onKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            when (event.key) {
+                                Key.F2 -> onRename()
+                                Key.Delete -> onDelete()
+                                else -> return@onKeyEvent false
+                            }
+                            true
+                        }.semantics {
+                            if (selected) this.selected = true
+                            contentDescription = description
+                            customActions =
+                                listOf(
+                                    CustomAccessibilityAction(rename) {
+                                        onRename()
+                                        true
+                                    },
+                                    CustomAccessibilityAction(delete) {
+                                        onDelete()
+                                        true
+                                    },
+                                )
+                        },
             ) {
                 Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -336,7 +372,7 @@ private fun TagRow(
 
 /** "2 archived · 1 in the trash", or null when every note with the tag is in the list. */
 @Composable
-private fun whereText(tag: TagSummary): String? {
+internal fun whereText(tag: TagSummary): String? {
     val parts =
         listOfNotNull(
             tag.archived.takeIf { it > 0 }?.let { stringResource(Res.string.tags_archived, it) },

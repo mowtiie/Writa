@@ -61,6 +61,9 @@ class TagFilter(
         return TagFilterState(used + gone, choice.selected, choice.matchAll)
     }
 
+    /** Only [key] picked (the Tags page's "Show in Notes"). */
+    fun only(key: String) = set(setOf(key))
+
     val actions =
         TagFilterActions(
             onToggle = { key -> set(if (key in selected.value) selected.value - key else selected.value + key) },

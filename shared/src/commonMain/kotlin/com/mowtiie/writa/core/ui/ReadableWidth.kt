@@ -28,7 +28,7 @@ fun ReadableColumn(content: @Composable () -> Unit) {
     }
     Box(
         contentAlignment = Alignment.TopCenter,
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize().background(paneColor()),
     ) {
         Box(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().fillMaxHeight()) { content() }
     }

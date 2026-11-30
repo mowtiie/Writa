@@ -322,7 +322,7 @@ private val OpenMarkInset = 16.dp
 
 /** The open note's colours: the same container as a selected note, without the selection's tick. */
 @Composable
-private fun openNoteListItemColors() =
+internal fun openNoteListItemColors() =
     ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
