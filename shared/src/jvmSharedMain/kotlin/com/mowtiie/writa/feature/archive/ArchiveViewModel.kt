@@ -27,6 +27,8 @@ data class ArchiveUiState(
     val actionFailed: Boolean = false,
     val search: NoteSearchState = NoteSearchState(),
     val tagFilter: TagFilterState = TagFilterState(),
+    /** Every tag in use, for "Tags…". */
+    val knownTags: List<String> = emptyList(),
     /** How many notes are archived, whatever the search: none, or none that match. */
     val total: Int = 0,
 )
@@ -46,20 +48,35 @@ class ArchiveViewModel(
     val tagFilterActions = search.tagActions
 
     val state: StateFlow<ArchiveUiState> =
-        combine(search.apply(repository.observeArchived()), actionFailed) { searched, failed ->
+        combine(search.apply(repository.observeArchived()), actionFailed, repository.observeKnownTags()) {
+            searched,
+            failed,
+            known,
+            ->
             ArchiveUiState(
                 searched.notes,
                 isLoaded = true,
                 actionFailed = failed,
-                searched.search,
-                searched.tagFilter,
-                searched.total,
+                search = searched.search,
+                tagFilter = searched.tagFilter,
+                knownTags = known,
+                total = searched.total,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ArchiveUiState())
 
     fun onUnarchive(ids: List<Long>) = change { repository.setArchived(ids, false) > 0 }
 
     fun onMoveToTrash(ids: List<Long>) = change { repository.moveToTrash(ids) > 0 }
+
+    /** "Tags…": puts [tag] on the notes [ids], or takes it off them ([add] false). */
+    fun onSetTag(
+        ids: Collection<Long>,
+        tag: String,
+        add: Boolean,
+    ) = change {
+        repository.setTag(ids, tag, add)
+        true
+    }
 
     fun onMessageShown() = actionFailed.update { false }
 

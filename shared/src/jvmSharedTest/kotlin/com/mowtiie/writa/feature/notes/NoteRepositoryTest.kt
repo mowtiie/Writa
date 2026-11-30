@@ -565,6 +565,33 @@ class NoteRepositoryTest {
     private fun tagsOf(id: Long) = runBlocking { repository.get(id) }!!.tags
 
     @Test
+    fun aTagPutOnSeveralNotesGoesOnlyWhereItIsMissingAndUploadsAsATagChange() {
+        seedSynced(1, tags = listOf("Home"))
+        seedSynced(2, tags = listOf("x"))
+        seedSynced(3, tags = listOf("work"))
+
+        val changed = runBlocking { repository.setTag(listOf(1, 2), "home", add = true) }
+
+        assertEquals(1, changed) // note 1 had it already, whatever its case
+        assertEquals(listOf("Home"), tagsOf(1))
+        assertEquals(listOf("x", "home"), tagsOf(2))
+        assertEquals(listOf("work"), tagsOf(3))
+        assertEquals(DirtyMask.TAGS, raw(2)!!.dirtyMask)
+    }
+
+    @Test
+    fun aTagTakenOffSeveralNotesGoesFromEachWhateverItsCase() {
+        seedSynced(1, tags = listOf("Home", "x"))
+        seedSynced(2, tags = listOf("home"))
+
+        val changed = runBlocking { repository.setTag(listOf(1, 2), "HOME", add = false) }
+
+        assertEquals(2, changed)
+        assertEquals(listOf("x"), tagsOf(1))
+        assertEquals(emptyList<String>(), tagsOf(2))
+    }
+
+    @Test
     fun renamingATagChangesItOnEveryNoteThatHasItWhereverTheNoteIs() {
         seedSynced(1, tags = listOf("home", "x"))
         seedSynced(2, tags = listOf("Home"), archived = true)
