@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
@@ -22,9 +23,14 @@ kotlin {
         androidResources { enable = true }
 
         withHostTest {}
+
+        // The same bytecode level as :app, which inlines some of this module's functions.
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
 
-    jvm("desktop")
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -33,6 +39,11 @@ kotlin {
             implementation(libs.compose.mp.material3)
             implementation(libs.compose.mp.ui)
             implementation(libs.jetbrains.lifecycle.runtime.compose)
+            implementation(libs.jetbrains.lifecycle.viewmodel.compose)
+            implementation(libs.jetbrains.lifecycle.viewmodel.savedstate)
+            implementation(libs.jetbrains.navigation.compose)
+            implementation(libs.jetbrains.navigationevent.compose)
+            implementation(libs.jetbrains.material3.adaptive)
             api(libs.compose.mp.resources)
             implementation(libs.jetbrains.markdown)
             implementation(libs.markdown.renderer.m3)
@@ -40,6 +51,10 @@ kotlin {
             // The backup codec streams through kotlinx-io, whose Source and Sink are part of its API.
             api(libs.kotlinx.io.core)
             implementation(libs.kotlinx.serialization.json.io)
+        }
+        androidMain.dependencies {
+            // Document pickers and the share sheet.
+            implementation(libs.androidx.activity.compose)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -52,6 +67,15 @@ kotlin {
                 api(libs.androidx.room.runtime)
                 api(libs.kotlinx.coroutines.core)
                 api(libs.okhttp)
+            }
+        }
+        // The data-layer and ViewModel tests: JUnit 4 runs on both JVM targets.
+        matching { it.name == "jvmSharedTest" }.configureEach {
+            dependencies {
+                implementation(libs.junit)
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.okhttp.mockwebserver)
+                implementation(libs.turbine)
             }
         }
     }

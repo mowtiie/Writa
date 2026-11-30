@@ -1,6 +1,5 @@
 package com.mowtiie.writa.feature.notes.list
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -66,7 +65,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +87,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
@@ -96,6 +95,7 @@ import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
@@ -108,8 +108,6 @@ import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
-import com.mowtiie.writa.feature.notes.ui.copyNote
-import com.mowtiie.writa.feature.notes.ui.shareNote
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
@@ -273,7 +271,7 @@ fun NotesScreen(
     // Back leaves the selection before it leaves the screen.
     BackHandler(enabled = state.isSelecting, onBack = actions.onClearSelection)
 
-    val context = LocalContext.current
+    val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.notes_copied)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -289,9 +287,9 @@ fun NotesScreen(
                                 selectionActions(
                                     state = state,
                                     actions = actions,
-                                    onShare = { note -> shareNote(context, note) },
+                                    onShare = if (noteText.canShare) noteText::share else null,
                                     onCopy = { note ->
-                                        if (copyNote(context, note)) scope.launch { snackbarHost.showSnackbar(copied) }
+                                        if (noteText.copy(note)) scope.launch { snackbarHost.showSnackbar(copied) }
                                     },
                                     onDiscard = { confirmDiscard = true },
                                 ),
@@ -412,7 +410,7 @@ private fun NotesTopBar(
 private fun selectionActions(
     state: NoteListUiState,
     actions: NotesActions,
-    onShare: (Note) -> Unit,
+    onShare: ((Note) -> Unit)?,
     onCopy: (Note) -> Unit,
     onDiscard: () -> Unit,
 ): List<NoteAction> {
@@ -434,12 +432,14 @@ private fun selectionActions(
         val trash = stringResource(Res.string.notes_action_trash)
         add(NoteAction(trash, Res.drawable.ic_delete, run = actions.onTrashSelected))
         if (single != null) {
-            add(
-                NoteAction(stringResource(Res.string.notes_action_share)) {
-                    actions.onClearSelection()
-                    onShare(single)
-                },
-            )
+            if (onShare != null) {
+                add(
+                    NoteAction(stringResource(Res.string.notes_action_share)) {
+                        actions.onClearSelection()
+                        onShare(single)
+                    },
+                )
+            }
             add(
                 NoteAction(stringResource(Res.string.notes_action_copy)) {
                     actions.onClearSelection()

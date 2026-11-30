@@ -1,0 +1,85 @@
+package com.mowtiie.writa.core.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import com.mowtiie.writa.feature.notes.Note
+
+@Composable
+actual fun FilterObscuredTouches() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val previous = view.filterTouchesWhenObscured
+        view.filterTouchesWhenObscured = true
+        onDispose { view.filterTouchesWhenObscured = previous }
+    }
+}
+
+actual val dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+actual fun plainTextClipEntry(
+    label: String,
+    text: String,
+): ClipEntry = ClipEntry(ClipData.newPlainText(label, text))
+
+@Composable
+actual fun rememberNoteTextActions(): NoteTextActions {
+    val context = LocalContext.current
+    return remember(context) { AndroidNoteTextActions(context) }
+}
+
+private class AndroidNoteTextActions(
+    private val context: Context,
+) : NoteTextActions {
+    override val canShare = true
+
+    override fun share(note: Note) {
+        val send =
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, note.title)
+                putExtra(Intent.EXTRA_TEXT, noteText(note))
+            }
+        context.startActivity(Intent.createChooser(send, null))
+    }
+
+    /** Android 13 and later show their own confirmation. */
+    override fun copy(note: Note): Boolean {
+        context
+            .getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText(note.title, noteText(note)))
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+    }
+}
+
+@Composable
+actual fun rememberBackupFilePickers(
+    onExportFileChosen: (String) -> Unit,
+    onImportFileChosen: (String) -> Unit,
+): BackupFilePickers {
+    val exportFile =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { uri ->
+            uri?.let { onExportFileChosen(it.toString()) }
+        }
+    val importFile =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { onImportFileChosen(it.toString()) }
+        }
+    return remember(exportFile, importFile) {
+        object : BackupFilePickers {
+            override fun chooseExportFile(suggestedName: String) = exportFile.launch(suggestedName)
+
+            override fun chooseImportFile() = importFile.launch(arrayOf(BACKUP_MIME_TYPE))
+        }
+    }
+}

@@ -31,20 +31,6 @@ fun applyScreenPrivacy(
     }
 }
 
-/**
- * Ignores touches that arrive while another window covers this one, so an overlay cannot trick the user into
- * tapping the screen's buttons. Meant for the screens that take server or account details.
- */
-@Composable
-fun FilterObscuredTouches() {
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val previous = view.filterTouchesWhenObscured
-        view.filterTouchesWhenObscured = true
-        onDispose { view.filterTouchesWhenObscured = previous }
-    }
-}
-
 /** Whether battery saver is on, kept up to date while the caller is composed. */
 @Composable
 fun rememberBatterySaver(): Boolean {

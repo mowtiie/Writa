@@ -140,7 +140,7 @@ internal fun ConfirmDialog(
  * [shapes] come from [ListItemDefaults.segmentedShapes], so the notes on a screen read as one group.
  */
 @Composable
-internal fun NoteListItem(
+fun NoteListItem(
     note: Note,
     dates: NoteDates,
     shapes: ListItemShapes,

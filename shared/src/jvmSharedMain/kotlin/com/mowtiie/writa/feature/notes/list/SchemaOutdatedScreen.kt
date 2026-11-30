@@ -1,6 +1,5 @@
 package com.mowtiie.writa.feature.notes.list
 
-import android.content.ClipData
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -38,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
+import com.mowtiie.writa.core.ui.plainTextClipEntry
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_database
 import com.mowtiie.writa.shared.generated.resources.schema_check_again
@@ -81,7 +80,7 @@ fun SchemaOutdatedScreen(
     val copy: () -> Unit = {
         state.sql?.let { sql ->
             scope.launch {
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(sqlLabel, sql)))
+                clipboard.setClipEntry(plainTextClipEntry(sqlLabel, sql))
                 snackbarHost.showSnackbar(copied)
             }
         }

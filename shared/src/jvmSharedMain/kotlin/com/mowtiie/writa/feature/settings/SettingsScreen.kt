@@ -1,8 +1,5 @@
 package com.mowtiie.writa.feature.settings
 
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,6 +52,8 @@ import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.dynamicColorAvailable
+import com.mowtiie.writa.core.ui.rememberBackupFilePickers
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.setup.SetupSheet
@@ -165,17 +164,14 @@ fun SettingsDestination(
         },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val exportFile =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { uri ->
-            uri?.let { viewModel.onExportFileChosen(it.toString()) }
-        }
-    val importFile =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let { viewModel.onImportFileChosen(it.toString()) }
-        }
+    val files =
+        rememberBackupFilePickers(
+            onExportFileChosen = viewModel::onExportFileChosen,
+            onImportFileChosen = viewModel::onImportFileChosen,
+        )
     CollectEvents(viewModel.events) { event ->
         when (event) {
-            is SettingsEvent.ChooseExportFile -> exportFile.launch(event.fileName)
+            is SettingsEvent.ChooseExportFile -> files.chooseExportFile(event.fileName)
         }
     }
     // Connecting a server is a sheet over the settings. Once the server is saved, signing in is next.
@@ -193,7 +189,7 @@ fun SettingsDestination(
         }
     }
     val actions =
-        remember(viewModel, importFile, navigation) {
+        remember(viewModel, files, navigation) {
             SettingsActions(
                 onThemeChange = viewModel::onThemeChange,
                 onContrastChange = viewModel::onContrastChange,
@@ -201,7 +197,7 @@ fun SettingsDestination(
                 onScreenPrivacyChange = viewModel::onScreenPrivacyChange,
                 onRenderMarkdownChange = viewModel::onRenderMarkdownChange,
                 onExport = viewModel::onExport,
-                onImport = { importFile.launch(arrayOf(BACKUP_MIME_TYPE)) },
+                onImport = files::chooseImportFile,
                 onImportConfirm = viewModel::onImportConfirm,
                 onImportDismiss = viewModel::onImportDismiss,
                 onChangeServer = viewModel::onChangeServer,
@@ -215,7 +211,7 @@ fun SettingsDestination(
     SettingsScreen(
         state = state,
         actions = actions,
-        dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+        dynamicColorAvailable = dynamicColorAvailable,
         onOpenDrawer = navigation.onOpenDrawer,
     )
     if (setupOpen) SetupSheet(onDismiss = { setupOpen = false })
@@ -630,8 +626,6 @@ private fun messageText(message: SettingsMessage): String =
             pluralStringResource(Res.plurals.settings_import_done, message.count, message.count)
         }
     }
-
-private const val BACKUP_MIME_TYPE = "application/json"
 
 /** Room below the last group, so it does not end against the screen's edge. */
 private val BottomSpace = 24.dp

@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.BuildConfig
+import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DrawerButton
@@ -85,7 +85,7 @@ fun AboutDestination(
                 onOpenLink = uriHandler::openUri,
             )
         }
-    AboutScreen(state, actions, versionName = BuildConfig.VERSION_NAME, onOpenDrawer = onOpenDrawer)
+    AboutScreen(state, actions, versionName = LocalAppContainer.current.versionName, onOpenDrawer = onOpenDrawer)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
