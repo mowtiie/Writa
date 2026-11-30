@@ -405,6 +405,8 @@
     <string name="editor_format_quote">Quote</string>
     <string name="editor_format_code">Code</string>
     <string name="editor_format_link">Link</string>
+    <string name="editor_format_more">More formatting</string>
+    <string name="editor_format_bar">Formatting</string>
     <string name="editor_preview_empty">Nothing to preview yet.</string>
     <string name="editor_menu_pin">Pin</string>
     <string name="editor_menu_unpin">Unpin</string>
