@@ -57,6 +57,7 @@ import com.mowtiie.writa.core.ui.batterySaverAvailable
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
 import com.mowtiie.writa.core.ui.theme.Contrast
+import com.mowtiie.writa.feature.about.AboutSection
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.setup.SetupDialog
 import com.mowtiie.writa.feature.setup.SetupSheet
@@ -216,6 +217,7 @@ fun SettingsDestination(
         actions = actions,
         dynamicColorAvailable = dynamicColorAvailable,
         onOpenDrawer = navigation.onOpenDrawer,
+        about = { host -> AboutSection(host) },
     )
     if (setupOpen) {
         // The desktop's is a centred dialog (frame 04); the phone's a sheet above its keyboard.
@@ -234,6 +236,8 @@ fun SettingsScreen(
     actions: SettingsActions,
     dynamicColorAvailable: Boolean,
     onOpenDrawer: () -> Unit,
+    /** The last group, About (it used to be a page of its own), given the settings' snackbar for its easter egg. */
+    about: @Composable (SnackbarHostState) -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
     val message = state.message?.let { messageText(it) }
@@ -327,6 +331,7 @@ fun SettingsScreen(
                 onSignOut = { dialog = SettingsDialog.SignOut },
                 onChangeServer = { dialog = SettingsDialog.ChangeServer },
             )
+            about(snackbarHost)
             Spacer(Modifier.height(BottomSpace))
         }
     }

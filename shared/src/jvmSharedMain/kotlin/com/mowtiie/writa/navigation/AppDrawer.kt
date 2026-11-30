@@ -3,6 +3,7 @@ package com.mowtiie.writa.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -33,7 +34,6 @@ import com.mowtiie.writa.core.ui.LocalDrawerState
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
-import com.mowtiie.writa.shared.generated.resources.drawer_about
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
 import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.drawer_notes
@@ -42,7 +42,6 @@ import com.mowtiie.writa.shared.generated.resources.drawer_tags
 import com.mowtiie.writa.shared.generated.resources.drawer_trash
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_delete
-import com.mowtiie.writa.shared.generated.resources.ic_info
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_settings
@@ -52,7 +51,10 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** A place the drawer leads to. All are top-level: the drawer switches between them, and their screens show ☰. */
+/**
+ * A place the drawer leads to. All are top-level: the drawer switches between them, and their screens show ☰.
+ * [Settings] sits apart, at the bottom of the drawer and the rail.
+ */
 internal enum class Place(
     val label: StringResource,
     val icon: DrawableResource,
@@ -62,7 +64,12 @@ internal enum class Place(
     Trash(Res.string.drawer_trash, Res.drawable.ic_delete),
     Tags(Res.string.drawer_tags, Res.drawable.ic_label),
     Settings(Res.string.drawer_settings, Res.drawable.ic_settings),
-    About(Res.string.drawer_about, Res.drawable.ic_info),
+    ;
+
+    companion object {
+        /** The places at the top of the navigation, above Settings. */
+        val content = listOf(Notes, Archive, Trash, Tags)
+    }
 }
 
 /**
@@ -122,22 +129,24 @@ private fun DrawerItems(
     data: DrawerData,
     onSelect: (Place) -> Unit,
 ) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        Text(
-            text = stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
-            fontFamily = LocalSerifFont.current,
-            modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
-        )
-        // Counts only where they help: the archive and the trash are rarely visited, and a number there is noise.
-        PlaceItem(Place.Notes, selected, onSelect, count = data.noteCount)
-        PlaceItem(Place.Archive, selected, onSelect)
-        PlaceItem(Place.Trash, selected, onSelect)
-        SectionDivider()
-        PlaceItem(Place.Tags, selected, onSelect)
+    // The places scroll; Settings stays at the bottom, apart from them (About is a group in the settings).
+    Column(Modifier.fillMaxHeight().padding(bottom = 12.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text(
+                text = stringResource(Res.string.app_name),
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = LocalSerifFont.current,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
+            )
+            // Counts only where they help: the archive and the trash are rarely visited, and a number there is noise.
+            PlaceItem(Place.Notes, selected, onSelect, count = data.noteCount)
+            PlaceItem(Place.Archive, selected, onSelect)
+            PlaceItem(Place.Trash, selected, onSelect)
+            SectionDivider()
+            PlaceItem(Place.Tags, selected, onSelect)
+        }
         SectionDivider()
         PlaceItem(Place.Settings, selected, onSelect)
-        PlaceItem(Place.About, selected, onSelect)
     }
 }
 

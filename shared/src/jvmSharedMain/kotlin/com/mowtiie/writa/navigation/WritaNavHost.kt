@@ -23,7 +23,6 @@ import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
-import com.mowtiie.writa.feature.about.AboutDestination
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
 import com.mowtiie.writa.feature.auth.LoginDialogContent
@@ -56,7 +55,7 @@ class SettingsNavigation(
 )
 
 /**
- * The one navigation graph, inside the navigation drawer. Notes, Archive, Trash, Tags, Settings and About are the top
+ * The one navigation graph, inside the navigation drawer. Notes, Archive, Trash, Tags and Settings are the top
  * level: the drawer switches between them, keeping at most one above the notes, so Back from any of them lands on
  * the notes and Back from the notes leaves the app. A tag picked on the Tags screen opens its notes (the notes screen
  * showing one tag) on top of it, so Back returns to the Tags screen; signing in opens on top of the settings. Which
@@ -82,7 +81,6 @@ fun WritaNavHost(
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
     tags: @Composable (TagsNavigation) -> Unit = { TagsDestination(it) },
     settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
-    about: @Composable (onOpenDrawer: () -> Unit) -> Unit = { AboutDestination(onOpenDrawer = it) },
 ) {
     if (authState == null) return
 
@@ -193,7 +191,6 @@ fun WritaNavHost(
                     ),
                 )
             }
-            composable<AboutRoute> { about(openDrawer) }
         }
     }
     when (style) {
@@ -229,7 +226,6 @@ private fun NavDestination.place(): Place? =
         hasRoute(TrashRoute::class) -> Place.Trash
         hasRoute(TagsRoute::class) || hasRoute(TagRoute::class) -> Place.Tags
         hasRoute(SettingsRoute::class) -> Place.Settings
-        hasRoute(AboutRoute::class) -> Place.About
         else -> null
     }
 
@@ -244,7 +240,6 @@ private fun NavController.open(place: Place) {
         Place.Trash -> navigate(TrashRoute) { popUpTo<NotesRoute>() }
         Place.Tags -> navigate(TagsRoute) { popUpTo<NotesRoute>() }
         Place.Settings -> navigate(SettingsRoute) { popUpTo<NotesRoute>() }
-        Place.About -> navigate(AboutRoute) { popUpTo<NotesRoute>() }
     }
 }
 

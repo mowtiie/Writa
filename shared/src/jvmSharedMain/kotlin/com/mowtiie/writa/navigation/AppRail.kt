@@ -1,8 +1,11 @@
 package com.mowtiie.writa.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -115,21 +118,28 @@ internal fun AppRail(
         Row(Modifier.fillMaxSize()) {
             if (docked) {
                 val expanded = mode == RailMode.Expanded
-                WideNavigationRail(
-                    state = dockedState,
-                    // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
-                    colors =
-                        WideNavigationRailDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        ),
-                    header =
-                        if (expanded) {
-                            { RailTitle() }
-                        } else {
-                            { RailMenuButton { scope.launch { modalState.expand() } } }
-                        },
-                ) {
-                    RailItems(selected, data, expanded, onSelect)
+                // The places at the top; Settings (and, under it, the sync status) pinned at the bottom.
+                Column(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                    WideNavigationRail(
+                        state = dockedState,
+                        modifier = Modifier.weight(1f),
+                        // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
+                        colors =
+                            WideNavigationRailDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            ),
+                        header =
+                            if (expanded) {
+                                { RailTitle() }
+                            } else {
+                                { RailMenuButton { scope.launch { modalState.expand() } } }
+                            },
+                    ) {
+                        RailItems(Place.content, selected, data, expanded, onSelect)
+                    }
+                    Column(Modifier.padding(bottom = 16.dp)) {
+                        RailItems(listOf(Place.Settings), selected, data, expanded, onSelect)
+                    }
                 }
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
@@ -143,7 +153,7 @@ internal fun AppRail(
                 hideOnCollapse = true,
                 header = { RailTitle() },
             ) {
-                RailItems(selected, data, railExpanded = true) { place ->
+                RailItems(Place.content + Place.Settings, selected, data, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
                     onSelect(place)
                 }
@@ -173,12 +183,13 @@ private fun RailTitle() {
 
 @Composable
 private fun RailItems(
+    places: List<Place>,
     selected: Place?,
     data: DrawerData,
     railExpanded: Boolean,
     onSelect: (Place) -> Unit,
 ) {
-    for (place in Place.entries) {
+    for (place in places) {
         val label = stringResource(place.label)
         // The count is read out with the label.
         val count =

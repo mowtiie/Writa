@@ -33,6 +33,18 @@ class SettingsAndAccountTest {
     fun onWindows() = assumeTrue(System.getProperty("os.name").startsWith("Windows"))
 
     @Test
+    fun aboutIsTheLastGroupOfTheSettingsNotAPlaceInTheRail() =
+        app {
+            assertEquals(0, onAllNodesWithText("About").fetchSemanticsNodes().size)
+
+            openSettings()
+
+            onNodeWithText("Source code").performScrollTo().assertIsDisplayed()
+            onNodeWithText("3.0.0").performScrollTo().assertIsDisplayed() // the version
+            screenshot("settings-about")
+        }
+
+    @Test
     fun theThemeCanBeChosen() =
         app {
             openSettings()

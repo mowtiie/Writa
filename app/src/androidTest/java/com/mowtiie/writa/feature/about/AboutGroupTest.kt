@@ -1,8 +1,12 @@
 package com.mowtiie.writa.feature.about
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,7 +15,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,7 +33,6 @@ import com.mowtiie.writa.shared.generated.resources.about_support
 import com.mowtiie.writa.shared.generated.resources.about_support_summary
 import com.mowtiie.writa.shared.generated.resources.about_title
 import com.mowtiie.writa.shared.generated.resources.about_version
-import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.url_author
 import com.mowtiie.writa.shared.generated.resources.url_source_code
 import com.mowtiie.writa.shared.generated.resources.url_support
@@ -40,7 +42,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class AboutScreenTest {
+/** The About group, now the last group of the settings. */
+class AboutGroupTest {
     @get:Rule
     val rule = createComposeRule()
 
@@ -64,7 +67,13 @@ class AboutScreenTest {
     private fun show(initial: AboutUiState = AboutUiState()) {
         state = initial
         rule.setContent {
-            WritaTheme { AboutScreen(state, actions, versionName = "1.2.3", onOpenDrawer = { calls += "drawer" }) }
+            WritaTheme {
+                val snackbarHost = remember { SnackbarHostState() }
+                Column {
+                    AboutGroup(state, actions, versionName = "1.2.3", snackbarHost = snackbarHost)
+                    SnackbarHost(snackbarHost)
+                }
+            }
         }
     }
 
@@ -180,15 +189,6 @@ class AboutScreenTest {
 
         rule.onNodeWithText(text(Res.string.about_easter_egg)).assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("eggShown") }
-    }
-
-    @Test
-    fun theMenuButtonOpensTheDrawer() {
-        show()
-
-        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
-
-        assertEquals(listOf("drawer"), calls)
     }
 
     private companion object {
