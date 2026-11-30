@@ -3,7 +3,7 @@ package com.mowtiie.writa.feature.settings.backup
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.cache.NewNote
-import java.io.IOException
+import kotlinx.io.IOException
 
 /** The file is not a backup: it is malformed, or has no notes array. */
 class InvalidBackupException(
@@ -42,7 +42,7 @@ data class RawBackup(
     val notes: List<RawBackupNote>?,
 )
 
-/** The rules of the backup format, on already-read values so they run on the JVM. */
+/** The rules of the backup format, on already-read values. */
 object BackupRules {
     const val VERSION = 1
 

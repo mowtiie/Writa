@@ -8,6 +8,10 @@ import com.mowtiie.writa.feature.notes.NotesFixture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.Sink
+import kotlinx.io.Source
+import kotlinx.io.readString
+import kotlinx.io.writeString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -18,7 +22,6 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -28,35 +31,39 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+import kotlin.time.toKotlinInstant
+import kotlin.time.Instant as KotlinInstant
 
 private class FakeBackupCodec : BackupCodec {
-    var writtenTo: OutputStream? = null
     var written: List<BackupNote>? = null
-    var exportedAt: Instant? = null
+    var exportedAt: KotlinInstant? = null
     var toRead: List<BackupNote> = emptyList()
     var readError: IOException? = null
-    var readFrom: InputStream? = null
+    var readText: String? = null
 
     override fun write(
-        out: OutputStream,
+        sink: Sink,
         notes: List<BackupNote>,
-        exportedAt: Instant,
+        exportedAt: KotlinInstant,
     ) {
-        writtenTo = out
         written = notes
         this.exportedAt = exportedAt
+        sink.writeString(WRITTEN)
+        sink.flush()
     }
 
-    override fun read(input: InputStream): List<BackupNote> {
-        readFrom = input
+    override fun read(source: Source): List<BackupNote> {
+        readText = source.readString()
         readError?.let { throw it }
         return toRead
+    }
+
+    companion object {
+        const val WRITTEN = "the backup"
     }
 }
 
@@ -131,8 +138,30 @@ class BackupServiceTest {
         assertEquals(setOf("t1", "t2"), written.map { it.title }.toSet())
         assertTrue(written.single { it.title == "t1" }.pinned)
         assertTrue(written.single { it.title == "t2" }.archived)
-        assertSame(out, codec.writtenTo)
-        assertEquals(Instant.parse("2026-11-05T12:30:09Z"), codec.exportedAt)
+        assertEquals(FakeBackupCodec.WRITTEN, out.toString(Charsets.UTF_8))
+        assertEquals(Instant.parse("2026-11-05T12:30:09Z").toKotlinInstant(), codec.exportedAt)
+    }
+
+    @Test
+    fun aRealExportReadsBackThroughTheCallersStreamsAndLeavesThemOpen() {
+        seed(1)
+        seed(2, archived = true)
+        val real = BackupService(notes, BackupFormat(), clock, Dispatchers.IO)
+        var outClosed = false
+        val out =
+            object : ByteArrayOutputStream() {
+                override fun close() {
+                    outClosed = true
+                }
+            }
+
+        runBlocking { real.export(out) }
+        val back = runBlocking { real.read(ByteArrayInputStream(out.toByteArray())) }
+
+        assertFalse(outClosed)
+        assertEquals(listOf("t1", "t2"), back.map { it.title }.sorted())
+        assertTrue(back.single { it.title == "t2" }.archived)
+        assertEquals(listOf("x"), back.first().tags)
     }
 
     @Test
@@ -157,12 +186,12 @@ class BackupServiceTest {
     @Test
     fun readGivesTheNotesOfTheFile() {
         codec.toRead = listOf(backupNote("one"), backupNote("two"))
-        val input = ByteArrayInputStream(ByteArray(0))
+        val input = ByteArrayInputStream("the file".toByteArray())
 
         val read = runBlocking { service.read(input) }
 
         assertEquals(listOf("one", "two"), read.map { it.title })
-        assertSame(input, codec.readFrom)
+        assertEquals("the file", codec.readText)
     }
 
     @Test

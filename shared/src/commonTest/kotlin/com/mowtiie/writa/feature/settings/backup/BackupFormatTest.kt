@@ -1,32 +1,37 @@
 package com.mowtiie.writa.feature.settings.backup
 
+import kotlinx.io.Buffer
+import kotlinx.io.RawSink
+import kotlinx.io.RawSource
+import kotlinx.io.buffered
+import kotlinx.io.readByteArray
+import kotlinx.io.writeString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.time.Instant
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class BackupFormatTest {
     private val format = BackupFormat()
-    private val exportedAt = Instant.parse("2026-11-05T12:30:09Z")
+    private val exportedAt = Instant.parse(GoldenFiles.EXPORTED_AT)
 
-    private fun write(vararg notes: BackupNote): String {
-        val out = ByteArrayOutputStream()
-        format.write(out, notes.toList(), exportedAt)
-        return out.toString(Charsets.UTF_8)
+    private fun writeBytes(notes: List<BackupNote>): ByteArray {
+        val out = Buffer()
+        format.write(out, notes, exportedAt)
+        return out.readByteArray()
     }
 
-    private fun read(json: String): List<BackupNote> =
-        format.read(ByteArrayInputStream(json.toByteArray(Charsets.UTF_8)))
+    private fun write(vararg notes: BackupNote): String = writeBytes(notes.toList()).decodeToString()
+
+    private fun read(json: String): List<BackupNote> = format.read(Buffer().apply { writeString(json) })
 
     private fun note(
         title: String = "t",
@@ -38,6 +43,32 @@ class BackupFormatTest {
     ) = BackupNote(title, content, createdAt, tags, pinned, archived)
 
     private fun root(text: String) = Json.parseToJsonElement(text).jsonObject
+
+    // ---------------------------- files the 2.0 app wrote ----------------------------
+
+    @Test
+    fun theFilesTheAndroidAppWroteAreWrittenByteForByte() {
+        assertContentEquals(GoldenFiles.FULL.encodeToByteArray(), writeBytes(GoldenFiles.notes))
+        assertContentEquals(GoldenFiles.EMPTY.encodeToByteArray(), writeBytes(emptyList()))
+    }
+
+    @Test
+    fun theFilesTheAndroidAppWroteAreReadBackExactly() {
+        assertEquals(GoldenFiles.notes, read(GoldenFiles.FULL))
+        assertEquals(emptyList(), read(GoldenFiles.EMPTY))
+    }
+
+    @Test
+    fun lineSeparatorsAreEscapedEvenWhenAWriteSplitsThem() {
+        // Long enough that the encoder hands the text over in several writes, at every possible split point.
+        for (padding in 0 until 3) {
+            val content = "x".repeat(8_190 + padding) + "  ".repeat(5_000)
+            val text = write(note(content = content))
+
+            assertFalse(' ' in text || ' ' in text)
+            assertEquals(content, read(text).single().content)
+        }
+    }
 
     // ---------------------------- writing ----------------------------
 
@@ -53,7 +84,7 @@ class BackupFormatTest {
                 .toInt(),
         )
         assertEquals(
-            exportedAt.toEpochMilli(),
+            exportedAt.toEpochMilliseconds(),
             file
                 .getValue("exportedAt")
                 .jsonPrimitive.content
@@ -93,17 +124,17 @@ class BackupFormatTest {
     @Test
     fun anEmptyBackupIsStillAValidFile() {
         assertEquals(JsonArray(emptyList()), root(write()).getValue("notes"))
-        assertEquals(emptyList<BackupNote>(), read(write()))
+        assertEquals(emptyList(), read(write()))
     }
 
     @Test
-    fun writingLeavesTheStreamOpenForTheCaller() {
-        val out = ClosingSpy()
+    fun writingFlushesButLeavesTheStreamOpenForTheCaller() {
+        val out = ClosingSink()
 
-        format.write(out, listOf(note()), exportedAt)
+        format.write(out.buffered(), listOf(note()), exportedAt)
 
         assertFalse(out.closed)
-        assertTrue(out.size() > 0)
+        assertTrue(out.received.size > 0)
     }
 
     // ---------------------------- the round trip ----------------------------
@@ -124,10 +155,7 @@ class BackupFormatTest {
 
     @Test
     fun markdownComesBackExactly() {
-        val markdown =
-            "# Plan\n\n- [ ] milk  \n    * [X] eggs\n1) one\n\n> quote with `code` and **bold**\n\n" +
-                "```kotlin\nval x = \"y\" \\ z\n```\n\n| a | b |\n|---|---|\n[link](https://example.com \"t\") <b>html</b> \\*esc\\*"
-        val notes = listOf(note("Markdown", markdown), note("Literal", "2 * 3 # not a heading _x_"))
+        val notes = listOf(note("Markdown", GoldenFiles.MARKDOWN), note("Literal", "2 * 3 # not a heading _x_"))
 
         assertEquals(notes, read(write(*notes.toTypedArray())))
     }
@@ -146,9 +174,9 @@ class BackupFormatTest {
 
     @Test
     fun readingLeavesTheStreamOpenForTheCaller() {
-        val input = ClosingInput(write(note()).toByteArray())
+        val input = ClosingSource(write(note()).encodeToByteArray())
 
-        format.read(input)
+        format.read(input.buffered())
 
         assertFalse(input.closed)
     }
@@ -166,21 +194,25 @@ class BackupFormatTest {
     @Test
     fun aNewerVersionAfterTheNotesIsStillRejected() {
         val error =
-            assertThrows(UnsupportedBackupVersionException::class.java) {
-                read("""{"notes":[{"title":"t"}],"version":2}""")
-            }
+            assertFailsWith<UnsupportedBackupVersionException> { read("""{"notes":[{"title":"t"}],"version":2}""") }
 
         assertEquals(2, error.version)
     }
 
     @Test
     fun aNewerVersionBeforeTheNotesIsRejectedToo() {
-        assertThrows(UnsupportedBackupVersionException::class.java) { read("""{"version":99,"notes":[]}""") }
+        assertFailsWith<UnsupportedBackupVersionException> { read("""{"version":99,"notes":[]}""") }
+    }
+
+    @Test
+    fun aVersionWrittenAsTextOrWithAZeroFractionIsReadAsTheNumber() {
+        assertEquals(1, read("""{"version":"1","notes":[{"title":"t"}]}""").size)
+        assertEquals(1, read("""{"version":1.0,"notes":[{"title":"t"}]}""").size)
     }
 
     @Test
     fun aByteOrderMarkAndLeadingSpacesAreSkipped() {
-        val file = "﻿  \n" + write(note("t"))
+        val file = "  \n " + write(note("t"))
 
         assertEquals(listOf("t"), read(file).map { it.title })
     }
@@ -229,6 +261,11 @@ class BackupFormatTest {
     }
 
     @Test
+    fun flagsWrittenAsTextAreNotFlags() {
+        assertEquals(listOf(note("t", "")), read("""{"notes":[{"title":"t","pinned":"true","archived":"false"}]}"""))
+    }
+
+    @Test
     fun onlyTextTagsAreKeptAndTheyAreCleanedUp() {
         val json = """{"notes":[{"title":"t","tags":[1," #Work ","work",null,{"x":1},"Home",true]}]}"""
 
@@ -245,16 +282,16 @@ class BackupFormatTest {
     @Test
     fun aFileWithoutAUsableNotesArrayIsRejected() {
         for (json in listOf("""{"version":1}""", """{"notes":null}""", """{"notes":{}}""", """{"notes":"x"}""", "{}")) {
-            assertThrows(json, InvalidBackupException::class.java) { read(json) }
+            assertFailsWith<InvalidBackupException>(json) { read(json) }
         }
     }
 
     @Test
     fun filesThatAreNotJsonObjectsAreRejected() {
         val files =
-            listOf("not json at all", "[1,2,3]", "", "null", "42", "\"text\"", "{", """{"notes":[{"title":"t"""")
+            listOf("not json at all", "[1,2,3]", "", "  ", "null", "42", "\"text\"", "{", """{"notes":[{"title":"t"""")
         for (json in files) {
-            assertThrows(json, InvalidBackupException::class.java) { read(json) }
+            assertFailsWith<InvalidBackupException>(json) { read(json) }
         }
     }
 
@@ -265,9 +302,11 @@ class BackupFormatTest {
                 """{"version":"abc","notes":[]}""",
                 """{"version":1.5,"notes":[]}""",
                 """{"version":null,"notes":[]}""",
+                """{"version":true,"notes":[]}""",
+                """{"version":[1],"notes":[]}""",
             )
         for (json in files) {
-            assertThrows(json, InvalidBackupException::class.java) { read(json) }
+            assertFailsWith<InvalidBackupException>(json) { read(json) }
         }
     }
 
@@ -275,25 +314,37 @@ class BackupFormatTest {
     fun aFileCutOffInTheMiddleIsRejected() {
         val whole = write(note("a", "x".repeat(1000)), note("b"))
 
-        assertThrows(InvalidBackupException::class.java) { read(whole.substring(0, whole.length / 2)) }
+        val error = assertFailsWith<InvalidBackupException> { read(whole.substring(0, whole.length / 2)) }
+
+        assertEquals("The backup file is cut off", error.message)
     }
 
-    private class ClosingSpy : ByteArrayOutputStream() {
+    private class ClosingSink : RawSink {
+        val received = Buffer()
         var closed = false
+
+        override fun write(
+            source: Buffer,
+            byteCount: Long,
+        ) = received.write(source, byteCount)
+
+        override fun flush() = Unit
 
         override fun close() {
             closed = true
-            super.close()
         }
     }
 
-    private class ClosingInput(
+    private class ClosingSource(
         bytes: ByteArray,
-    ) : InputStream() {
-        private val inner = ByteArrayInputStream(bytes)
+    ) : RawSource {
+        private val inner = Buffer().apply { write(bytes) }
         var closed = false
 
-        override fun read() = inner.read()
+        override fun readAtMostTo(
+            sink: Buffer,
+            byteCount: Long,
+        ): Long = inner.readAtMostTo(sink, byteCount)
 
         override fun close() {
             closed = true
