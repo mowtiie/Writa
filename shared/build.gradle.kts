@@ -5,12 +5,16 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
     android {
         namespace = "com.mowtiie.writa.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 29
 
         withHostTest {}
@@ -20,6 +24,10 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(libs.compose.mp.runtime)
+            implementation(libs.compose.mp.foundation)
+            implementation(libs.compose.mp.material3)
+            implementation(libs.compose.mp.ui)
             implementation(libs.kotlinx.serialization.json)
             // The backup codec streams through kotlinx-io, whose Source and Sink are part of its API.
             api(libs.kotlinx.io.core)
