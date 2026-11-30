@@ -164,7 +164,7 @@ private fun EditorPane(
         val viewModel =
             viewModel(viewModelStoreOwner = owner) {
                 val args = mapOf(EditorRoute.NOTE_ID_KEY to noteId, EditorRoute.TAG_KEY to tag)
-                EditorViewModel(SavedStateHandle(args), repository)
+                EditorViewModel(SavedStateHandle(args), repository, keepOpenOnSave = true)
             }
         EditorDestination(
             onClose = onClose,

@@ -71,6 +71,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -144,6 +145,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_menu_unarchive
 import com.mowtiie.writa.shared.generated.resources.editor_menu_unpin
 import com.mowtiie.writa.shared.generated.resources.editor_mode_preview
+import com.mowtiie.writa.shared.generated.resources.editor_mode_split
 import com.mowtiie.writa.shared.generated.resources.editor_mode_write
 import com.mowtiie.writa.shared.generated.resources.editor_preview_empty
 import com.mowtiie.writa.shared.generated.resources.editor_redo
@@ -195,6 +197,12 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * True on the desktop: the editor bar holds Write / Preview / Split and the save state, formatting floats over the
+ * text, and Save keeps the note open. The phone's editor is unchanged.
+ */
+val LocalDesktopEditor = staticCompositionLocalOf { false }
+
 /** What the user can do in the editor. */
 class EditorActions(
     val onTitleChange: (String) -> Unit = {},
@@ -219,7 +227,12 @@ class EditorActions(
 @Composable
 fun EditorDestination(
     onClose: () -> Unit,
-    viewModel: EditorViewModel = appViewModel { app -> EditorViewModel(createSavedStateHandle(), app.noteRepository) },
+    viewModel: EditorViewModel =
+        LocalDesktopEditor.current.let { desktop ->
+            appViewModel { app ->
+                EditorViewModel(createSavedStateHandle(), app.noteRepository, keepOpenOnSave = desktop)
+            }
+        },
     closeRequests: Int = 0,
     onCloseCancelled: () -> Unit = {},
 ) {
@@ -355,15 +368,26 @@ private fun EditorScaffold(
     onTrash: () -> Unit,
     onOpenTags: () -> Unit,
 ) {
+    val desktop = LocalDesktopEditor.current
+    val focus = LocalFocusManager.current
+    val onModeSelect: (EditorMode) -> Unit = { mode ->
+        // Nothing to type into on the preview.
+        if (mode == EditorMode.Preview) focus.clearFocus()
+        actions.onModeChange(mode)
+    }
     Scaffold(
         topBar = {
-            EditorTopBar(
-                state = state,
-                actions = actions,
-                onNavigateUp = onNavigateUp,
-                onTrash = onTrash,
-                onOpenTags = onOpenTags,
-            )
+            if (desktop) {
+                DesktopEditorTopBar(state, actions, onNavigateUp, onTrash, onOpenTags, onModeSelect)
+            } else {
+                EditorTopBar(
+                    state = state,
+                    actions = actions,
+                    onNavigateUp = onNavigateUp,
+                    onTrash = onTrash,
+                    onOpenTags = onOpenTags,
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHost, Modifier.navigationBarsPadding()) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -382,7 +406,13 @@ private fun EditorScaffold(
                 }
 
                 EditorLoad.Ready -> {
-                    if (content != null) EditorPages(state, actions, content, onOpenTags)
+                    if (content != null) {
+                        if (desktop) {
+                            DesktopEditorPages(state, actions, content, onOpenTags)
+                        } else {
+                            EditorPages(state, actions, content, onOpenTags)
+                        }
+                    }
                 }
             }
         }
@@ -398,7 +428,6 @@ private fun EditorTopBar(
     onTrash: () -> Unit,
     onOpenTags: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val editable = state.load == EditorLoad.Ready
     TopAppBar(
         title = {
@@ -418,54 +447,7 @@ private fun EditorTopBar(
             TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
                 Icon(painterResource(Res.drawable.ic_save), contentDescription = save)
             }
-            // The menu shares a box with its button so it opens under ⋮, not at the start of the actions.
-            Box {
-                val more = stringResource(Res.string.notes_menu_more)
-                TooltipIconButton(label = more, onClick = { menuOpen = true }) {
-                    Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
-                }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    val pinned = state.draft.pinned
-                    MenuItem(
-                        label = stringResource(pinToggleLabel(pinned)),
-                        // Filled when pinned, outlined when not, as in the list.
-                        icon = if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
-                        onClick = {
-                            menuOpen = false
-                            actions.onPinToggle()
-                        },
-                    )
-                    MenuItem(
-                        label = stringResource(Res.string.editor_menu_tags),
-                        icon = Res.drawable.ic_label,
-                        onClick = {
-                            menuOpen = false
-                            onOpenTags()
-                        },
-                    )
-                    // Only a saved note can be archived or moved to the trash.
-                    if (!state.isNew) {
-                        MenuItem(
-                            label = stringResource(archiveToggleLabel(state.archived)),
-                            icon = Res.drawable.ic_archive,
-                            enabled = !state.isSaving,
-                            onClick = {
-                                menuOpen = false
-                                actions.onArchiveToggle()
-                            },
-                        )
-                        MenuItem(
-                            label = stringResource(Res.string.editor_menu_delete),
-                            icon = Res.drawable.ic_delete,
-                            enabled = !state.isSaving,
-                            onClick = {
-                                menuOpen = false
-                                onTrash()
-                            },
-                        )
-                    }
-                }
-            }
+            EditorMoreMenu(state, actions, onTrash, onOpenTags)
         },
         // The same colour as the tab row below, scrolled or not, so the header reads as one band.
         colors =
@@ -474,6 +456,65 @@ private fun EditorTopBar(
                 scrolledContainerColor = MaterialTheme.colorScheme.background,
             ),
     )
+}
+
+/** The overflow button and its menu: pin, tags, and for a saved note archive and move to the trash. */
+@Composable
+internal fun EditorMoreMenu(
+    state: EditorUiState,
+    actions: EditorActions,
+    onTrash: () -> Unit,
+    onOpenTags: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    // The menu shares a box with its button so it opens under ⋮, not at the start of the actions.
+    Box {
+        val more = stringResource(Res.string.notes_menu_more)
+        TooltipIconButton(label = more, onClick = { menuOpen = true }) {
+            Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            val pinned = state.draft.pinned
+            MenuItem(
+                label = stringResource(pinToggleLabel(pinned)),
+                // Filled when pinned, outlined when not, as in the list.
+                icon = if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
+                onClick = {
+                    menuOpen = false
+                    actions.onPinToggle()
+                },
+            )
+            MenuItem(
+                label = stringResource(Res.string.editor_menu_tags),
+                icon = Res.drawable.ic_label,
+                onClick = {
+                    menuOpen = false
+                    onOpenTags()
+                },
+            )
+            // Only a saved note can be archived or moved to the trash.
+            if (!state.isNew) {
+                MenuItem(
+                    label = stringResource(archiveToggleLabel(state.archived)),
+                    icon = Res.drawable.ic_archive,
+                    enabled = !state.isSaving,
+                    onClick = {
+                        menuOpen = false
+                        actions.onArchiveToggle()
+                    },
+                )
+                MenuItem(
+                    label = stringResource(Res.string.editor_menu_delete),
+                    icon = Res.drawable.ic_delete,
+                    enabled = !state.isSaving,
+                    onClick = {
+                        menuOpen = false
+                        onTrash()
+                    },
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -492,12 +533,12 @@ private fun EditorPages(
         WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags, markdown = false) }
         return
     }
-    val pager = rememberPagerState(initialPage = state.mode.ordinal) { EditorMode.entries.size }
+    val pager = rememberPagerState(initialPage = PhoneModes.indexOf(state.mode).coerceAtLeast(0)) { PhoneModes.size }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val currentActions by rememberUpdatedState(actions)
     LaunchedEffect(pager) {
-        snapshotFlow { EditorMode.entries[pager.settledPage] }.collect { mode ->
+        snapshotFlow { PhoneModes[pager.settledPage] }.collect { mode ->
             // The keyboard has nothing to type into on the preview.
             if (mode == EditorMode.Preview) focus.clearFocus()
             currentActions.onModeChange(mode)
@@ -505,13 +546,13 @@ private fun EditorPages(
     }
     Column(Modifier.fillMaxSize()) {
         EditorModeTabs(
-            selected = EditorMode.entries[pager.currentPage],
-            onSelect = { scope.launch { pager.animateScrollToPage(it.ordinal) } },
+            selected = PhoneModes[pager.currentPage],
+            onSelect = { scope.launch { pager.animateScrollToPage(PhoneModes.indexOf(it)) } },
         )
         HorizontalPager(pager, Modifier.weight(1f).testTag("editor_pages"), key = { it }) { page ->
-            when (EditorMode.entries[page]) {
-                EditorMode.Write -> WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
+            when (PhoneModes[page]) {
                 EditorMode.Preview -> NotePreview(state, content)
+                else -> WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
             }
         }
     }
@@ -556,12 +597,14 @@ private fun rememberContentField(
 }
 
 @Composable
-private fun WritePage(
+internal fun WritePage(
     state: EditorUiState,
     actions: EditorActions,
     content: TextFieldState,
     onOpenTags: () -> Unit,
     markdown: Boolean = true,
+    /** The desktop's formatting: a floating toolbar over the text instead of a bar under it. */
+    floatingToolbar: Boolean = false,
 ) {
     val titleFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
@@ -573,6 +616,54 @@ private fun WritePage(
     var contentFocused by remember { mutableStateOf(false) }
     var toolbarFocused by remember { mutableStateOf(false) }
     val showToolbar = markdown && (contentFocused || toolbarFocused)
+
+    if (floatingToolbar) {
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+                    // Room to scroll the end of the text above the toolbar.
+                    .padding(bottom = if (markdown) FloatingToolbarRoom else 0.dp),
+            ) {
+                val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
+                TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
+                if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+                ContentField(
+                    content = content,
+                    markdown = markdown,
+                    modifier =
+                        Modifier
+                            .onFocusChanged { contentFocused = it.hasFocus }
+                            .focusRequester(contentFocus)
+                            .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
+                )
+            }
+            if (showToolbar) {
+                val headingLevel by remember(content) {
+                    derivedStateOf { MarkdownFormatting.headingLevel(content.text, content.selection.start) }
+                }
+                FloatingFormatToolbar(
+                    headingLevel = headingLevel,
+                    onAction = { action ->
+                        content.format(action)
+                        contentFocus.requestFocus()
+                    },
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 16.dp)
+                            .onFocusChanged { toolbarFocused = it.hasFocus },
+                )
+            }
+        }
+        return
+    }
 
     // The toolbar sits above the keyboard; the fields scroll in the space left. Without the toolbar, the fields keep
     // clear of the navigation bar themselves.
@@ -836,7 +927,7 @@ private fun UndoRedoButtons(
  * the line isn't one), in the accent colour when it's a heading, and says the level to screen readers.
  */
 @Composable
-private fun HeadingButton(
+internal fun HeadingButton(
     level: Int,
     onClick: () -> Unit,
 ) {
@@ -869,7 +960,7 @@ private val headingIcons =
 
 /** A short line between groups of toolbar buttons. Decoration only: screen readers skip it. */
 @Composable
-private fun ToolbarDivider() {
+internal fun ToolbarDivider() {
     VerticalDivider(
         color = MaterialTheme.colorScheme.outlineVariant,
         modifier = Modifier.padding(horizontal = 4.dp).height(24.dp),
@@ -877,7 +968,7 @@ private fun ToolbarDivider() {
 }
 
 /** The toolbar's buttons in their order on screen, each with the group it belongs to. */
-private enum class FormatButton(
+internal enum class FormatButton(
     val action: FormatAction,
     val icon: DrawableResource,
     val label: StringResource,
@@ -931,8 +1022,11 @@ private fun EditorModeTabs(
     selected: EditorMode,
     onSelect: (EditorMode) -> Unit,
 ) {
-    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = MaterialTheme.colorScheme.background) {
-        for (option in EditorMode.entries) {
+    PrimaryTabRow(
+        selectedTabIndex = PhoneModes.indexOf(selected),
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        for (option in PhoneModes) {
             Tab(
                 selected = option == selected,
                 onClick = { onSelect(option) },
@@ -942,11 +1036,15 @@ private fun EditorModeTabs(
     }
 }
 
-private fun modeLabel(mode: EditorMode) =
+internal fun modeLabel(mode: EditorMode) =
     when (mode) {
         EditorMode.Write -> Res.string.editor_mode_write
         EditorMode.Preview -> Res.string.editor_mode_preview
+        EditorMode.Split -> Res.string.editor_mode_split
     }
+
+/** The phone's pages: Split is the desktop's. */
+private val PhoneModes = listOf(EditorMode.Write, EditorMode.Preview)
 
 /**
  * The note as it reads once formatted. The title and tags scroll with it. It shows the content field's own text, so
@@ -954,7 +1052,7 @@ private fun modeLabel(mode: EditorMode) =
  * undone and is saved with the rest of the note.
  */
 @Composable
-private fun NotePreview(
+internal fun NotePreview(
     state: EditorUiState,
     content: TextFieldState,
 ) {

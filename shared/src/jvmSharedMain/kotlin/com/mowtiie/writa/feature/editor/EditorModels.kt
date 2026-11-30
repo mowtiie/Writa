@@ -70,8 +70,8 @@ enum class EditorMessage { SaveFailed, TrashFailed }
 
 enum class EditorEvent { Close }
 
-/** Whether the editor shows the fields or the formatted note. */
-enum class EditorMode { Write, Preview }
+/** Whether the editor shows the fields, the formatted note, or (on the desktop) both side by side. */
+enum class EditorMode { Write, Preview, Split }
 
 data class EditorUiState(
     val load: EditorLoad = EditorLoad.Ready,

@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.QueueDispatcher
 import org.junit.After
@@ -187,6 +188,45 @@ class EditorViewModelTest {
             assertEquals("milk", saved.content)
             assertEquals(listOf("Home", "shop"), saved.tags)
             assertTrue(saved.pinned)
+        }
+
+    // ---------------------------- the desktop: Save keeps the note open ----------------------------
+
+    private fun newNoteKeptOpen() = EditorViewModel(route(EditorRoute.NEW_NOTE), repository, keepOpenOnSave = true)
+
+    @Test
+    fun onTheDesktopANewNoteStaysOpenAsSavedAndLaterSavesUpdateIt() =
+        runTest {
+            val viewModel = newNoteKeptOpen()
+            viewModel.onTitleChange("Groceries")
+
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.state.value.isNew)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+            assertNull(withTimeoutOrNull(1) { viewModel.events.first() })
+
+            viewModel.onTitleChange("Groceries list")
+            assertTrue(viewModel.state.value.hasUnsavedChanges)
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertEquals(listOf("Groceries list"), repository.observeActive().first().map { it.title })
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+        }
+
+    @Test
+    fun onTheDesktopArchivingStillClosesTheNote() =
+        runTest {
+            seed(note(7))
+            val viewModel =
+                EditorViewModel(route(7), repository, keepOpenOnSave = true).also { scheduler.advanceUntilIdle() }
+
+            viewModel.onArchiveToggle()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.closed())
         }
 
     @Test
