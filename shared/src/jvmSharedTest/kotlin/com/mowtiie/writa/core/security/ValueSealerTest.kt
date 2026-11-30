@@ -1,9 +1,9 @@
 package com.mowtiie.writa.core.security
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
 import javax.crypto.KeyGenerator
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class ValueSealerTest {
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
