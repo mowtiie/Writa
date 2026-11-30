@@ -1,15 +1,21 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -19,7 +25,7 @@ import org.junit.rules.TemporaryFolder
 
 /**
  * The desktop's notes list with the editor in a pane beside it (or over it, in a narrow window), and the desktop
- * editor: Write / Preview / Split, the save state, and formatting that floats over the text.
+ * editor: Write / Preview / Split, the save state, and the format bar docked above the text.
  */
 @OptIn(ExperimentalTestApi::class)
 class NotesWithEditorTest {
@@ -149,18 +155,70 @@ class NotesWithEditorTest {
         }
 
     @Test
-    fun formattingFloatsOverTheTextWhileItIsEdited() =
+    fun theFormatBarIsAlwaysAboveTheTextAndFormatsItFromTheTitle() =
         app(width = 1400) {
             openNote("Holiday plans")
-            assertEquals(0, onAllNodesWithContentDescription("Bold").fetchSemanticsNodes().size)
-
-            onNodeWithContentDescription("Content").performClick()
+            // Shown before the text is touched, every group of it in a wide window.
             awaitDescription("Bold")
+            for (button in listOf("Undo", "Heading", "Strikethrough", "Numbered list", "Indent", "Quote", "Link")) {
+                onNodeWithContentDescription(button).assertIsDisplayed()
+            }
+            assertEquals(0, onAllNodesWithContentDescription("More formatting").fetchSemanticsNodes().size)
+            screenshot("editor-format-bar")
 
-            onNodeWithContentDescription("Italic").assertIsDisplayed()
-            onNodeWithContentDescription("Checklist").assertIsDisplayed()
-            screenshot("editor-floating-toolbar")
+            // From the title, a button formats the text where its cursor was, and the text gets the focus.
+            onNodeWithContentDescription("Title").performClick()
+            onNodeWithContentDescription("Bold").performClick()
+
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("****") }
+            onNodeWithContentDescription("Content").assertIsFocused()
+
+            onNodeWithText("Preview").performClick()
+            waitForIdle()
+            assertEquals(0, onAllNodesWithContentDescription("Bold").fetchSemanticsNodes().size)
         }
+
+    @Test
+    fun aNarrowEditorFoldsTheLastGroupsIntoMore() =
+        app(width = 520) {
+            openNote("Holiday plans")
+            awaitDescription("More formatting")
+            onNodeWithContentDescription("Undo").assertIsDisplayed()
+            assertEquals(0, onAllNodesWithContentDescription("Link").fetchSemanticsNodes().size)
+
+            onNodeWithContentDescription("More formatting").performClick()
+            awaitText("Link")
+            onNodeWithText("Ctrl+K").assertIsDisplayed()
+            screenshot("editor-format-bar-narrow")
+
+            onNodeWithText("Quote").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().startsWith("> ") }
+        }
+
+    @Test
+    fun ctrlShiftZRedoesAsTheTooltipSays() =
+        app(width = 1400) {
+            openNote("Holiday plans")
+            onNodeWithContentDescription("Content").performClick()
+            onNodeWithContentDescription("Bold").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("****") }
+
+            onNodeWithContentDescription("Content").performKeyInput {
+                withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) }
+            }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "Beach, then mountains" }
+
+            onNodeWithContentDescription("Content").performKeyInput {
+                withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } }
+            }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("****") }
+        }
+
+    private fun ComposeUiTest.contentText(): String =
+        onNodeWithContentDescription("Content")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText]
+            .text
 
     @Test
     fun aNarrowWindowShowsTheNoteInsteadOfTheListAndUpReturns() =

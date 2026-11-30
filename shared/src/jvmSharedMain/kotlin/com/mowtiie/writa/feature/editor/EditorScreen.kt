@@ -630,11 +630,12 @@ internal fun WritePage(
     content: TextFieldState,
     onOpenTags: () -> Unit,
     markdown: Boolean = true,
-    /** The desktop's formatting: a floating toolbar over the text instead of a bar under it. */
-    floatingToolbar: Boolean = false,
+    /** The desktop's page: a centred writing column, its formatting in the bar above it (not a bar under it). */
+    desktop: Boolean = false,
+    /** The note's text, for the desktop's format bar to hand the focus back to. */
+    contentFocus: FocusRequester = remember { FocusRequester() },
 ) {
     val titleFocus = remember { FocusRequester() }
-    val contentFocus = remember { FocusRequester() }
     LaunchedEffect(state.titleMissing) { if (state.titleMissing) titleFocus.requestFocus() }
     LaunchedEffect(Unit) { if (state.isNew && state.draft.title.isEmpty()) titleFocus.requestFocus() }
 
@@ -648,59 +649,38 @@ internal fun WritePage(
         OnShortcut(shortcut, enabled = markdown && contentFocused) { content.format(action) }
     }
 
-    if (floatingToolbar) {
-        Box(Modifier.fillMaxSize()) {
-            // A column of at most WritingWidth, centred, so long lines stay readable on a wide window.
-            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Column(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .widthIn(max = WritingWidth)
-                        .fillMaxWidth()
-                        .padding(horizontal = 32.dp, vertical = 24.dp)
-                        // Room to scroll the end of the text above the toolbar.
-                        .padding(bottom = if (markdown) FloatingToolbarRoom else 0.dp),
-                ) {
-                    val emptyTitle = stringResource(Res.string.editor_error_empty_title)
-                    val titleError = if (state.titleMissing) emptyTitle else null
-                    TitleField(
-                        title = state.draft.title,
-                        onTitleChange = actions.onTitleChange,
-                        error = titleError,
-                        modifier = Modifier.focusRequester(titleFocus),
-                    )
-                    val tagField = LocalInlineTagField.current
-                    if (tagField != null) {
-                        InlineTags(state, actions, tagField, Modifier.padding(top = 8.dp, bottom = 16.dp))
-                    } else {
-                        TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
-                    }
-                    ContentField(
-                        content = content,
-                        markdown = markdown,
-                        modifier =
-                            Modifier
-                                .onFocusChanged { contentFocused = it.hasFocus }
-                                .focusRequester(contentFocus)
-                                .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
-                    )
+    if (desktop) {
+        // A column of at most WritingWidth, centred, so long lines stay readable on a wide window.
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .widthIn(max = WritingWidth)
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp, vertical = 24.dp),
+            ) {
+                val emptyTitle = stringResource(Res.string.editor_error_empty_title)
+                val titleError = if (state.titleMissing) emptyTitle else null
+                TitleField(
+                    title = state.draft.title,
+                    onTitleChange = actions.onTitleChange,
+                    error = titleError,
+                    modifier = Modifier.focusRequester(titleFocus),
+                )
+                val tagField = LocalInlineTagField.current
+                if (tagField != null) {
+                    InlineTags(state, actions, tagField, Modifier.padding(top = 8.dp, bottom = 16.dp))
+                } else {
+                    TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
                 }
-            }
-            if (showToolbar) {
-                val headingLevel by remember(content) {
-                    derivedStateOf { MarkdownFormatting.headingLevel(content.text, content.selection.start) }
-                }
-                FloatingFormatToolbar(
-                    headingLevel = headingLevel,
-                    onAction = { action ->
-                        content.format(action)
-                        contentFocus.requestFocus()
-                    },
+                ContentField(
+                    content = content,
+                    markdown = markdown,
                     modifier =
                         Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 16.dp)
-                            .onFocusChanged { toolbarFocused = it.hasFocus },
+                            .onFocusChanged { contentFocused = it.hasFocus }
+                            .focusRequester(contentFocus)
+                            .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
                 )
             }
         }
@@ -994,7 +974,7 @@ internal fun HeadingButton(
 }
 
 /** The Heading button's icon for each level; index 0 is a line that isn't a heading. */
-private val headingIcons =
+internal val headingIcons =
     listOf(
         Res.drawable.ic_format_heading,
         Res.drawable.ic_format_h1,

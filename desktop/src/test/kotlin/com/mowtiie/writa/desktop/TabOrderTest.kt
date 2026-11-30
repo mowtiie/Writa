@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
@@ -48,7 +49,7 @@ class TabOrderTest {
         }
 
     @Test
-    fun shiftTabFromTheTitleGoesBackToTheBar() =
+    fun shiftTabFromTheTitleGoesBackToTheFormatBar() =
         app {
             openNote("Groceries")
             title().requestFocus()
@@ -56,18 +57,18 @@ class TabOrderTest {
             window().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
             waitForIdle()
 
-            onNodeWithContentDescription("More options").assertIsFocused()
+            onNodeWithContentDescription("Link").assertIsFocused() // the format bar's last button
         }
 
     @Test
-    fun tabLeavesTheTextForTheFormattingToolbar() =
+    fun tabLeavesTheTextWithoutTypingATab() =
         app {
             openNote("Groceries")
             text().performClick()
 
             tab()
 
-            onNodeWithContentDescription("Heading").assertIsFocused()
+            text().assertIsNotFocused()
             text().assertTextEquals("Milk, eggs")
         }
 
