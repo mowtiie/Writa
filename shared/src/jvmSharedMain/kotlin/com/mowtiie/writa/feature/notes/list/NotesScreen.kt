@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -98,6 +96,7 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.RightClickItem
@@ -124,7 +123,6 @@ import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.rememberClickKeys
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.editor_title_new
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_close
@@ -362,8 +360,8 @@ fun NotesScreen(
             }
         },
         floatingActionButton = {
-            // The desktop's "New note" sits in the header instead.
-            if (!state.isSelecting && !desktop) {
+            // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
+            if (!state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current)) {
                 FloatingActionButton(onClick = navigation.onCreateNote) {
                     Icon(
                         painterResource(Res.drawable.ic_plus),
@@ -415,8 +413,8 @@ fun NotesScreen(
 // ---------------------------- the bars ----------------------------
 
 /**
- * The desktop's list header (frames 01, 05a, 06): the title, sort and "New note", then a search field that is always
- * there, with its shortcut, and opens the search when clicked (as Ctrl+F does).
+ * The desktop's list header (frames 01, 05a, 06): the title and sort (New note is in the rail), then a search field
+ * that is always there, with its shortcut, and opens the search when clicked (as Ctrl+F does).
  */
 @Composable
 private fun DesktopNotesHeader(
@@ -444,16 +442,8 @@ private fun DesktopNotesHeader(
                 Modifier.weight(1f).padding(start = 12.dp),
             )
             val sort = stringResource(Res.string.notes_menu_sort)
-            TooltipIconButton(label = sort, onClick = onSort) {
+            TooltipIconButton(label = sort, onClick = onSort, modifier = Modifier.padding(end = 4.dp)) {
                 Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
-            }
-            FilledTonalButton(
-                onClick = navigation.onCreateNote,
-                modifier = Modifier.padding(start = 4.dp, end = 8.dp),
-            ) {
-                Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(Res.string.editor_title_new))
             }
         }
         val hint = stringResource(Res.string.notes_search_hint)

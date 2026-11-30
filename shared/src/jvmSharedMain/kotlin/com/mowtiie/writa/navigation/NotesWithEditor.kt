@@ -14,6 +14,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,13 +52,24 @@ internal class PaneOpeners(
     val onCreateNote: () -> Unit,
 )
 
-/** The desktop's notes list (or a tag view) with the editor in a pane beside it. [tag] is the tag view's. */
+/**
+ * The desktop's notes list (or a tag view) with the editor in a pane beside it. [tag] is the tag view's. When
+ * [newNoteRequested] (the rail's New note), a new note opens in the pane, and [onNewNoteHandled] is called.
+ */
 @Composable
 internal fun NotesWithEditor(
     navigation: NotesNavigation,
     tag: String?,
     notes: @Composable (NotesNavigation) -> Unit,
+    newNoteRequested: Boolean = false,
+    onNewNoteHandled: () -> Unit = {},
 ) = ListWithEditor(newNoteTag = tag) { openers ->
+    LaunchedEffect(newNoteRequested, openers) {
+        if (newNoteRequested) {
+            openers.onCreateNote()
+            onNewNoteHandled()
+        }
+    }
     val listNavigation =
         remember(navigation, openers) {
             NotesNavigation(
@@ -151,26 +163,29 @@ internal fun ListWithEditor(
                 }
             }
             if (twoPane) VerticalDivider()
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                if (noteId != null) {
-                    EditorPane(
-                        noteId = noteId,
-                        tag = openTag,
-                        session = session,
-                        closeRequests = closeRequests,
-                        onClose = {
-                            val next = pendingId
-                            if (next != null) {
-                                pendingId = null
-                                open(next, pendingTag)
-                            } else {
-                                openId = null
-                            }
-                        },
-                        onCloseCancelled = { pendingId = null },
-                    )
-                } else if (twoPane) {
-                    EmptyPane()
+            // Narrow, with no note open, the list has the whole width.
+            if (twoPane || noteId != null) {
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (noteId != null) {
+                        EditorPane(
+                            noteId = noteId,
+                            tag = openTag,
+                            session = session,
+                            closeRequests = closeRequests,
+                            onClose = {
+                                val next = pendingId
+                                if (next != null) {
+                                    pendingId = null
+                                    open(next, pendingTag)
+                                } else {
+                                    openId = null
+                                }
+                            },
+                            onCloseCancelled = { pendingId = null },
+                        )
+                    } else if (twoPane) {
+                        EmptyPane()
+                    }
                 }
             }
         }
