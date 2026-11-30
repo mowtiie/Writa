@@ -59,7 +59,10 @@ class NotesFixture(
         SyncEngine(
             cache = cache,
             remote = backend.remote,
-            conflictTitle = ConflictTitle { "$it (conflict)" },
+            conflictTitle =
+                object : ConflictTitle {
+                    override suspend fun of(title: String) = "$title (conflict)"
+                },
             clientIds = ClientIdGenerator { "engine-${++clientIdCounter}" },
             scope = scope,
         )

@@ -73,8 +73,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -107,6 +105,16 @@ import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.list.NoteDates
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_actions
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_edited
+import com.mowtiie.writa.shared.generated.resources.notes_more_tags
+import com.mowtiie.writa.shared.generated.resources.notes_pinned
+import com.mowtiie.writa.shared.generated.resources.notes_sync_failed
+import com.mowtiie.writa.shared.generated.resources.notes_sync_pending
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ConfirmDialog(
@@ -121,7 +129,7 @@ internal fun ConfirmDialog(
         title = { Text(title) },
         text = { DialogContent { Text(message) } },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
@@ -146,7 +154,7 @@ internal fun NoteListItem(
     // The notes list shows pinned notes under their own heading instead; the archive and the trash show the pin.
     showPinned: Boolean = true,
     selected: Boolean? = null,
-    onLongClickLabel: String = stringResource(R.string.notes_actions),
+    onLongClickLabel: String = stringResource(Res.string.notes_actions),
 ) {
     val renderMarkdown = LocalRenderMarkdown.current
     val snippet =
@@ -189,7 +197,7 @@ internal fun NoteListItem(
             {
                 Icon(
                     painter = painterResource(R.drawable.ic_pin),
-                    contentDescription = stringResource(R.string.notes_pinned),
+                    contentDescription = stringResource(Res.string.notes_pinned),
                     modifier = Modifier.size(PinSize),
                 )
             }
@@ -276,7 +284,7 @@ private val PinSize = 20.dp
 private fun tagsLine(tags: List<String>): String {
     val shown = tags.take(MAX_TAGS_SHOWN).joinToString("  ") { "#$it" }
     val hidden = tags.size - MAX_TAGS_SHOWN
-    return if (hidden > 0) "$shown  ${stringResource(R.string.notes_more_tags, hidden)}" else shown
+    return if (hidden > 0) "$shown  ${stringResource(Res.string.notes_more_tags, hidden)}" else shown
 }
 
 private const val MAX_TAGS_SHOWN = 3
@@ -286,13 +294,13 @@ private fun footerOf(
     note: Note,
     dates: NoteDates,
 ): String {
-    val edited = stringResource(R.string.notes_edited, dates.format(note.updatedAt).orEmpty())
+    val edited = stringResource(Res.string.notes_edited, dates.format(note.updatedAt).orEmpty())
     val date = if (note.isEdited) edited else dates.format(note.createdAt).orEmpty()
     val sync =
         when (note.syncState) {
             SyncState.Synced, SyncState.Local -> null
-            SyncState.Pending -> stringResource(R.string.notes_sync_pending)
-            SyncState.Failed -> stringResource(R.string.notes_sync_failed)
+            SyncState.Pending -> stringResource(Res.string.notes_sync_pending)
+            SyncState.Failed -> stringResource(Res.string.notes_sync_failed)
         }
     return listOfNotNull(date.takeIf { it.isNotEmpty() }, sync).joinToString(" · ")
 }

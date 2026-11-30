@@ -18,9 +18,25 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.notes_action_copy
+import com.mowtiie.writa.shared.generated.resources.notes_action_failed
+import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_select_all
+import com.mowtiie.writa.shared.generated.resources.notes_selected
+import com.mowtiie.writa.shared.generated.resources.trash_delete_forever
+import com.mowtiie.writa.shared.generated.resources.trash_delete_forever_title_many
+import com.mowtiie.writa.shared.generated.resources.trash_empty
+import com.mowtiie.writa.shared.generated.resources.trash_empty_title
+import com.mowtiie.writa.shared.generated.resources.trash_menu_empty
+import com.mowtiie.writa.shared.generated.resources.trash_restore
+import com.mowtiie.writa.shared.generated.resources.trash_title
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,8 +47,6 @@ class TrashScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
 
     private var state by mutableStateOf(TrashUiState(isLoaded = true))
     private val calls = mutableListOf<String>()
@@ -68,15 +82,15 @@ class TrashScreenTest {
 
     private fun withNotes() = TrashUiState(listOf(note(1), note(2)), isLoaded = true)
 
-    private fun openMenu() = rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+    private fun openMenu() = rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
 
     @Test
     fun theTrashedNotesAreListedUnderTheirTitle() {
         show(withNotes())
 
-        rule.onNodeWithText(text(R.string.trash_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.trash_title)).assertIsDisplayed()
         rule.onNodeWithText("Note 1").assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.trash_empty)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.trash_empty)).assertCountEquals(0)
     }
 
     @Test
@@ -84,7 +98,7 @@ class TrashScreenTest {
         show(withNotes())
 
         rule
-            .onNodeWithText(text(R.string.trash_title))
+            .onNodeWithText(text(Res.string.trash_title))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -92,17 +106,17 @@ class TrashScreenTest {
     fun anEmptyTrashSaysSo() {
         show(TrashUiState(isLoaded = true))
 
-        rule.onNodeWithText(text(R.string.trash_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.trash_empty)).assertIsDisplayed()
     }
 
     @Test
     fun beforeTheNotesAreReadNothingIsSaidAboutBeingEmpty() {
         show(TrashUiState(isLoaded = false))
 
-        rule.onAllNodesWithText(text(R.string.trash_empty)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.trash_empty)).assertCountEquals(0)
     }
 
-    private fun selected(count: Int) = context.resources.getQuantityString(R.plurals.notes_selected, count, count)
+    private fun selected(count: Int) = text(Res.plurals.notes_selected, count, count)
 
     @Test
     fun tappingANoteSelectsItAndTheBarRestores() {
@@ -113,10 +127,10 @@ class TrashScreenTest {
         rule.onNodeWithText("Note 1").performTouchInput { longClick() }
         rule.onNodeWithText(selected(2)).assertIsDisplayed()
 
-        rule.onNodeWithContentDescription(text(R.string.trash_restore)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.trash_restore)).performClick()
 
         assertEquals(listOf("restore:[1, 2]"), calls)
-        rule.onNodeWithText(text(R.string.trash_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.trash_title)).assertIsDisplayed()
     }
 
     @Test
@@ -125,12 +139,12 @@ class TrashScreenTest {
         rule.onNodeWithText("Note 1").performClick()
         rule.onNodeWithText("Note 2").performClick()
 
-        rule.onNodeWithContentDescription(text(R.string.trash_delete_forever)).performClick()
-        val title = context.resources.getQuantityString(R.plurals.trash_delete_forever_title_many, 2, 2)
+        rule.onNodeWithContentDescription(text(Res.string.trash_delete_forever)).performClick()
+        val title = text(Res.plurals.trash_delete_forever_title_many, 2, 2)
         rule.onNodeWithText(title).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onNodeWithText(text(R.string.trash_delete_forever)).performClick()
+        rule.onNodeWithText(text(Res.string.trash_delete_forever)).performClick()
 
         assertEquals(listOf("delete:[1, 2]"), calls)
     }
@@ -142,9 +156,9 @@ class TrashScreenTest {
 
         openMenu()
 
-        rule.onNodeWithText(text(R.string.notes_select_all)).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.notes_action_share)).assertCountEquals(0)
-        rule.onAllNodesWithText(text(R.string.notes_action_copy)).assertCountEquals(0)
+        rule.onNodeWithText(text(Res.string.notes_select_all)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.notes_action_share)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_action_copy)).assertCountEquals(0)
     }
 
     @Test
@@ -152,11 +166,11 @@ class TrashScreenTest {
         show(withNotes())
 
         openMenu()
-        rule.onNodeWithText(text(R.string.trash_menu_empty)).performClick()
-        rule.onNodeWithText(text(R.string.trash_empty_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.trash_menu_empty)).performClick()
+        rule.onNodeWithText(text(Res.string.trash_empty_title)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onAllNodesWithText(text(R.string.trash_menu_empty))[0].performClick()
+        rule.onAllNodesWithText(text(Res.string.trash_menu_empty))[0].performClick()
 
         assertEquals(listOf("empty"), calls)
     }
@@ -166,8 +180,8 @@ class TrashScreenTest {
         show(withNotes())
 
         openMenu()
-        rule.onNodeWithText(text(R.string.trash_menu_empty)).performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.onNodeWithText(text(Res.string.trash_menu_empty)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())
     }
@@ -178,14 +192,14 @@ class TrashScreenTest {
 
         openMenu()
 
-        rule.onNodeWithText(text(R.string.trash_menu_empty)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.trash_menu_empty)).assertIsNotEnabled()
     }
 
     @Test
     fun theMenuButtonOpensTheDrawer() {
         show(withNotes())
 
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
 
         assertEquals(listOf("drawer"), calls)
     }
@@ -194,7 +208,7 @@ class TrashScreenTest {
     fun aFailedChangeIsAnnouncedOnceAndThenCleared() {
         show(withNotes().copy(actionFailed = true))
 
-        rule.onNodeWithText(text(R.string.notes_action_failed)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_action_failed)).assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("shown") }
     }
 

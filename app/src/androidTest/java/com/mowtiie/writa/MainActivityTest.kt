@@ -9,6 +9,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.platform.app.InstrumentationRegistry
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_add_note
+import com.mowtiie.writa.shared.generated.resources.setup_title
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -25,8 +28,8 @@ class MainActivityTest {
     fun aFreshInstallStartsOnTheNotes() {
         waitForTheNotes()
 
-        rule.onNodeWithContentDescription(context.getString(R.string.notes_add_note)).assertIsDisplayed()
-        rule.onAllNodes(hasText(context.getString(R.string.setup_title))).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).assertIsDisplayed()
+        rule.onAllNodes(hasText(text(Res.string.setup_title))).assertCountEquals(0)
     }
 
     @Test
@@ -39,7 +42,7 @@ class MainActivityTest {
     }
 
     private fun waitForTheNotes() {
-        val addNote = context.getString(R.string.notes_add_note)
+        val addNote = text(Res.string.notes_add_note)
         rule.waitUntil(WAIT_MS) { rule.onAllNodes(hasContentDescription(addNote)).fetchSemanticsNodes().isNotEmpty() }
     }
 

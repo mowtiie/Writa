@@ -86,8 +86,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -121,9 +119,58 @@ import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.editor_content_placeholder
+import com.mowtiie.writa.shared.generated.resources.editor_discard
+import com.mowtiie.writa.shared.generated.resources.editor_discard_message
+import com.mowtiie.writa.shared.generated.resources.editor_discard_title
+import com.mowtiie.writa.shared.generated.resources.editor_error_empty_title
+import com.mowtiie.writa.shared.generated.resources.editor_format_bold
+import com.mowtiie.writa.shared.generated.resources.editor_format_checklist
+import com.mowtiie.writa.shared.generated.resources.editor_format_code
+import com.mowtiie.writa.shared.generated.resources.editor_format_heading
+import com.mowtiie.writa.shared.generated.resources.editor_format_indent
+import com.mowtiie.writa.shared.generated.resources.editor_format_italic
+import com.mowtiie.writa.shared.generated.resources.editor_format_link
+import com.mowtiie.writa.shared.generated.resources.editor_format_list
+import com.mowtiie.writa.shared.generated.resources.editor_format_numbered_list
+import com.mowtiie.writa.shared.generated.resources.editor_format_outdent
+import com.mowtiie.writa.shared.generated.resources.editor_format_quote
+import com.mowtiie.writa.shared.generated.resources.editor_format_strikethrough
+import com.mowtiie.writa.shared.generated.resources.editor_heading_level
+import com.mowtiie.writa.shared.generated.resources.editor_heading_none
+import com.mowtiie.writa.shared.generated.resources.editor_hint_content
+import com.mowtiie.writa.shared.generated.resources.editor_hint_title
+import com.mowtiie.writa.shared.generated.resources.editor_keep_editing
+import com.mowtiie.writa.shared.generated.resources.editor_loading
+import com.mowtiie.writa.shared.generated.resources.editor_menu_archive
+import com.mowtiie.writa.shared.generated.resources.editor_menu_delete
+import com.mowtiie.writa.shared.generated.resources.editor_menu_pin
+import com.mowtiie.writa.shared.generated.resources.editor_menu_save
+import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
+import com.mowtiie.writa.shared.generated.resources.editor_menu_unarchive
+import com.mowtiie.writa.shared.generated.resources.editor_menu_unpin
+import com.mowtiie.writa.shared.generated.resources.editor_mode_preview
+import com.mowtiie.writa.shared.generated.resources.editor_mode_write
+import com.mowtiie.writa.shared.generated.resources.editor_preview_empty
+import com.mowtiie.writa.shared.generated.resources.editor_redo
+import com.mowtiie.writa.shared.generated.resources.editor_save_failed
+import com.mowtiie.writa.shared.generated.resources.editor_title_edit
+import com.mowtiie.writa.shared.generated.resources.editor_title_new
+import com.mowtiie.writa.shared.generated.resources.editor_trash_failed
+import com.mowtiie.writa.shared.generated.resources.editor_unavailable
+import com.mowtiie.writa.shared.generated.resources.editor_undo
+import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do in the editor. */
 class EditorActions(
@@ -225,32 +272,32 @@ fun EditorScreen(
     if (showDiscard) {
         AlertDialog(
             onDismissRequest = { showDiscard = false },
-            title = { Text(stringResource(R.string.editor_discard_title)) },
-            text = { DialogContent { Text(stringResource(R.string.editor_discard_message)) } },
+            title = { Text(stringResource(Res.string.editor_discard_title)) },
+            text = { DialogContent { Text(stringResource(Res.string.editor_discard_message)) } },
             confirmButton = {
                 TextButton(onClick = {
                     showDiscard = false
                     actions.onClose()
-                }) { Text(stringResource(R.string.editor_discard)) }
+                }) { Text(stringResource(Res.string.editor_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscard = false }) { Text(stringResource(R.string.editor_keep_editing)) }
+                TextButton(onClick = { showDiscard = false }) { Text(stringResource(Res.string.editor_keep_editing)) }
             },
         )
     }
     if (showTrash) {
         AlertDialog(
             onDismissRequest = { showTrash = false },
-            title = { Text(stringResource(R.string.notes_trash_confirm_title)) },
-            text = { DialogContent { Text(stringResource(R.string.notes_trash_confirm_message)) } },
+            title = { Text(stringResource(Res.string.notes_trash_confirm_title)) },
+            text = { DialogContent { Text(stringResource(Res.string.notes_trash_confirm_message)) } },
             confirmButton = {
                 TextButton(onClick = {
                     showTrash = false
                     actions.onTrash()
-                }) { Text(stringResource(R.string.editor_menu_delete)) }
+                }) { Text(stringResource(Res.string.editor_menu_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { showTrash = false }) { Text(stringResource(R.string.notes_confirm_cancel)) }
+                TextButton(onClick = { showTrash = false }) { Text(stringResource(Res.string.notes_confirm_cancel)) }
             },
         )
     }
@@ -314,11 +361,11 @@ private fun EditorTopBar(
     val editable = state.load == EditorLoad.Ready
     TopAppBar(
         title = {
-            val title = if (state.isNew) R.string.editor_title_new else R.string.editor_title_edit
+            val title = if (state.isNew) Res.string.editor_title_new else Res.string.editor_title_edit
             TopBarTitle(stringResource(title))
         },
         navigationIcon = {
-            val up = stringResource(R.string.navigate_up)
+            val up = stringResource(Res.string.navigate_up)
             TooltipIconButton(label = up, onClick = onNavigateUp) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
             }
@@ -326,13 +373,13 @@ private fun EditorTopBar(
         actions = {
             if (!editable) return@TopAppBar
             // Only Save sits in the bar, so the title has room; everything else is in ⋮.
-            val save = stringResource(R.string.editor_menu_save)
+            val save = stringResource(Res.string.editor_menu_save)
             TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
                 Icon(painterResource(R.drawable.ic_save), contentDescription = save)
             }
             // The menu shares a box with its button so it opens under ⋮, not at the start of the actions.
             Box {
-                val more = stringResource(R.string.notes_menu_more)
+                val more = stringResource(Res.string.notes_menu_more)
                 TooltipIconButton(label = more, onClick = { menuOpen = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = more)
                 }
@@ -348,7 +395,7 @@ private fun EditorTopBar(
                         },
                     )
                     MenuItem(
-                        label = stringResource(R.string.editor_menu_tags),
+                        label = stringResource(Res.string.editor_menu_tags),
                         icon = R.drawable.ic_label,
                         onClick = {
                             menuOpen = false
@@ -367,7 +414,7 @@ private fun EditorTopBar(
                             },
                         )
                         MenuItem(
-                            label = stringResource(R.string.editor_menu_delete),
+                            label = stringResource(Res.string.editor_menu_delete),
                             icon = R.drawable.ic_delete,
                             enabled = !state.isSaving,
                             onClick = {
@@ -495,7 +542,7 @@ private fun WritePage(
             .then(if (showToolbar) Modifier else Modifier.navigationBarsPadding()),
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            val titleError = if (state.titleMissing) stringResource(R.string.editor_error_empty_title) else null
+            val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
             TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
             if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
             // The one line on the page: it parts the note's title and tags from its text.
@@ -569,7 +616,7 @@ private fun TitleField(
     error: String?,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(R.string.editor_hint_title)
+    val label = stringResource(Res.string.editor_hint_title)
     val style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif)
     BasicTextField(
         value = title,
@@ -609,8 +656,8 @@ private fun ContentField(
     markdown: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(R.string.editor_hint_content)
-    val placeholder = stringResource(R.string.editor_content_placeholder)
+    val label = stringResource(Res.string.editor_hint_content)
+    val placeholder = stringResource(Res.string.editor_content_placeholder)
     val style = MaterialTheme.typography.bodyLarge
     BasicTextField(
         state = content,
@@ -658,7 +705,7 @@ private fun TagLine(
         modifier =
             Modifier
                 .minimumInteractiveComponentSize()
-                .clickable(onClickLabel = stringResource(R.string.editor_menu_tags), onClick = onOpenTags),
+                .clickable(onClickLabel = stringResource(Res.string.editor_menu_tags), onClick = onOpenTags),
     )
 }
 
@@ -730,7 +777,7 @@ private fun UndoRedoButtons(
         },
         enabled = history.canUndo,
     ) {
-        Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(R.string.editor_undo))
+        Icon(painterResource(R.drawable.ic_undo), contentDescription = stringResource(Res.string.editor_undo))
     }
     IconButton(
         onClick = {
@@ -739,7 +786,7 @@ private fun UndoRedoButtons(
         },
         enabled = history.canRedo,
     ) {
-        Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(R.string.editor_redo))
+        Icon(painterResource(R.drawable.ic_redo), contentDescription = stringResource(Res.string.editor_redo))
     }
 }
 
@@ -754,14 +801,14 @@ private fun HeadingButton(
 ) {
     val state =
         if (level == 0) {
-            stringResource(R.string.editor_heading_none)
+            stringResource(Res.string.editor_heading_none)
         } else {
-            stringResource(R.string.editor_heading_level, level)
+            stringResource(Res.string.editor_heading_level, level)
         }
     IconButton(onClick = onClick, modifier = Modifier.semantics { stateDescription = state }) {
         Icon(
             painterResource(headingIcons.getOrElse(level) { R.drawable.ic_format_heading }),
-            contentDescription = stringResource(R.string.editor_format_heading),
+            contentDescription = stringResource(Res.string.editor_format_heading),
             tint = if (level == 0) LocalContentColor.current else MaterialTheme.colorScheme.primary,
         )
     }
@@ -792,31 +839,31 @@ private fun ToolbarDivider() {
 private enum class FormatButton(
     val action: FormatAction,
     val icon: Int,
-    val label: Int,
+    val label: StringResource,
     val group: Group,
 ) {
-    Bold(FormatAction.Bold, R.drawable.ic_format_bold, R.string.editor_format_bold, Group.Text),
-    Italic(FormatAction.Italic, R.drawable.ic_format_italic, R.string.editor_format_italic, Group.Text),
+    Bold(FormatAction.Bold, R.drawable.ic_format_bold, Res.string.editor_format_bold, Group.Text),
+    Italic(FormatAction.Italic, R.drawable.ic_format_italic, Res.string.editor_format_italic, Group.Text),
     Strikethrough(
         FormatAction.Strikethrough,
         R.drawable.ic_format_strikethrough,
-        R.string.editor_format_strikethrough,
+        Res.string.editor_format_strikethrough,
         Group.Text,
     ),
-    Heading(FormatAction.Heading, R.drawable.ic_format_heading, R.string.editor_format_heading, Group.Text),
-    BulletList(FormatAction.BulletList, R.drawable.ic_format_list, R.string.editor_format_list, Group.Lists),
+    Heading(FormatAction.Heading, R.drawable.ic_format_heading, Res.string.editor_format_heading, Group.Text),
+    BulletList(FormatAction.BulletList, R.drawable.ic_format_list, Res.string.editor_format_list, Group.Lists),
     NumberedList(
         FormatAction.NumberedList,
         R.drawable.ic_format_list_numbered,
-        R.string.editor_format_numbered_list,
+        Res.string.editor_format_numbered_list,
         Group.Lists,
     ),
-    Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, R.string.editor_format_checklist, Group.Lists),
-    Indent(FormatAction.Indent, R.drawable.ic_format_indent_increase, R.string.editor_format_indent, Group.Lists),
-    Outdent(FormatAction.Outdent, R.drawable.ic_format_indent_decrease, R.string.editor_format_outdent, Group.Lists),
-    Quote(FormatAction.Quote, R.drawable.ic_format_quote, R.string.editor_format_quote, Group.Blocks),
-    Code(FormatAction.Code, R.drawable.ic_format_code, R.string.editor_format_code, Group.Blocks),
-    Link(FormatAction.Link, R.drawable.ic_format_link, R.string.editor_format_link, Group.Blocks),
+    Checklist(FormatAction.Checklist, R.drawable.ic_format_checklist, Res.string.editor_format_checklist, Group.Lists),
+    Indent(FormatAction.Indent, R.drawable.ic_format_indent_increase, Res.string.editor_format_indent, Group.Lists),
+    Outdent(FormatAction.Outdent, R.drawable.ic_format_indent_decrease, Res.string.editor_format_outdent, Group.Lists),
+    Quote(FormatAction.Quote, R.drawable.ic_format_quote, Res.string.editor_format_quote, Group.Blocks),
+    Code(FormatAction.Code, R.drawable.ic_format_code, Res.string.editor_format_code, Group.Blocks),
+    Link(FormatAction.Link, R.drawable.ic_format_link, Res.string.editor_format_link, Group.Blocks),
     ;
 
     /** Text styles; lists and their nesting; quotes, code and links. */
@@ -846,8 +893,8 @@ private fun EditorModeTabs(
 
 private fun modeLabel(mode: EditorMode) =
     when (mode) {
-        EditorMode.Write -> R.string.editor_mode_write
-        EditorMode.Preview -> R.string.editor_mode_preview
+        EditorMode.Write -> Res.string.editor_mode_write
+        EditorMode.Preview -> Res.string.editor_mode_preview
     }
 
 /**
@@ -893,7 +940,7 @@ private fun NotePreview(
         if (text.isBlank()) {
             item(contentType = "empty") {
                 Text(
-                    text = stringResource(R.string.editor_preview_empty),
+                    text = stringResource(Res.string.editor_preview_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
@@ -914,7 +961,7 @@ private fun LoadingNote() {
     ) {
         CircularProgressIndicator()
         Text(
-            text = stringResource(R.string.editor_loading),
+            text = stringResource(Res.string.editor_loading),
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -925,7 +972,7 @@ private fun LoadingNote() {
 private fun UnavailableNote() {
     Box(Modifier.fillMaxSize().padding(36.dp), contentAlignment = Alignment.Center) {
         Text(
-            text = stringResource(R.string.editor_unavailable),
+            text = stringResource(Res.string.editor_unavailable),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -935,17 +982,17 @@ private fun UnavailableNote() {
 @Composable
 private fun messageText(message: EditorMessage): String =
     when (message) {
-        EditorMessage.SaveFailed -> stringResource(R.string.editor_save_failed)
-        EditorMessage.TrashFailed -> stringResource(R.string.editor_trash_failed)
+        EditorMessage.SaveFailed -> stringResource(Res.string.editor_save_failed)
+        EditorMessage.TrashFailed -> stringResource(Res.string.editor_trash_failed)
     }
 
 private const val TITLE_MAX_LINES = 2
 private const val CONTENT_MIN_LINES = 10
 
-private fun pinToggleLabel(pinned: Boolean) = if (pinned) R.string.editor_menu_unpin else R.string.editor_menu_pin
+private fun pinToggleLabel(pinned: Boolean) = if (pinned) Res.string.editor_menu_unpin else Res.string.editor_menu_pin
 
 private fun archiveToggleLabel(archived: Boolean) =
-    if (archived) R.string.editor_menu_unarchive else R.string.editor_menu_archive
+    if (archived) Res.string.editor_menu_unarchive else Res.string.editor_menu_archive
 
 /** An item of the editor's ⋮ menu, with its icon. */
 @Composable

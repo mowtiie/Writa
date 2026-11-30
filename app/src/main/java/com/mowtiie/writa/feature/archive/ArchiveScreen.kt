@@ -3,14 +3,21 @@ package com.mowtiie.writa.feature.archive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.archive_empty
+import com.mowtiie.writa.shared.generated.resources.archive_title
+import com.mowtiie.writa.shared.generated.resources.archive_unarchive
+import com.mowtiie.writa.shared.generated.resources.notes_action_trash
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message_many
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title_many
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do on the archive. */
 class ArchiveActions(
@@ -41,8 +48,8 @@ fun ArchiveScreen(
     onOpenDrawer: () -> Unit,
 ) {
     NoteCollection(
-        title = stringResource(R.string.archive_title),
-        emptyText = stringResource(R.string.archive_empty),
+        title = stringResource(Res.string.archive_title),
+        emptyText = stringResource(Res.string.archive_empty),
         notes = state.notes,
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,
@@ -54,15 +61,15 @@ fun ArchiveScreen(
             val ids = notes.map { it.id }
             val count = notes.size
             listOf(
-                NoteAction(stringResource(R.string.archive_unarchive), R.drawable.ic_unarchive) {
+                NoteAction(stringResource(Res.string.archive_unarchive), R.drawable.ic_unarchive) {
                     actions.onUnarchive(ids)
                 },
                 NoteAction(
-                    stringResource(R.string.notes_action_trash),
+                    stringResource(Res.string.notes_action_trash),
                     R.drawable.ic_delete,
                     Confirmation(
-                        title = pluralStringResource(R.plurals.notes_trash_confirm_title_many, count, count),
-                        message = pluralStringResource(R.plurals.notes_trash_confirm_message_many, count, count),
+                        title = pluralStringResource(Res.plurals.notes_trash_confirm_title_many, count, count),
+                        message = pluralStringResource(Res.plurals.notes_trash_confirm_message_many, count, count),
                     ),
                 ) { actions.onMoveToTrash(ids) },
             )

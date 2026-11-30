@@ -12,11 +12,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_more_tags
+import com.mowtiie.writa.shared.generated.resources.notes_pinned
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -80,21 +83,21 @@ class NoteListItemTest {
         show(note.copy(tags = listOf("a", "b", "c", "d", "e")))
 
         rule
-            .onNodeWithText("#a  #b  #c  ${context.getString(R.string.notes_more_tags, 2)}", substring = true)
+            .onNodeWithText("#a  #b  #c  ${text(Res.string.notes_more_tags, 2)}", substring = true)
             .assertExists()
     }
 
     @Test
     fun anUnpinnedNoteHasNoPin() {
         show()
-        rule.onAllNodesWithContentDescription(context.getString(R.string.notes_pinned)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_pinned)).assertCountEquals(0)
     }
 
     @Test
     fun aPinnedNoteShowsThePin() {
         show(note.copy(pinned = true))
 
-        rule.onNodeWithContentDescription(context.getString(R.string.notes_pinned), substring = true).assertExists()
+        rule.onNodeWithContentDescription(text(Res.string.notes_pinned), substring = true).assertExists()
     }
 
     @Test

@@ -12,8 +12,16 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.schema_check_again
+import com.mowtiie.writa.shared.generated.resources.schema_copied
+import com.mowtiie.writa.shared.generated.resources.schema_copy
+import com.mowtiie.writa.shared.generated.resources.schema_loading
+import com.mowtiie.writa.shared.generated.resources.schema_message
+import com.mowtiie.writa.shared.generated.resources.schema_title
+import com.mowtiie.writa.shared.generated.resources.schema_unreadable
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,8 +31,6 @@ class SchemaOutdatedScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
 
     private var checks = 0
 
@@ -36,8 +42,8 @@ class SchemaOutdatedScreenTest {
     fun theScreenExplainsWhatToDo() {
         show(SchemaUiState(sql = "create table notes ();"))
 
-        rule.onNodeWithText(text(R.string.schema_title)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.schema_message)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.schema_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.schema_message)).assertIsDisplayed()
         rule.onNodeWithText("create table notes ();").assertIsDisplayed()
     }
 
@@ -46,7 +52,7 @@ class SchemaOutdatedScreenTest {
         show(SchemaUiState(sql = "x"))
 
         rule
-            .onNodeWithText(text(R.string.schema_title))
+            .onNodeWithText(text(Res.string.schema_title))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -54,24 +60,24 @@ class SchemaOutdatedScreenTest {
     fun whileTheSqlLoadsItCannotBeCopied() {
         show(SchemaUiState())
 
-        rule.onNodeWithText(text(R.string.schema_loading)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.schema_copy)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.schema_loading)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.schema_copy)).assertIsNotEnabled()
     }
 
     @Test
     fun anUnreadableSqlFileSaysSoAndCannotBeCopied() {
         show(SchemaUiState(unreadable = true))
 
-        rule.onNodeWithText(text(R.string.schema_unreadable)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.schema_copy)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.schema_unreadable)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.schema_copy)).assertIsNotEnabled()
     }
 
     @Test
     fun copyingPutsTheSqlOnTheClipboardAndSaysSo() {
         show(SchemaUiState(sql = "create table notes ();"))
-        rule.onNodeWithText(text(R.string.schema_copy)).assertIsEnabled().performClick()
+        rule.onNodeWithText(text(Res.string.schema_copy)).assertIsEnabled().performClick()
 
-        rule.onNodeWithText(text(R.string.schema_copied)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.schema_copied)).assertIsDisplayed()
         val clip = copiedText()
         assertEquals("create table notes ();", clip)
     }
@@ -80,7 +86,7 @@ class SchemaOutdatedScreenTest {
     fun checkingAgainAsksForARefresh() {
         show(SchemaUiState(sql = "x"))
 
-        rule.onNodeWithText(text(R.string.schema_check_again)).performClick()
+        rule.onNodeWithText(text(Res.string.schema_check_again)).performClick()
 
         assertEquals(1, checks)
     }

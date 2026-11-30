@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -41,7 +40,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.schema_check_again
+import com.mowtiie.writa.shared.generated.resources.schema_copied
+import com.mowtiie.writa.shared.generated.resources.schema_copy
+import com.mowtiie.writa.shared.generated.resources.schema_loading
+import com.mowtiie.writa.shared.generated.resources.schema_message
+import com.mowtiie.writa.shared.generated.resources.schema_sql_label
+import com.mowtiie.writa.shared.generated.resources.schema_title
+import com.mowtiie.writa.shared.generated.resources.schema_unreadable
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 private val SQL_MAX_HEIGHT = 240.dp
 private val HEADER_ICON_SIZE = 125.dp
@@ -67,8 +76,8 @@ fun SchemaOutdatedScreen(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val snackbarHost = remember { SnackbarHostState() }
-    val copied = stringResource(R.string.schema_copied)
-    val sqlLabel = stringResource(R.string.schema_sql_label)
+    val copied = stringResource(Res.string.schema_copied)
+    val sqlLabel = stringResource(Res.string.schema_sql_label)
     val copy: () -> Unit = {
         state.sql?.let { sql ->
             scope.launch {
@@ -88,7 +97,7 @@ fun SchemaOutdatedScreen(
                     modifier = Modifier.size(HEADER_ICON_SIZE).align(Alignment.CenterHorizontally),
                 )
                 Text(
-                    text = stringResource(R.string.schema_title),
+                    text = stringResource(Res.string.schema_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontFamily = FontFamily.Serif,
                     color = MaterialTheme.colorScheme.primary,
@@ -96,7 +105,7 @@ fun SchemaOutdatedScreen(
                     modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.schema_message),
+                    text = stringResource(Res.string.schema_message),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
@@ -106,10 +115,10 @@ fun SchemaOutdatedScreen(
                     enabled = state.sql != null,
                     modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
                 ) {
-                    Text(stringResource(R.string.schema_copy))
+                    Text(stringResource(Res.string.schema_copy))
                 }
                 OutlinedButton(onClick = onCheckAgain, modifier = Modifier.padding(top = 4.dp).fillMaxWidth()) {
-                    Text(stringResource(R.string.schema_check_again))
+                    Text(stringResource(Res.string.schema_check_again))
                 }
             }
             SnackbarHost(snackbarHost, Modifier.align(Alignment.BottomCenter))
@@ -121,7 +130,7 @@ fun SchemaOutdatedScreen(
 private fun SqlCard(state: SchemaUiState) {
     val text =
         state.sql
-            ?: stringResource(if (state.unreadable) R.string.schema_unreadable else R.string.schema_loading)
+            ?: stringResource(if (state.unreadable) Res.string.schema_unreadable else Res.string.schema_loading)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         modifier = Modifier.fillMaxWidth(),

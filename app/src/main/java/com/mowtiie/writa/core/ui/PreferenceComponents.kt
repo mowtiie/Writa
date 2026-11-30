@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -22,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** One row of a [PreferenceGroup]. */
 sealed interface Preference {
@@ -49,7 +50,7 @@ sealed interface Preference {
  */
 @Composable
 fun PreferenceGroup(
-    title: Int?,
+    title: StringResource?,
     items: List<Preference>,
     modifier: Modifier = Modifier,
 ) {
@@ -69,7 +70,7 @@ fun PreferenceGroup(
 }
 
 @Composable
-private fun PreferenceHeader(title: Int) {
+private fun PreferenceHeader(title: StringResource) {
     Text(
         text = stringResource(title),
         style = MaterialTheme.typography.titleSmall,

@@ -15,8 +15,26 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.about_author
+import com.mowtiie.writa.shared.generated.resources.about_author_name
+import com.mowtiie.writa.shared.generated.resources.about_close
+import com.mowtiie.writa.shared.generated.resources.about_easter_egg
+import com.mowtiie.writa.shared.generated.resources.about_license
+import com.mowtiie.writa.shared.generated.resources.about_license_name
+import com.mowtiie.writa.shared.generated.resources.about_license_unreadable
+import com.mowtiie.writa.shared.generated.resources.about_source_code
+import com.mowtiie.writa.shared.generated.resources.about_source_code_summary
+import com.mowtiie.writa.shared.generated.resources.about_support
+import com.mowtiie.writa.shared.generated.resources.about_support_summary
+import com.mowtiie.writa.shared.generated.resources.about_title
+import com.mowtiie.writa.shared.generated.resources.about_version
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.url_author
+import com.mowtiie.writa.shared.generated.resources.url_source_code
+import com.mowtiie.writa.shared.generated.resources.url_support
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -27,8 +45,6 @@ class AboutScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
 
     private var state by mutableStateOf(AboutUiState())
     private val calls = mutableListOf<String>()
@@ -56,19 +72,19 @@ class AboutScreenTest {
     fun everyRowIsShownWithItsSummary() {
         show()
 
-        rule.onNodeWithText(text(R.string.about_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.about_title)).assertIsDisplayed()
         for (
         id in
         listOf(
-            R.string.about_license,
-            R.string.about_license_name,
-            R.string.about_source_code,
-            R.string.about_source_code_summary,
-            R.string.about_support,
-            R.string.about_support_summary,
-            R.string.about_author,
-            R.string.about_author_name,
-            R.string.about_version,
+            Res.string.about_license,
+            Res.string.about_license_name,
+            Res.string.about_source_code,
+            Res.string.about_source_code_summary,
+            Res.string.about_support,
+            Res.string.about_support_summary,
+            Res.string.about_author,
+            Res.string.about_author_name,
+            Res.string.about_version,
         )
         ) {
             rule.onNodeWithText(text(id)).assertIsDisplayed()
@@ -87,7 +103,7 @@ class AboutScreenTest {
         show()
 
         rule
-            .onNodeWithText(text(R.string.about_title))
+            .onNodeWithText(text(Res.string.about_title))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -95,15 +111,15 @@ class AboutScreenTest {
     fun theLinksOpenTheirAddresses() {
         show()
 
-        rule.onNodeWithText(text(R.string.about_source_code)).performClick()
-        rule.onNodeWithText(text(R.string.about_support)).performClick()
-        rule.onNodeWithText(text(R.string.about_author)).performClick()
+        rule.onNodeWithText(text(Res.string.about_source_code)).performClick()
+        rule.onNodeWithText(text(Res.string.about_support)).performClick()
+        rule.onNodeWithText(text(Res.string.about_author)).performClick()
 
         assertEquals(
             listOf(
-                "link:${text(R.string.url_source_code)}",
-                "link:${text(R.string.url_support)}",
-                "link:${text(R.string.url_author)}",
+                "link:${text(Res.string.url_source_code)}",
+                "link:${text(Res.string.url_support)}",
+                "link:${text(Res.string.url_author)}",
             ),
             calls,
         )
@@ -111,7 +127,7 @@ class AboutScreenTest {
 
     @Test
     fun theLinksPointToHttpsAddresses() {
-        for (id in listOf(R.string.url_source_code, R.string.url_support, R.string.url_author)) {
+        for (id in listOf(Res.string.url_source_code, Res.string.url_support, Res.string.url_author)) {
             assertTrue("${text(id)} is not https", text(id).startsWith("https://"))
         }
     }
@@ -120,7 +136,7 @@ class AboutScreenTest {
     fun tappingTheLicenseAsksToOpenIt() {
         show()
 
-        rule.onNodeWithText(text(R.string.about_license)).performClick()
+        rule.onNodeWithText(text(Res.string.about_license)).performClick()
 
         assertEquals(listOf("licenseOpen"), calls)
     }
@@ -129,7 +145,7 @@ class AboutScreenTest {
     fun tappingTheVersionIsReported() {
         show()
 
-        rule.onNodeWithText(text(R.string.about_version)).performClick()
+        rule.onNodeWithText(text(Res.string.about_version)).performClick()
 
         assertEquals(listOf("versionTap"), calls)
     }
@@ -139,7 +155,7 @@ class AboutScreenTest {
         show(AboutUiState(license = LicenseState.Shown("GNU GENERAL PUBLIC LICENSE")))
 
         rule.onNodeWithText("GNU GENERAL PUBLIC LICENSE").assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.about_close)).performClick()
+        rule.onNodeWithText(text(Res.string.about_close)).performClick()
 
         assertEquals(listOf("licenseClose"), calls)
     }
@@ -148,21 +164,21 @@ class AboutScreenTest {
     fun anUnreadableLicenseSaysSo() {
         show(AboutUiState(license = LicenseState.Unreadable))
 
-        rule.onNodeWithText(text(R.string.about_license_unreadable)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.about_license_unreadable)).assertIsDisplayed()
     }
 
     @Test
     fun noDialogIsShownWhileTheLicenseIsHidden() {
         show()
 
-        rule.onAllNodesWithText(text(R.string.about_close)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.about_close)).assertCountEquals(0)
     }
 
     @Test
     fun theEasterEggIsAnnouncedOnceAndThenCleared() {
         show(AboutUiState(easterEgg = true))
 
-        rule.onNodeWithText(text(R.string.about_easter_egg)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.about_easter_egg)).assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("eggShown") }
     }
 
@@ -170,7 +186,7 @@ class AboutScreenTest {
     fun theMenuButtonOpensTheDrawer() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
 
         assertEquals(listOf("drawer"), calls)
     }

@@ -20,9 +20,24 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.archive_empty
+import com.mowtiie.writa.shared.generated.resources.archive_title
+import com.mowtiie.writa.shared.generated.resources.archive_unarchive
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.notes_action_copy
+import com.mowtiie.writa.shared.generated.resources.notes_action_failed
+import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_action_trash
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_select_all
+import com.mowtiie.writa.shared.generated.resources.notes_selected
+import com.mowtiie.writa.shared.generated.resources.notes_selection_close
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title_many
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -33,8 +48,6 @@ class ArchiveScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
 
     private var state by mutableStateOf(ArchiveUiState(isLoaded = true))
     private val calls = mutableListOf<String>()
@@ -72,10 +85,10 @@ class ArchiveScreenTest {
     fun theArchivedNotesAreListedUnderTheirTitle() {
         show(withNotes())
 
-        rule.onNodeWithText(text(R.string.archive_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.archive_title)).assertIsDisplayed()
         rule.onNodeWithText("Note 1").assertIsDisplayed()
         rule.onNodeWithText("Note 2").assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.archive_empty)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.archive_empty)).assertCountEquals(0)
     }
 
     @Test
@@ -83,7 +96,7 @@ class ArchiveScreenTest {
         show(withNotes())
 
         rule
-            .onNodeWithText(text(R.string.archive_title))
+            .onNodeWithText(text(Res.string.archive_title))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -91,14 +104,14 @@ class ArchiveScreenTest {
     fun withoutArchivedNotesTheScreenSaysSo() {
         show(ArchiveUiState(isLoaded = true))
 
-        rule.onNodeWithText(text(R.string.archive_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.archive_empty)).assertIsDisplayed()
     }
 
     @Test
     fun beforeTheNotesAreReadNothingIsSaidAboutBeingEmpty() {
         show(ArchiveUiState(isLoaded = false))
 
-        rule.onAllNodesWithText(text(R.string.archive_empty)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.archive_empty)).assertCountEquals(0)
     }
 
     @Test
@@ -114,12 +127,12 @@ class ArchiveScreenTest {
     fun theMenuButtonOpensTheDrawer() {
         show(withNotes())
 
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
 
         assertEquals(listOf("drawer"), calls)
     }
 
-    private fun selected(count: Int) = context.resources.getQuantityString(R.plurals.notes_selected, count, count)
+    private fun selected(count: Int) = text(Res.plurals.notes_selected, count, count)
 
     private fun longPress(title: String) = rule.onNodeWithText(title).performTouchInput { longClick() }
 
@@ -130,10 +143,10 @@ class ArchiveScreenTest {
         longPress("Note 1")
         rule.onNodeWithText(selected(1)).assertIsDisplayed()
         rule.onNodeWithText("Note 1").assertIsOn()
-        rule.onNodeWithContentDescription(text(R.string.archive_unarchive)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.archive_unarchive)).performClick()
 
         assertEquals(listOf("unarchive:[1]"), calls)
-        rule.onNodeWithText(text(R.string.archive_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.archive_title)).assertIsDisplayed()
     }
 
     @Test
@@ -145,7 +158,7 @@ class ArchiveScreenTest {
 
         assertTrue(calls.isEmpty())
         rule.onNodeWithText(selected(2)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.archive_unarchive)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.archive_unarchive)).performClick()
         assertEquals(listOf("unarchive:[1, 2]"), calls)
     }
 
@@ -155,12 +168,12 @@ class ArchiveScreenTest {
         longPress("Note 1")
         rule.onNodeWithText("Note 2").performClick()
 
-        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
-        val title = context.resources.getQuantityString(R.plurals.notes_trash_confirm_title_many, 2, 2)
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).performClick()
+        val title = text(Res.plurals.notes_trash_confirm_title_many, 2, 2)
         rule.onNodeWithText(title).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onNodeWithText(text(R.string.notes_action_trash)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_trash)).performClick()
 
         assertEquals(listOf("trash:[1, 2]"), calls)
         rule.onAllNodesWithText(selected(2)).assertCountEquals(0)
@@ -171,8 +184,8 @@ class ArchiveScreenTest {
         show(withNotes())
         longPress("Note 1")
 
-        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())
         rule.onNodeWithText(selected(1)).assertIsDisplayed()
@@ -183,14 +196,14 @@ class ArchiveScreenTest {
         show(withNotes())
         longPress("Note 1")
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.notes_action_share)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_action_copy)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_select_all)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_share)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_action_copy)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_select_all)).performClick()
 
         rule.onNodeWithText(selected(2)).assertIsDisplayed()
         // Two selected, both of them: no Share, Copy or Select all, so no ⋮.
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
     }
 
     @Test
@@ -198,9 +211,9 @@ class ArchiveScreenTest {
         show(withNotes())
         longPress("Note 1")
 
-        rule.onNodeWithContentDescription(text(R.string.notes_selection_close)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_selection_close)).performClick()
 
-        rule.onNodeWithText(text(R.string.archive_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.archive_title)).assertIsDisplayed()
         rule.onNodeWithText("Note 1").performClick()
         assertEquals(listOf("open:1"), calls)
     }
@@ -216,14 +229,14 @@ class ArchiveScreenTest {
                 .config[SemanticsActions.CustomActions]
                 .map { it.label }
 
-        assertEquals(listOf(text(R.string.archive_unarchive), text(R.string.notes_action_trash)), labels)
+        assertEquals(listOf(text(Res.string.archive_unarchive), text(Res.string.notes_action_trash)), labels)
     }
 
     @Test
     fun aFailedChangeIsAnnouncedOnceAndThenCleared() {
         show(withNotes().copy(actionFailed = true))
 
-        rule.onNodeWithText(text(R.string.notes_action_failed)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_action_failed)).assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("shown") }
     }
 

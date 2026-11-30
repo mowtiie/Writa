@@ -37,8 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -49,6 +47,15 @@ import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.editor_tags_create
+import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
+import com.mowtiie.writa.shared.generated.resources.editor_tags_search
+import com.mowtiie.writa.shared.generated.resources.editor_tags_title
+import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The note's tags on a page of their own, opened from the editor's Tags menu item or its tag line. Every tag in use,
@@ -87,21 +94,21 @@ internal fun TagsPage(
                     onChange = actions.onTagInputChange,
                     onClose = closeSearch,
                     scrollBehavior = null,
-                    hint = stringResource(R.string.editor_tags_search),
+                    hint = stringResource(Res.string.editor_tags_search),
                     onSubmit = actions.onTagCommit,
                     colors = colors,
                 )
             } else {
                 TopAppBar(
-                    title = { TopBarTitle(stringResource(R.string.editor_tags_title)) },
+                    title = { TopBarTitle(stringResource(Res.string.editor_tags_title)) },
                     navigationIcon = {
-                        val up = stringResource(R.string.navigate_up)
+                        val up = stringResource(Res.string.navigate_up)
                         TooltipIconButton(label = up, onClick = onClose) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
                         }
                     },
                     actions = {
-                        val search = stringResource(R.string.notes_menu_search)
+                        val search = stringResource(Res.string.notes_menu_search)
                         TooltipIconButton(label = search, onClick = { searching = true }) {
                             Icon(painterResource(R.drawable.ic_search), contentDescription = search)
                         }
@@ -137,7 +144,7 @@ internal fun TagsPage(
                 if (choices.isEmpty() && creatable == null) {
                     item(key = "empty") {
                         Text(
-                            text = stringResource(R.string.editor_tags_empty),
+                            text = stringResource(Res.string.editor_tags_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
@@ -161,7 +168,7 @@ private fun CreateTagRow(
         colors = rowColors().copy(contentColor = primary, leadingContentColor = primary),
         leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
         modifier = Modifier.padding(horizontal = RowMargin),
-    ) { Text(stringResource(R.string.editor_tags_create, tag)) }
+    ) { Text(stringResource(Res.string.editor_tags_create, tag)) }
 }
 
 /**

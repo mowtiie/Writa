@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,15 +41,30 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.ClearTextButton
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.error_field_required
+import com.mowtiie.writa.shared.generated.resources.error_key_invalid
+import com.mowtiie.writa.shared.generated.resources.error_key_rejected
+import com.mowtiie.writa.shared.generated.resources.error_secure_connection
+import com.mowtiie.writa.shared.generated.resources.error_server_not_reached
+import com.mowtiie.writa.shared.generated.resources.error_server_unexpected_response
+import com.mowtiie.writa.shared.generated.resources.error_server_url_invalid
+import com.mowtiie.writa.shared.generated.resources.error_server_url_scheme_required
+import com.mowtiie.writa.shared.generated.resources.setup_connect
+import com.mowtiie.writa.shared.generated.resources.setup_connecting
+import com.mowtiie.writa.shared.generated.resources.setup_key_label
+import com.mowtiie.writa.shared.generated.resources.setup_title
+import com.mowtiie.writa.shared.generated.resources.setup_url_helper
+import com.mowtiie.writa.shared.generated.resources.setup_url_label
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Connecting a server, as a sheet over the settings. It closes by itself once the server is saved (the settings then
@@ -121,7 +135,7 @@ fun SetupForm(
     ) {
         // Just the heading and the fields.
         Text(
-            text = stringResource(R.string.setup_title),
+            text = stringResource(Res.string.setup_title),
             style = MaterialTheme.typography.headlineSmall,
             fontFamily = FontFamily.Serif,
             modifier = Modifier.padding(bottom = 24.dp).semantics { heading() },
@@ -131,9 +145,9 @@ fun SetupForm(
         OutlinedTextField(
             value = state.url,
             onValueChange = onUrlChange,
-            label = { Text(stringResource(R.string.setup_url_label)) },
+            label = { Text(stringResource(Res.string.setup_url_label)) },
             isError = urlError != null,
-            supportingText = { Text(urlError ?: stringResource(R.string.setup_url_helper)) },
+            supportingText = { Text(urlError ?: stringResource(Res.string.setup_url_helper)) },
             trailingIcon = clearButtonFor(state.url, state.isLoading) { onUrlChange("") },
             singleLine = true,
             enabled = !state.isLoading,
@@ -155,7 +169,7 @@ fun SetupForm(
         OutlinedTextField(
             value = state.key,
             onValueChange = onKeyChange,
-            label = { Text(stringResource(R.string.setup_key_label)) },
+            label = { Text(stringResource(Res.string.setup_key_label)) },
             isError = keyError != null,
             supportingText = keyError?.let { { Text(it) } },
             trailingIcon = clearButtonFor(state.key, state.isLoading) { onKeyChange("") },
@@ -177,13 +191,13 @@ fun SetupForm(
                     .semantics { keyError?.let { error(it) } },
         )
 
-        FormProgress(state.isLoading, stringResource(R.string.setup_connecting), Modifier.padding(top = 16.dp))
+        FormProgress(state.isLoading, stringResource(Res.string.setup_connecting), Modifier.padding(top = 16.dp))
         Button(
             onClick = onSubmit,
             enabled = !state.isLoading,
             modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.setup_connect))
+            Text(stringResource(Res.string.setup_connect))
         }
     }
 }
@@ -203,18 +217,18 @@ private val SHEET_HEIGHT = 400.dp
 @Composable
 private fun urlMessage(problem: UrlProblem): String =
     when (problem) {
-        UrlProblem.Required -> stringResource(R.string.error_field_required)
-        UrlProblem.SchemeRequired -> stringResource(R.string.error_server_url_scheme_required)
-        UrlProblem.Invalid -> stringResource(R.string.error_server_url_invalid)
-        UrlProblem.NotReached -> stringResource(R.string.error_server_not_reached)
-        UrlProblem.SecureConnection -> stringResource(R.string.error_secure_connection)
-        is UrlProblem.UnexpectedResponse -> stringResource(R.string.error_server_unexpected_response, problem.code)
+        UrlProblem.Required -> stringResource(Res.string.error_field_required)
+        UrlProblem.SchemeRequired -> stringResource(Res.string.error_server_url_scheme_required)
+        UrlProblem.Invalid -> stringResource(Res.string.error_server_url_invalid)
+        UrlProblem.NotReached -> stringResource(Res.string.error_server_not_reached)
+        UrlProblem.SecureConnection -> stringResource(Res.string.error_secure_connection)
+        is UrlProblem.UnexpectedResponse -> stringResource(Res.string.error_server_unexpected_response, problem.code)
     }
 
 @Composable
 private fun keyMessage(problem: KeyProblem): String =
     when (problem) {
-        KeyProblem.Required -> stringResource(R.string.error_field_required)
-        KeyProblem.Invalid -> stringResource(R.string.error_key_invalid)
-        is KeyProblem.Rejected -> stringResource(R.string.error_key_rejected, problem.code)
+        KeyProblem.Required -> stringResource(Res.string.error_field_required)
+        KeyProblem.Invalid -> stringResource(Res.string.error_key_invalid)
+        is KeyProblem.Rejected -> stringResource(Res.string.error_key_rejected, problem.code)
     }

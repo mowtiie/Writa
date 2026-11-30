@@ -41,8 +41,26 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.app_name
+import com.mowtiie.writa.shared.generated.resources.app_slogan
+import com.mowtiie.writa.shared.generated.resources.error_connection_not_set_up
+import com.mowtiie.writa.shared.generated.resources.error_email_invalid
+import com.mowtiie.writa.shared.generated.resources.error_field_required
+import com.mowtiie.writa.shared.generated.resources.error_generic_try_again
+import com.mowtiie.writa.shared.generated.resources.error_secure_connection
+import com.mowtiie.writa.shared.generated.resources.error_server_unreachable
+import com.mowtiie.writa.shared.generated.resources.field_clear
+import com.mowtiie.writa.shared.generated.resources.login_change_server
+import com.mowtiie.writa.shared.generated.resources.login_create_account
+import com.mowtiie.writa.shared.generated.resources.login_hide_password
+import com.mowtiie.writa.shared.generated.resources.login_server
+import com.mowtiie.writa.shared.generated.resources.login_show_password
+import com.mowtiie.writa.shared.generated.resources.login_sign_in
+import com.mowtiie.writa.shared.generated.resources.login_working
+import com.mowtiie.writa.shared.generated.resources.message_confirm_email
+import com.mowtiie.writa.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.Assert.assertEquals
@@ -56,13 +74,6 @@ class LoginScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
-
-    private fun text(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
 
     private var state by mutableStateOf(LoginUiState(serverHost = "abc.supabase.co"))
     private var signIns = 0
@@ -106,32 +117,35 @@ class LoginScreenTest {
     fun theScreenShowsTheAppTheSloganAndBothWaysIn() {
         show()
 
-        rule.onNodeWithText(text(R.string.app_name)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.app_slogan)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.login_sign_in)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.login_create_account)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.app_name)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.app_slogan)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.login_sign_in)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.login_create_account)).assertIsDisplayed()
     }
 
     @Test
     fun theTitleIsMarkedAsAHeading() {
         show()
 
-        rule.onNodeWithText(text(R.string.app_name)).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        rule
+            .onNodeWithText(
+                text(Res.string.app_name),
+            ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test
     fun theServerThisLoginGoesToIsShown() {
         show()
 
-        rule.onNodeWithText(text(R.string.login_server, "abc.supabase.co")).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.login_change_server)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.login_server, "abc.supabase.co")).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.login_change_server)).assertIsDisplayed()
     }
 
     @Test
     fun withoutAServerNoServerLineIsShown() {
         show(LoginUiState(serverHost = null))
 
-        rule.onAllNodesWithText(text(R.string.login_server, "abc.supabase.co")).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.login_server, "abc.supabase.co")).assertCountEquals(0)
         rule.onAllNodes(hasText("Server:", substring = true)).assertCountEquals(0)
     }
 
@@ -152,13 +166,13 @@ class LoginScreenTest {
     @Test
     fun theEmailCanBeClearedOnceItHasText() {
         show()
-        rule.onAllNodesWithContentDescription(text(R.string.field_clear)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.field_clear)).assertCountEquals(0)
 
         emailField().performTextInput("me@example.com")
-        rule.onNodeWithContentDescription(text(R.string.field_clear)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.field_clear)).performClick()
 
         assertEquals("", state.email)
-        rule.onAllNodesWithContentDescription(text(R.string.field_clear)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.field_clear)).assertCountEquals(0)
     }
 
     // ---------------------------- input ----------------------------
@@ -178,9 +192,9 @@ class LoginScreenTest {
     fun theButtonsDoWhatTheySay() {
         show()
 
-        rule.onNodeWithText(text(R.string.login_sign_in)).performClick()
-        rule.onNodeWithText(text(R.string.login_create_account)).performClick()
-        rule.onNodeWithText(text(R.string.login_change_server)).performClick()
+        rule.onNodeWithText(text(Res.string.login_sign_in)).performClick()
+        rule.onNodeWithText(text(Res.string.login_create_account)).performClick()
+        rule.onNodeWithText(text(Res.string.login_change_server)).performClick()
 
         assertEquals(1, signIns)
         assertEquals(1, signUps)
@@ -238,15 +252,15 @@ class LoginScreenTest {
         show(LoginUiState(password = "secret", serverHost = "h"))
 
         assertFalse("hidden at first", displayedPassword().contains("secret"))
-        rule.onNodeWithContentDescription(text(R.string.login_show_password)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.login_show_password)).performClick()
 
         assertEquals("secret", displayedPassword())
-        rule.onNodeWithContentDescription(text(R.string.login_hide_password)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.login_hide_password)).assertIsDisplayed()
 
-        rule.onNodeWithContentDescription(text(R.string.login_hide_password)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.login_hide_password)).performClick()
 
         assertFalse("hidden again", displayedPassword().contains("secret"))
-        rule.onNodeWithContentDescription(text(R.string.login_show_password)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.login_show_password)).assertIsDisplayed()
     }
 
     @Test
@@ -254,7 +268,7 @@ class LoginScreenTest {
         show(LoginUiState(password = "secret", serverHost = "h"))
 
         passwordField().assert(hasPassword)
-        rule.onNodeWithContentDescription(text(R.string.login_show_password)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.login_show_password)).performClick()
         passwordField().assert(hasPassword)
     }
 
@@ -277,8 +291,8 @@ class LoginScreenTest {
     fun emailProblemsShowOnTheEmailFieldAsTextAndAsASemanticError() {
         val expected =
             mapOf(
-                EmailProblem.Required to text(R.string.error_field_required),
-                EmailProblem.Invalid to text(R.string.error_email_invalid),
+                EmailProblem.Required to text(Res.string.error_field_required),
+                EmailProblem.Invalid to text(Res.string.error_email_invalid),
             )
         show()
 
@@ -294,7 +308,7 @@ class LoginScreenTest {
     fun aMissingPasswordShowsOnThePasswordField() {
         show(LoginUiState(passwordProblem = PasswordProblem.Required, serverHost = "h"))
 
-        rule.onNodeWithText(text(R.string.error_field_required)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.error_field_required)).assertIsDisplayed()
         passwordField().assert(hasError)
         emailField().assert(!hasError)
     }
@@ -304,11 +318,11 @@ class LoginScreenTest {
         val expected =
             mapOf(
                 LoginMessage.FromServer("Invalid login credentials") to "Invalid login credentials",
-                LoginMessage.ServerUnreachable to text(R.string.error_server_unreachable),
-                LoginMessage.SecureConnectionProblem to text(R.string.error_secure_connection),
-                LoginMessage.ConnectionNotSetUp to text(R.string.error_connection_not_set_up),
-                LoginMessage.ConfirmEmail to text(R.string.message_confirm_email),
-                LoginMessage.Generic to text(R.string.error_generic_try_again),
+                LoginMessage.ServerUnreachable to text(Res.string.error_server_unreachable),
+                LoginMessage.SecureConnectionProblem to text(Res.string.error_secure_connection),
+                LoginMessage.ConnectionNotSetUp to text(Res.string.error_connection_not_set_up),
+                LoginMessage.ConfirmEmail to text(Res.string.message_confirm_email),
+                LoginMessage.Generic to text(Res.string.error_generic_try_again),
             )
         show()
 
@@ -325,22 +339,22 @@ class LoginScreenTest {
     fun whileWaitingTheFormIsLockedAndProgressIsShown() {
         show(LoginUiState(email = "me@example.com", password = "x", isLoading = true, serverHost = "h"))
 
-        rule.onNodeWithText(text(R.string.login_sign_in)).assertIsNotEnabled()
-        rule.onNodeWithText(text(R.string.login_create_account)).assertIsNotEnabled()
-        rule.onNodeWithText(text(R.string.login_change_server)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.login_sign_in)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.login_create_account)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.login_change_server)).assertIsNotEnabled()
         emailField().assertIsNotEnabled()
         passwordField().assertIsNotEnabled()
-        rule.onNode(hasContentDescription(text(R.string.login_working))).assertIsDisplayed()
+        rule.onNode(hasContentDescription(text(Res.string.login_working))).assertIsDisplayed()
     }
 
     @Test
     fun whenIdleEverythingIsEnabledAndThereIsNoProgress() {
         show()
 
-        rule.onNodeWithText(text(R.string.login_sign_in)).assertIsEnabled()
-        rule.onNodeWithText(text(R.string.login_create_account)).assertIsEnabled()
-        rule.onNodeWithText(text(R.string.login_change_server)).assertIsEnabled()
-        rule.onAllNodes(hasContentDescription(text(R.string.login_working))).assertCountEquals(0)
+        rule.onNodeWithText(text(Res.string.login_sign_in)).assertIsEnabled()
+        rule.onNodeWithText(text(Res.string.login_create_account)).assertIsEnabled()
+        rule.onNodeWithText(text(Res.string.login_change_server)).assertIsEnabled()
+        rule.onAllNodes(hasContentDescription(text(Res.string.login_working))).assertCountEquals(0)
     }
 
     // ---------------------------- accessibility and safety ----------------------------
@@ -358,7 +372,7 @@ class LoginScreenTest {
 
         val results = mutableListOf<TextLayoutResult>()
         rule
-            .onNodeWithText(text(R.string.app_name))
+            .onNodeWithText(text(Res.string.app_name))
             .fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult]
             .action
@@ -389,9 +403,9 @@ class LoginScreenTest {
             }
         }
 
-        rule.onNodeWithText(text(R.string.login_sign_in)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.login_create_account)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.login_change_server)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.login_sign_in)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.login_create_account)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.login_change_server)).performScrollTo().performClick()
 
         assertEquals(listOf(1, 1, 1), listOf(signIns, signUps, serverChanges))
     }

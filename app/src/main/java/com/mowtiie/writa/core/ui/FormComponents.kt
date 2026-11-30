@@ -20,11 +20,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.mowtiie.writa.R
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.field_clear
+import org.jetbrains.compose.resources.stringResource
 
 private val FORM_HORIZONTAL_PADDING = 36.dp
 private val FORM_VERTICAL_PADDING = 16.dp
@@ -67,6 +68,6 @@ fun FormProgress(
 @Composable
 fun ClearTextButton(onClear: () -> Unit) {
     IconButton(onClick = onClear) {
-        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.field_clear))
+        Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.field_clear))
     }
 }

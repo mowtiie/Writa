@@ -41,12 +41,66 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notes_action_archive
+import com.mowtiie.writa.shared.generated.resources.notes_action_copy
+import com.mowtiie.writa.shared.generated.resources.notes_action_discard
+import com.mowtiie.writa.shared.generated.resources.notes_action_failed
+import com.mowtiie.writa.shared.generated.resources.notes_action_pin
+import com.mowtiie.writa.shared.generated.resources.notes_action_retry
+import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_action_trash
+import com.mowtiie.writa.shared.generated.resources.notes_action_unpin
+import com.mowtiie.writa.shared.generated.resources.notes_add_note
+import com.mowtiie.writa.shared.generated.resources.notes_added_to_account
+import com.mowtiie.writa.shared.generated.resources.notes_banner_offline
+import com.mowtiie.writa.shared.generated.resources.notes_banner_other
+import com.mowtiie.writa.shared.generated.resources.notes_banner_secure
+import com.mowtiie.writa.shared.generated.resources.notes_banner_server
+import com.mowtiie.writa.shared.generated.resources.notes_banner_unavailable
+import com.mowtiie.writa.shared.generated.resources.notes_banner_unsent
+import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_many
+import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_title
+import com.mowtiie.writa.shared.generated.resources.notes_edited
+import com.mowtiie.writa.shared.generated.resources.notes_empty
+import com.mowtiie.writa.shared.generated.resources.notes_empty_offline
+import com.mowtiie.writa.shared.generated.resources.notes_empty_search
+import com.mowtiie.writa.shared.generated.resources.notes_empty_tag
+import com.mowtiie.writa.shared.generated.resources.notes_loading
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
+import com.mowtiie.writa.shared.generated.resources.notes_more_tags
+import com.mowtiie.writa.shared.generated.resources.notes_pinned
+import com.mowtiie.writa.shared.generated.resources.notes_retry
+import com.mowtiie.writa.shared.generated.resources.notes_search_close
+import com.mowtiie.writa.shared.generated.resources.notes_search_hint
+import com.mowtiie.writa.shared.generated.resources.notes_section_pinned
+import com.mowtiie.writa.shared.generated.resources.notes_section_unpinned
+import com.mowtiie.writa.shared.generated.resources.notes_select
+import com.mowtiie.writa.shared.generated.resources.notes_select_all
+import com.mowtiie.writa.shared.generated.resources.notes_selected
+import com.mowtiie.writa.shared.generated.resources.notes_selection_close
+import com.mowtiie.writa.shared.generated.resources.notes_sort_newest
+import com.mowtiie.writa.shared.generated.resources.notes_sort_oldest
+import com.mowtiie.writa.shared.generated.resources.notes_sort_title
+import com.mowtiie.writa.shared.generated.resources.notes_sort_title_za
+import com.mowtiie.writa.shared.generated.resources.notes_sync_failed
+import com.mowtiie.writa.shared.generated.resources.notes_sync_pending
+import com.mowtiie.writa.shared.generated.resources.notes_tag_title
+import com.mowtiie.writa.shared.generated.resources.notes_title
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
+import com.mowtiie.writa.shared.generated.resources.notes_trashed
+import com.mowtiie.writa.shared.generated.resources.notes_undo
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,13 +111,6 @@ class NotesScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
-
-    private fun text(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
 
     private var state by mutableStateOf(NoteListUiState(isLoaded = true))
     private val calls = mutableListOf<String>()
@@ -158,7 +205,7 @@ class NotesScreenTest {
     fun anEditedNoteSaysWhenItWasEdited() {
         show(stateWith(note(1, updatedAt = "2026-11-05T10:00:00+00:00")))
 
-        rule.onNodeWithText(text(R.string.notes_edited, "").trim(), substring = true).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_edited, "").trim(), substring = true).assertIsDisplayed()
     }
 
     // ---------------------------- pinned and unpinned ----------------------------
@@ -168,8 +215,8 @@ class NotesScreenTest {
     @Test
     fun pinnedNotesGoUnderAPinnedHeadingAndTheRestUnderUnpinned() {
         show(stateWith(note(1, title = "Pinned one", pinned = true), note(2, title = "Plain one")))
-        val pinned = text(R.string.notes_section_pinned)
-        val unpinned = text(R.string.notes_section_unpinned)
+        val pinned = text(Res.string.notes_section_pinned)
+        val unpinned = text(Res.string.notes_section_unpinned)
 
         rule.onNodeWithText(pinned).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         rule.onNodeWithText(unpinned).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -182,31 +229,31 @@ class NotesScreenTest {
     fun theHeadingTakesThePlaceOfThePinIcon() {
         show(stateWith(note(1, pinned = true), note(2)))
 
-        rule.onAllNodesWithContentDescription(text(R.string.notes_pinned)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_pinned)).assertCountEquals(0)
     }
 
     @Test
     fun withNothingPinnedThereAreNoHeadings() {
         show(stateWith(note(1), note(2)))
 
-        rule.onAllNodesWithText(text(R.string.notes_section_pinned)).assertCountEquals(0)
-        rule.onAllNodesWithText(text(R.string.notes_section_unpinned)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_section_pinned)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_section_unpinned)).assertCountEquals(0)
     }
 
     @Test
     fun withEverythingPinnedThereIsOnlyThePinnedHeading() {
         show(stateWith(note(1, pinned = true), note(2, pinned = true)))
 
-        rule.onNodeWithText(text(R.string.notes_section_pinned)).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.notes_section_unpinned)).assertCountEquals(0)
+        rule.onNodeWithText(text(Res.string.notes_section_pinned)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.notes_section_unpinned)).assertCountEquals(0)
     }
 
     @Test
     fun unsentAndFailedNotesSaySoToo() {
         show(stateWith(note(1, syncState = SyncState.Pending), note(2, syncState = SyncState.Failed), note(3)))
 
-        rule.onNodeWithText(text(R.string.notes_sync_pending), substring = true).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_sync_failed), substring = true).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_sync_pending), substring = true).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_sync_failed), substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -229,7 +276,7 @@ class NotesScreenTest {
     fun theAddButtonCreatesANote() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.notes_add_note)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).performClick()
 
         assertEquals(listOf("create"), calls)
     }
@@ -240,10 +287,10 @@ class NotesScreenTest {
     fun anEmptyListSaysWhy() {
         val expected =
             mapOf(
-                EmptyReason.NoNotes to text(R.string.notes_empty),
-                EmptyReason.NoMatchForSearch("milk") to text(R.string.notes_empty_search, "milk"),
-                EmptyReason.NoMatchForTag("home") to text(R.string.notes_empty_tag, "home"),
-                EmptyReason.LoadFailed to text(R.string.notes_empty_offline),
+                EmptyReason.NoNotes to text(Res.string.notes_empty),
+                EmptyReason.NoMatchForSearch("milk") to text(Res.string.notes_empty_search, "milk"),
+                EmptyReason.NoMatchForTag("home") to text(Res.string.notes_empty_tag, "home"),
+                EmptyReason.LoadFailed to text(Res.string.notes_empty_offline),
             )
         show()
 
@@ -257,28 +304,28 @@ class NotesScreenTest {
     fun nothingIsSaidAboutAnEmptyListWhileTheNotesAreStillLoading() {
         show(NoteListUiState(isLoaded = false, emptyReason = null))
 
-        rule.onAllNodesWithText(text(R.string.notes_empty)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_empty)).assertCountEquals(0)
     }
 
     @Test
     fun theLoadingStateShowsWhileTheNotesAreRead() {
         show(NoteListUiState(isLoaded = false))
 
-        rule.onNodeWithText(text(R.string.notes_loading)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_loading)).assertIsDisplayed()
     }
 
     @Test
     fun loadingIsNotShownOnceTheNotesAreRead() {
         show(NoteListUiState(isLoaded = true, emptyReason = EmptyReason.NoNotes))
 
-        rule.onAllNodesWithText(text(R.string.notes_loading)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_loading)).assertCountEquals(0)
     }
 
     @Test
     fun whenNothingCouldBeLoadedTheEmptyStateOffersToTryAgain() {
         show(NoteListUiState(isLoaded = true, emptyReason = EmptyReason.LoadFailed))
 
-        rule.onNodeWithText(text(R.string.notes_retry)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_retry)).performClick()
 
         assertEquals(listOf("refresh"), calls)
     }
@@ -287,7 +334,7 @@ class NotesScreenTest {
     fun otherEmptyStatesHaveNoRetryButton() {
         show(NoteListUiState(isLoaded = true, emptyReason = EmptyReason.NoNotes))
 
-        rule.onAllNodesWithText(text(R.string.notes_retry)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_retry)).assertCountEquals(0)
     }
 
     // ---------------------------- the toolbar ----------------------------
@@ -296,17 +343,17 @@ class NotesScreenTest {
     fun theToolbarHasTheDrawerSearchAndSortAndNoMenu() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_sort)).assertIsDisplayed()
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
     }
 
     @Test
     fun theMenuButtonOpensTheDrawer() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
 
         assertEquals(listOf("drawer"), calls)
     }
@@ -315,7 +362,7 @@ class NotesScreenTest {
     fun aCardShowsAtMostThreeTagsAndHowManyMoreThereAre() {
         show(stateWith(note(1, tags = listOf("a", "b", "c", "d", "e"))))
 
-        rule.onNodeWithText("#a  #b  #c  " + text(R.string.notes_more_tags, 2)).assertIsDisplayed()
+        rule.onNodeWithText("#a  #b  #c  " + text(Res.string.notes_more_tags, 2)).assertIsDisplayed()
     }
 
     // ---------------------------- the banner ----------------------------
@@ -331,11 +378,11 @@ class NotesScreenTest {
     fun everyFailureHasItsOwnBanner() {
         val expected =
             mapOf(
-                RefreshFailure.Offline to R.string.notes_banner_offline,
-                RefreshFailure.Server to R.string.notes_banner_server,
-                RefreshFailure.SecureConnection to R.string.notes_banner_secure,
-                RefreshFailure.Unavailable to R.string.notes_banner_unavailable,
-                RefreshFailure.Other to R.string.notes_banner_other,
+                RefreshFailure.Offline to Res.string.notes_banner_offline,
+                RefreshFailure.Server to Res.string.notes_banner_server,
+                RefreshFailure.SecureConnection to Res.string.notes_banner_secure,
+                RefreshFailure.Unavailable to Res.string.notes_banner_unavailable,
+                RefreshFailure.Other to Res.string.notes_banner_other,
             )
         show()
 
@@ -350,14 +397,14 @@ class NotesScreenTest {
         show(NoteListUiState(isLoaded = true, banner = NotesBanner.UnsentChanges(1)))
         rule
             .onNodeWithText(
-                context.resources.getQuantityString(R.plurals.notes_banner_unsent, 1, 1),
+                text(Res.plurals.notes_banner_unsent, 1, 1),
             ).assertIsDisplayed()
 
         rule.runOnUiThread { state = NoteListUiState(isLoaded = true, banner = NotesBanner.UnsentChanges(3)) }
 
         rule
             .onNodeWithText(
-                context.resources.getQuantityString(R.plurals.notes_banner_unsent, 3, 3),
+                text(Res.plurals.notes_banner_unsent, 3, 3),
             ).assertIsDisplayed()
     }
 
@@ -365,7 +412,7 @@ class NotesScreenTest {
     fun tappingTheBannerTriesAgain() {
         show(NoteListUiState(isLoaded = true, banner = NotesBanner.RefreshFailed(RefreshFailure.Offline)))
 
-        rule.onNodeWithText(text(R.string.notes_banner_offline)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_banner_offline)).performClick()
 
         assertEquals(listOf("refresh"), calls)
     }
@@ -378,16 +425,19 @@ class NotesScreenTest {
 
         // The note's own tags read "#home" too; the title is the heading.
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        rule.onNode(hasText(text(R.string.notes_tag_title, "home"), substring = false) and heading).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.notes_title)).assertCountEquals(0)
+        rule
+            .onNode(
+                hasText(text(Res.string.notes_tag_title, "home"), substring = false) and heading,
+            ).assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.notes_title)).assertCountEquals(0)
     }
 
     @Test
     fun aTagViewLeadsBackInsteadOfOpeningTheDrawer() {
         show(stateWith(note(1, tags = listOf("home"))).copy(tag = "home"))
 
-        rule.onAllNodesWithContentDescription(text(R.string.drawer_open)).assertCountEquals(0)
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onAllNodesWithContentDescription(text(Res.string.drawer_open)).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
 
         assertEquals(listOf("back"), calls)
     }
@@ -396,7 +446,7 @@ class NotesScreenTest {
     fun anEmptyTagViewSaysWhichTag() {
         show(NoteListUiState(isLoaded = true, tag = "home", emptyReason = EmptyReason.NoMatchForTag("home")))
 
-        rule.onNodeWithText(text(R.string.notes_empty_tag, "home")).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_empty_tag, "home")).assertIsDisplayed()
     }
 
     private val isSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
@@ -407,7 +457,7 @@ class NotesScreenTest {
     fun theSearchIconOpensTheSearch() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).performClick()
 
         assertEquals(listOf("searchOpen"), calls)
     }
@@ -426,8 +476,8 @@ class NotesScreenTest {
     fun anOpenSearchReplacesTheTitleAndCanBeClosed() {
         show(NoteListUiState(isLoaded = true, isSearchOpen = true))
 
-        rule.onAllNodesWithText(text(R.string.notes_title)).assertCountEquals(0)
-        rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
+        rule.onAllNodesWithText(text(Res.string.notes_title)).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(Res.string.notes_search_close)).performClick()
 
         assertEquals(listOf("searchClose"), calls)
     }
@@ -436,7 +486,7 @@ class NotesScreenTest {
     fun anOpenSearchHasAHint() {
         show(NoteListUiState(isLoaded = true, isSearchOpen = true))
 
-        rule.onNodeWithText(text(R.string.notes_search_hint)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_search_hint)).assertIsDisplayed()
     }
 
     // ---------------------------- menus ----------------------------
@@ -447,7 +497,7 @@ class NotesScreenTest {
 
         rule
             .onNodeWithText(
-                text(R.string.notes_title),
+                text(Res.string.notes_title),
             ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -455,16 +505,16 @@ class NotesScreenTest {
     fun sortOpensADialogWithTheCurrentChoiceSelectedAndChoosingApplies() {
         show(NoteListUiState(isLoaded = true, sort = Sort.OLDEST))
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_sort)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).performClick()
 
-        rule.onNodeWithText(text(R.string.notes_sort_title)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_sort_oldest)).assertIsSelected()
-        rule.onNodeWithText(text(R.string.notes_sort_newest)).assert(!isSelected)
+        rule.onNodeWithText(text(Res.string.notes_sort_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_sort_oldest)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.notes_sort_newest)).assert(!isSelected)
 
-        rule.onNodeWithText(text(R.string.notes_sort_title_za)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_sort_title_za)).performClick()
 
         assertEquals(listOf("sort:TITLE_ZA"), calls)
-        rule.onAllNodesWithText(text(R.string.notes_sort_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_sort_title)).assertCountEquals(0)
     }
 
     // ---------------------------- gestures ----------------------------
@@ -473,7 +523,7 @@ class NotesScreenTest {
     fun signingOutIsInTheSettingsNotTheList() {
         show(NoteListUiState(isLoaded = true, isSyncing = true))
 
-        rule.onAllNodesWithText(text(R.string.settings_sign_out)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_sign_out)).assertCountEquals(0)
     }
 
     @Test
@@ -523,7 +573,7 @@ class NotesScreenTest {
         rule.waitForIdle()
 
         assertTrue(calls.isEmpty())
-        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
     }
 
     @Test
@@ -532,9 +582,9 @@ class NotesScreenTest {
 
         swipeOpen("Note 1")
 
-        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_archive)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
     }
 
@@ -543,13 +593,13 @@ class NotesScreenTest {
         show(stateWith(note(1), note(2), note(3)))
 
         swipeOpen("Note 1")
-        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).performClick()
         rule.waitForIdle()
         swipeOpen("Note 2")
-        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_archive)).performClick()
         rule.waitForIdle()
         swipeOpen("Note 3")
-        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).performClick()
 
         assertEquals(listOf("pin:1:true", "archive:2", "swipe:3"), calls)
     }
@@ -559,10 +609,10 @@ class NotesScreenTest {
         show(stateWith(note(1)))
         swipeOpen("Note 1")
 
-        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).performClick()
         rule.waitForIdle()
 
-        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
     }
 
     @Test
@@ -574,7 +624,7 @@ class NotesScreenTest {
         rule.waitForIdle()
 
         assertTrue(calls.isEmpty())
-        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
     }
 
     @Test
@@ -584,14 +634,14 @@ class NotesScreenTest {
 
         swipeOpen("Note 2")
 
-        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(1)
     }
 
     // ---------------------------- selecting notes ----------------------------
 
-    private fun selected(count: Int) = context.resources.getQuantityString(R.plurals.notes_selected, count, count)
+    private fun selected(count: Int) = text(Res.plurals.notes_selected, count, count)
 
-    private fun openMore() = rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+    private fun openMore() = rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
 
     @Test
     fun aLongPressSelectsTheNoteAndShowsTheSelectionBar() {
@@ -601,11 +651,11 @@ class NotesScreenTest {
 
         assertEquals(listOf("toggle:2"), calls)
         rule.onNodeWithText(selected(1)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).assertIsDisplayed()
-        rule.onAllNodesWithContentDescription(text(R.string.notes_add_note)).assertCountEquals(0)
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_search)).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_archive)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_add_note)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_search)).assertCountEquals(0)
         rule.onNodeWithText("Note 2").assertIsOn()
         rule.onNodeWithText("Note 1").assertIsOff()
     }
@@ -621,7 +671,7 @@ class NotesScreenTest {
                 .config[SemanticsActions.OnLongClick]
                 .label
 
-        assertEquals(text(R.string.notes_select), label)
+        assertEquals(text(Res.string.notes_select), label)
     }
 
     @Test
@@ -642,7 +692,7 @@ class NotesScreenTest {
 
         // Only the selection bar's Archive, no revealed button. With nothing dragging, the gesture may count as a
         // tap or a long press on the note (selecting it), but never as one of the swipe's actions.
-        rule.onAllNodesWithContentDescription(text(R.string.notes_action_archive)).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(1)
         assertTrue(calls.toString(), calls.all { it.startsWith("toggle:") })
     }
 
@@ -650,53 +700,53 @@ class NotesScreenTest {
     fun closeAndBackEndTheSelection() {
         show(stateWith(note(1)) { it.copy(selected = setOf(1L)) })
 
-        rule.onNodeWithContentDescription(text(R.string.notes_selection_close)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_selection_close)).performClick()
         assertEquals(listOf("clearSelection"), calls)
 
         rule.runOnUiThread { state = state.copy(selected = setOf(1L)) }
         rule.waitForIdle()
         pressBack()
         assertEquals(listOf("clearSelection", "clearSelection"), calls)
-        rule.onNodeWithContentDescription(text(R.string.notes_add_note)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).assertIsDisplayed()
     }
 
     @Test
     fun theBarActsOnTheSelection() {
         show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L, 2L)) })
 
-        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).performClick()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_archive)).performClick()
-        rule.onNodeWithContentDescription(text(R.string.notes_action_trash)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_archive)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).performClick()
 
         assertEquals(listOf("pinSelected", "archiveSelected", "trashSelected"), calls)
-        rule.onAllNodesWithText(text(R.string.notes_trash_confirm_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_trash_confirm_title)).assertCountEquals(0)
     }
 
     @Test
     fun theBarUnpinsOnlyWhenEverySelectedNoteIsPinned() {
         show(stateWith(note(1, pinned = true), note(2)) { it.copy(selected = setOf(1L, 2L)) })
-        rule.onNodeWithContentDescription(text(R.string.notes_action_pin)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).assertIsDisplayed()
 
         rule.runOnUiThread { state = state.copy(selected = setOf(1L)) }
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription(text(R.string.notes_action_unpin)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_unpin)).assertIsDisplayed()
     }
 
     @Test
     fun shareAndCopyAreOnlyOfferedForOneNote() {
         show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L)) })
         openMore()
-        rule.onNodeWithText(text(R.string.notes_action_share)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_action_copy)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_select_all)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_share)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_action_copy)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_select_all)).performClick()
         assertEquals(listOf("selectAll"), calls)
 
         rule.runOnUiThread { state = state.copy(selected = setOf(1L, 2L)) }
         rule.waitForIdle()
 
         // Both selected and none failed: nothing left for the menu, so there is no ⋮.
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
     }
 
     @Test
@@ -704,7 +754,7 @@ class NotesScreenTest {
         show(stateWith(note(1, title = "Shopping", content = "milk")) { it.copy(selected = setOf(1L)) })
         openMore()
 
-        rule.onNodeWithText(text(R.string.notes_action_copy)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_copy)).performClick()
         rule.waitForIdle()
 
         assertEquals(listOf("clearSelection"), calls)
@@ -720,7 +770,7 @@ class NotesScreenTest {
         val failed = SyncState.Failed
         show(stateWith(note(1, syncState = failed), note(2)) { it.copy(selected = setOf(1L, 2L)) })
         // Not all of them failed, and both are selected: nothing for ⋮ to offer.
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_more)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
 
         rule.runOnUiThread {
             state =
@@ -731,7 +781,7 @@ class NotesScreenTest {
         }
         rule.waitForIdle()
         openMore()
-        rule.onNodeWithText(text(R.string.notes_action_retry)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_retry)).performClick()
         assertEquals(listOf("retrySelected"), calls)
     }
 
@@ -741,12 +791,12 @@ class NotesScreenTest {
         show(stateWith(note(1, syncState = failed), note(2, syncState = failed)) { it.copy(selected = setOf(1L, 2L)) })
         openMore()
 
-        rule.onNodeWithText(text(R.string.notes_action_discard)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_discard)).performClick()
 
-        val message = context.resources.getQuantityString(R.plurals.notes_discard_confirm_many, 2, 2)
+        val message = text(Res.plurals.notes_discard_confirm_many, 2, 2)
         rule.onNodeWithText(message).assertIsDisplayed()
         assertTrue(calls.isEmpty())
-        rule.onNodeWithText(text(R.string.notes_action_discard)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_action_discard)).performClick()
         assertEquals(listOf("discardSelected"), calls)
     }
 
@@ -781,19 +831,19 @@ class NotesScreenTest {
 
         assertEquals(
             listOf(
-                text(R.string.notes_action_trash),
-                text(R.string.notes_action_pin),
-                text(R.string.notes_action_archive),
+                text(Res.string.notes_action_trash),
+                text(Res.string.notes_action_pin),
+                text(Res.string.notes_action_archive),
             ),
             customActionLabels("Note 1"),
         )
         assertEquals(
             listOf(
-                text(R.string.notes_action_trash),
-                text(R.string.notes_action_pin),
-                text(R.string.notes_action_archive),
-                text(R.string.notes_action_retry),
-                text(R.string.notes_action_discard),
+                text(Res.string.notes_action_trash),
+                text(Res.string.notes_action_pin),
+                text(Res.string.notes_action_archive),
+                text(Res.string.notes_action_retry),
+                text(Res.string.notes_action_discard),
             ),
             customActionLabels("Note 2"),
         )
@@ -803,11 +853,11 @@ class NotesScreenTest {
     fun theScreenReaderActionsDoWhatTheGesturesDo() {
         show(stateWith(note(1), note(2, pinned = true, syncState = SyncState.Failed)))
 
-        runCustomAction("Note 1", text(R.string.notes_action_trash))
-        runCustomAction("Note 1", text(R.string.notes_action_pin))
-        runCustomAction("Note 1", text(R.string.notes_action_archive))
-        runCustomAction("Note 2", text(R.string.notes_action_unpin))
-        runCustomAction("Note 2", text(R.string.notes_action_retry))
+        runCustomAction("Note 1", text(Res.string.notes_action_trash))
+        runCustomAction("Note 1", text(Res.string.notes_action_pin))
+        runCustomAction("Note 1", text(Res.string.notes_action_archive))
+        runCustomAction("Note 2", text(Res.string.notes_action_unpin))
+        runCustomAction("Note 2", text(Res.string.notes_action_retry))
 
         assertEquals(listOf("swipe:1", "pin:1:true", "archive:1", "pin:2:false", "retry:2"), calls)
     }
@@ -816,21 +866,21 @@ class NotesScreenTest {
     fun discardingFromTheScreenReaderAlsoAsksFirst() {
         show(stateWith(note(1, syncState = SyncState.Failed)))
 
-        runCustomAction("Note 1", text(R.string.notes_action_discard))
+        runCustomAction("Note 1", text(Res.string.notes_action_discard))
 
-        rule.onNodeWithText(text(R.string.notes_discard_confirm_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_discard_confirm_title)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
     }
 
     // ---------------------------- snackbars ----------------------------
 
-    private fun trashedOne() = context.resources.getQuantityString(R.plurals.notes_trashed, 1, 1)
+    private fun trashedOne() = text(Res.plurals.notes_trashed, 1, 1)
 
     @Test
     fun trashingSeveralNotesSaysHowMany() {
         show(stateWith(note(3)) { it.copy(pendingDelete = PendingDelete(setOf(1L, 2L))) })
 
-        rule.onNodeWithText(context.resources.getQuantityString(R.plurals.notes_trashed, 2, 2)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.plurals.notes_trashed, 2, 2)).assertIsDisplayed()
     }
 
     @Test
@@ -838,7 +888,7 @@ class NotesScreenTest {
         show(stateWith(note(2)) { it.copy(pendingDelete = PendingDelete(setOf(1L))) })
 
         rule.onNodeWithText(trashedOne()).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.notes_undo)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_undo)).performClick()
 
         assertEquals(listOf("undo"), calls)
     }
@@ -858,7 +908,7 @@ class NotesScreenTest {
     fun aFailedActionIsExplainedOnceAndThenReportedAsShown() {
         show(stateWith(note(1)) { it.copy(message = NoteListMessage.ActionFailed) })
 
-        rule.onNodeWithText(text(R.string.notes_action_failed)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_action_failed)).assertIsDisplayed()
         rule.waitUntil(WAIT_MS) { calls.contains("messageShown") }
 
         assertEquals(1, calls.count { it == "messageShown" })
@@ -868,7 +918,7 @@ class NotesScreenTest {
     fun afterASignInTheListSaysHowManyNotesWereAddedToTheAccount() {
         show(stateWith(note(1)) { it.copy(message = NoteListMessage.AddedToAccount(3), isSyncing = true) })
 
-        val added = context.resources.getQuantityString(R.plurals.notes_added_to_account, 3, 3)
+        val added = text(Res.plurals.notes_added_to_account, 3, 3)
         rule.onNodeWithText(added).assertIsDisplayed()
         rule.waitUntil(WAIT_MS) { calls.contains("messageShown") }
 
@@ -930,8 +980,8 @@ class NotesScreenTest {
             }
         }
 
-        rule.onNodeWithText(text(R.string.notes_title)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_add_note)).assertIsDisplayed().performClick()
+        rule.onNodeWithText(text(Res.string.notes_title)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).assertIsDisplayed().performClick()
         rule.onNodeWithText("A fairly long note title", substring = true).performClick()
 
         assertEquals(listOf("create", "open:1"), calls)
@@ -941,9 +991,9 @@ class NotesScreenTest {
     fun theIconsHaveDescriptions() {
         show()
 
-        rule.onAllNodesWithContentDescription(text(R.string.notes_menu_search)).onFirst().assertIsDisplayed()
-        rule.onAllNodesWithContentDescription(text(R.string.drawer_open)).onFirst().assertIsDisplayed()
-        rule.onAllNodesWithContentDescription(text(R.string.notes_add_note)).onFirst().assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_search)).onFirst().assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.drawer_open)).onFirst().assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_add_note)).onFirst().assertIsDisplayed()
     }
 
     private companion object {

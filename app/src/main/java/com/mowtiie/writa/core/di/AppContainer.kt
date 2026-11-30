@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.mowtiie.writa.BuildConfig
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.assets.AndroidAssetReader
 import com.mowtiie.writa.core.assets.AssetReader
 import com.mowtiie.writa.core.database.AppDatabase
@@ -42,12 +41,15 @@ import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.setup.HttpServerProbe
 import com.mowtiie.writa.feature.setup.ServerProbe
 import com.mowtiie.writa.feature.setup.SetupDefaults
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.note_conflict_copy_title
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import org.jetbrains.compose.resources.getString
 import java.time.Clock
 
 /**
@@ -124,7 +126,10 @@ class AppContainer(
     }
 
     private val syncEngine: SyncEngine by lazy {
-        val conflictTitle = ConflictTitle { title -> context.getString(R.string.note_conflict_copy_title, title) }
+        val conflictTitle =
+            object : ConflictTitle {
+                override suspend fun of(title: String) = getString(Res.string.note_conflict_copy_title, title)
+            }
         SyncEngine(noteCache, remote, conflictTitle, clientIds, applicationScope)
     }
 

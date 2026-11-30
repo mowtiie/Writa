@@ -32,8 +32,24 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Density
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.error_field_required
+import com.mowtiie.writa.shared.generated.resources.error_key_invalid
+import com.mowtiie.writa.shared.generated.resources.error_key_rejected
+import com.mowtiie.writa.shared.generated.resources.error_secure_connection
+import com.mowtiie.writa.shared.generated.resources.error_server_not_reached
+import com.mowtiie.writa.shared.generated.resources.error_server_unexpected_response
+import com.mowtiie.writa.shared.generated.resources.error_server_url_invalid
+import com.mowtiie.writa.shared.generated.resources.error_server_url_scheme_required
+import com.mowtiie.writa.shared.generated.resources.field_clear
+import com.mowtiie.writa.shared.generated.resources.setup_connect
+import com.mowtiie.writa.shared.generated.resources.setup_connecting
+import com.mowtiie.writa.shared.generated.resources.setup_key_label
+import com.mowtiie.writa.shared.generated.resources.setup_title
+import com.mowtiie.writa.shared.generated.resources.setup_url_helper
+import com.mowtiie.writa.shared.generated.resources.setup_url_label
+import com.mowtiie.writa.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import org.junit.Assert.assertEquals
@@ -47,13 +63,6 @@ class SetupScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
-
-    private fun text(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
 
     private var state by mutableStateOf(SetupUiState())
     private var submits = 0
@@ -89,12 +98,12 @@ class SetupScreenTest {
         show()
 
         rule
-            .onNodeWithText(text(R.string.setup_title))
+            .onNodeWithText(text(Res.string.setup_title))
             .assertIsDisplayed()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        rule.onNodeWithText(text(R.string.setup_url_label)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.setup_key_label)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.setup_connect)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.setup_url_label)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.setup_key_label)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.setup_connect)).assertIsDisplayed()
     }
 
     @Test
@@ -103,7 +112,7 @@ class SetupScreenTest {
 
         rule
             .onNodeWithText(
-                text(R.string.setup_title),
+                text(Res.string.setup_title),
             ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -111,8 +120,8 @@ class SetupScreenTest {
     fun theFieldsAreLabelled() {
         show()
 
-        rule.onAllNodesWithText(text(R.string.setup_url_label), useUnmergedTree = true)[0].assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.setup_key_label), useUnmergedTree = true)[0].assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.setup_url_label), useUnmergedTree = true)[0].assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.setup_key_label), useUnmergedTree = true)[0].assertIsDisplayed()
     }
 
     @Test
@@ -127,25 +136,25 @@ class SetupScreenTest {
     fun theUrlFieldShowsAnExampleUntilThereIsAProblem() {
         show()
 
-        rule.onNodeWithText(text(R.string.setup_url_helper)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.setup_url_helper)).assertIsDisplayed()
 
         state = state.copy(urlProblem = UrlProblem.Invalid)
 
-        rule.onAllNodesWithText(text(R.string.setup_url_helper)).assertCountEquals(0)
-        rule.onNodeWithText(text(R.string.error_server_url_invalid)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.setup_url_helper)).assertCountEquals(0)
+        rule.onNodeWithText(text(Res.string.error_server_url_invalid)).assertIsDisplayed()
     }
 
     @Test
     fun eachFieldCanBeClearedOnceItHasText() {
         show(SetupUiState(url = "https://dev.supabase.co", key = "dev-key"))
 
-        rule.onAllNodesWithContentDescription(text(R.string.field_clear)).assertCountEquals(2)
-        rule.onAllNodesWithContentDescription(text(R.string.field_clear))[0].performClick()
-        rule.onAllNodesWithContentDescription(text(R.string.field_clear))[0].performClick()
+        rule.onAllNodesWithContentDescription(text(Res.string.field_clear)).assertCountEquals(2)
+        rule.onAllNodesWithContentDescription(text(Res.string.field_clear))[0].performClick()
+        rule.onAllNodesWithContentDescription(text(Res.string.field_clear))[0].performClick()
 
         assertEquals("", state.url)
         assertEquals("", state.key)
-        rule.onAllNodesWithContentDescription(text(R.string.field_clear)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.field_clear)).assertCountEquals(0)
     }
 
     // ---------------------------- input ----------------------------
@@ -165,7 +174,7 @@ class SetupScreenTest {
     fun theConnectButtonSubmits() {
         show()
 
-        rule.onNodeWithText(text(R.string.setup_connect)).performClick()
+        rule.onNodeWithText(text(Res.string.setup_connect)).performClick()
 
         assertEquals(1, submits)
     }
@@ -218,7 +227,7 @@ class SetupScreenTest {
     fun urlProblemsShowOnTheUrlFieldAsTextAndAsASemanticError() {
         show(SetupUiState(urlProblem = UrlProblem.SchemeRequired))
 
-        rule.onNodeWithText(text(R.string.error_server_url_scheme_required)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.error_server_url_scheme_required)).assertIsDisplayed()
         urlField().assert(hasError)
         keyField().assert(!hasError)
     }
@@ -227,12 +236,12 @@ class SetupScreenTest {
     fun everyUrlProblemHasItsOwnMessage() {
         val expected =
             mapOf(
-                UrlProblem.Required to text(R.string.error_field_required),
-                UrlProblem.SchemeRequired to text(R.string.error_server_url_scheme_required),
-                UrlProblem.Invalid to text(R.string.error_server_url_invalid),
-                UrlProblem.NotReached to text(R.string.error_server_not_reached),
-                UrlProblem.SecureConnection to text(R.string.error_secure_connection),
-                UrlProblem.UnexpectedResponse(404) to text(R.string.error_server_unexpected_response, 404),
+                UrlProblem.Required to text(Res.string.error_field_required),
+                UrlProblem.SchemeRequired to text(Res.string.error_server_url_scheme_required),
+                UrlProblem.Invalid to text(Res.string.error_server_url_invalid),
+                UrlProblem.NotReached to text(Res.string.error_server_not_reached),
+                UrlProblem.SecureConnection to text(Res.string.error_secure_connection),
+                UrlProblem.UnexpectedResponse(404) to text(Res.string.error_server_unexpected_response, 404),
             )
         show()
 
@@ -246,9 +255,9 @@ class SetupScreenTest {
     fun keyProblemsShowOnTheKeyField() {
         val expected =
             mapOf(
-                KeyProblem.Required to text(R.string.error_field_required),
-                KeyProblem.Invalid to text(R.string.error_key_invalid),
-                KeyProblem.Rejected(401) to text(R.string.error_key_rejected, 401),
+                KeyProblem.Required to text(Res.string.error_field_required),
+                KeyProblem.Invalid to text(Res.string.error_key_invalid),
+                KeyProblem.Rejected(401) to text(Res.string.error_key_rejected, 401),
             )
         show()
 
@@ -272,18 +281,18 @@ class SetupScreenTest {
     fun whileCheckingTheFormIsLockedAndProgressIsShown() {
         show(SetupUiState(url = "https://abc.supabase.co", key = "k", isLoading = true))
 
-        rule.onNodeWithText(text(R.string.setup_connect)).assertIsNotEnabled()
+        rule.onNodeWithText(text(Res.string.setup_connect)).assertIsNotEnabled()
         urlField().assertIsNotEnabled()
         keyField().assertIsNotEnabled()
-        rule.onNode(hasContentDescription(text(R.string.setup_connecting))).assertIsDisplayed()
+        rule.onNode(hasContentDescription(text(Res.string.setup_connecting))).assertIsDisplayed()
     }
 
     @Test
     fun whenIdleTheFormIsEnabledAndThereIsNoProgress() {
         show()
 
-        rule.onNodeWithText(text(R.string.setup_connect)).assertIsEnabled()
-        rule.onAllNodes(hasContentDescription(text(R.string.setup_connecting))).assertCountEquals(0)
+        rule.onNodeWithText(text(Res.string.setup_connect)).assertIsEnabled()
+        rule.onAllNodes(hasContentDescription(text(Res.string.setup_connecting))).assertCountEquals(0)
     }
 
     // ---------------------------- accessibility and safety ----------------------------
@@ -299,9 +308,9 @@ class SetupScreenTest {
             }
         }
 
-        rule.onNodeWithText(text(R.string.setup_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.setup_title)).assertIsDisplayed()
         rule
-            .onNodeWithText(text(R.string.setup_connect))
+            .onNodeWithText(text(Res.string.setup_connect))
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()

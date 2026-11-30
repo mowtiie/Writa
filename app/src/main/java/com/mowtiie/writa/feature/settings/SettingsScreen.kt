@@ -43,13 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
@@ -65,6 +62,73 @@ import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.setup.SetupSheet
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.settings_account_summary
+import com.mowtiie.writa.shared.generated.resources.settings_appearance
+import com.mowtiie.writa.shared.generated.resources.settings_backup
+import com.mowtiie.writa.shared.generated.resources.settings_change_server
+import com.mowtiie.writa.shared.generated.resources.settings_change_server_message
+import com.mowtiie.writa.shared.generated.resources.settings_change_server_summary
+import com.mowtiie.writa.shared.generated.resources.settings_change_server_title
+import com.mowtiie.writa.shared.generated.resources.settings_connect_server
+import com.mowtiie.writa.shared.generated.resources.settings_connect_server_summary
+import com.mowtiie.writa.shared.generated.resources.settings_continue
+import com.mowtiie.writa.shared.generated.resources.settings_contrast
+import com.mowtiie.writa.shared.generated.resources.settings_contrast_high
+import com.mowtiie.writa.shared.generated.resources.settings_contrast_low
+import com.mowtiie.writa.shared.generated.resources.settings_contrast_medium
+import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color
+import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color_summary
+import com.mowtiie.writa.shared.generated.resources.settings_export
+import com.mowtiie.writa.shared.generated.resources.settings_export_done
+import com.mowtiie.writa.shared.generated.resources.settings_export_failed
+import com.mowtiie.writa.shared.generated.resources.settings_export_summary
+import com.mowtiie.writa.shared.generated.resources.settings_exporting
+import com.mowtiie.writa.shared.generated.resources.settings_import
+import com.mowtiie.writa.shared.generated.resources.settings_import_done
+import com.mowtiie.writa.shared.generated.resources.settings_import_failed
+import com.mowtiie.writa.shared.generated.resources.settings_import_invalid
+import com.mowtiie.writa.shared.generated.resources.settings_import_message
+import com.mowtiie.writa.shared.generated.resources.settings_import_summary
+import com.mowtiie.writa.shared.generated.resources.settings_import_title
+import com.mowtiie.writa.shared.generated.resources.settings_import_unsupported
+import com.mowtiie.writa.shared.generated.resources.settings_importing
+import com.mowtiie.writa.shared.generated.resources.settings_notes
+import com.mowtiie.writa.shared.generated.resources.settings_nothing_to_export
+import com.mowtiie.writa.shared.generated.resources.settings_render_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_render_markdown_summary
+import com.mowtiie.writa.shared.generated.resources.settings_screen_privacy
+import com.mowtiie.writa.shared.generated.resources.settings_screen_privacy_summary
+import com.mowtiie.writa.shared.generated.resources.settings_security
+import com.mowtiie.writa.shared.generated.resources.settings_sign_in
+import com.mowtiie.writa.shared.generated.resources.settings_sign_in_summary
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out_message
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out_summary
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out_title
+import com.mowtiie.writa.shared.generated.resources.settings_signed_in
+import com.mowtiie.writa.shared.generated.resources.settings_sync
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_offline
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_other
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_schema
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_secure
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_server
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_unavailable
+import com.mowtiie.writa.shared.generated.resources.settings_sync_now
+import com.mowtiie.writa.shared.generated.resources.settings_sync_pending
+import com.mowtiie.writa.shared.generated.resources.settings_sync_up_to_date
+import com.mowtiie.writa.shared.generated.resources.settings_syncing
+import com.mowtiie.writa.shared.generated.resources.settings_theme
+import com.mowtiie.writa.shared.generated.resources.settings_theme_battery
+import com.mowtiie.writa.shared.generated.resources.settings_theme_dark
+import com.mowtiie.writa.shared.generated.resources.settings_theme_light
+import com.mowtiie.writa.shared.generated.resources.settings_theme_system
+import com.mowtiie.writa.shared.generated.resources.settings_title
+import com.mowtiie.writa.shared.generated.resources.settings_unsent_changes
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do on the settings screen. */
 class SettingsActions(
@@ -182,7 +246,7 @@ fun SettingsScreen(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { TopBarTitle(stringResource(R.string.settings_title)) },
+                title = { TopBarTitle(stringResource(Res.string.settings_title)) },
                 navigationIcon = { DrawerButton(onOpenDrawer) },
                 scrollBehavior = scrollBehavior,
             )
@@ -192,22 +256,22 @@ fun SettingsScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             PreferenceGroup(
-                R.string.settings_appearance,
+                Res.string.settings_appearance,
                 listOfNotNull(
                     Preference.Action(
-                        title = stringResource(R.string.settings_theme),
+                        title = stringResource(Res.string.settings_theme),
                         summary = stringResource(themeLabel(state.settings.theme)),
                         onClick = { dialog = SettingsDialog.Theme },
                     ),
                     Preference.Action(
-                        title = stringResource(R.string.settings_contrast),
+                        title = stringResource(Res.string.settings_contrast),
                         summary = stringResource(contrastLabel(state.settings.contrast)),
                         onClick = { dialog = SettingsDialog.Contrast },
                     ),
                     if (dynamicColorAvailable) {
                         Preference.Toggle(
-                            title = stringResource(R.string.settings_dynamic_color),
-                            summary = stringResource(R.string.settings_dynamic_color_summary),
+                            title = stringResource(Res.string.settings_dynamic_color),
+                            summary = stringResource(Res.string.settings_dynamic_color_summary),
                             checked = state.settings.dynamicColor,
                             onCheckedChange = actions.onDynamicColorChange,
                         )
@@ -217,38 +281,38 @@ fun SettingsScreen(
                 ),
             )
             PreferenceGroup(
-                R.string.settings_notes,
+                Res.string.settings_notes,
                 listOf(
                     Preference.Toggle(
-                        title = stringResource(R.string.settings_render_markdown),
-                        summary = stringResource(R.string.settings_render_markdown_summary),
+                        title = stringResource(Res.string.settings_render_markdown),
+                        summary = stringResource(Res.string.settings_render_markdown_summary),
                         checked = state.settings.renderMarkdown,
                         onCheckedChange = actions.onRenderMarkdownChange,
                     ),
                 ),
             )
             PreferenceGroup(
-                R.string.settings_security,
+                Res.string.settings_security,
                 listOf(
                     Preference.Toggle(
-                        title = stringResource(R.string.settings_screen_privacy),
-                        summary = stringResource(R.string.settings_screen_privacy_summary),
+                        title = stringResource(Res.string.settings_screen_privacy),
+                        summary = stringResource(Res.string.settings_screen_privacy_summary),
                         checked = state.settings.screenPrivacy,
                         onCheckedChange = actions.onScreenPrivacyChange,
                     ),
                 ),
             )
             PreferenceGroup(
-                R.string.settings_backup,
+                Res.string.settings_backup,
                 listOf(
                     Preference.Action(
-                        title = stringResource(R.string.settings_import),
-                        summary = stringResource(R.string.settings_import_summary),
+                        title = stringResource(Res.string.settings_import),
+                        summary = stringResource(Res.string.settings_import_summary),
                         onClick = actions.onImport,
                     ),
                     Preference.Action(
-                        title = stringResource(R.string.settings_export),
-                        summary = stringResource(R.string.settings_export_summary),
+                        title = stringResource(Res.string.settings_export),
+                        summary = stringResource(Res.string.settings_export_summary),
                         onClick = actions.onExport,
                     ),
                 ),
@@ -266,7 +330,7 @@ fun SettingsScreen(
     when (dialog) {
         SettingsDialog.Theme -> {
             ChoiceDialog(
-                title = stringResource(R.string.settings_theme),
+                title = stringResource(Res.string.settings_theme),
                 options = Theme.entries.map { it to stringResource(themeLabel(it)) },
                 selected = state.settings.theme,
                 onSelect = actions.onThemeChange,
@@ -276,7 +340,7 @@ fun SettingsScreen(
 
         SettingsDialog.Contrast -> {
             ChoiceDialog(
-                title = stringResource(R.string.settings_contrast),
+                title = stringResource(Res.string.settings_contrast),
                 options = Contrast.entries.map { it to stringResource(contrastLabel(it)) },
                 selected = state.settings.contrast,
                 onSelect = actions.onContrastChange,
@@ -332,8 +396,8 @@ private fun SyncSection(
 ) {
     val changeServer =
         Preference.Action(
-            title = stringResource(R.string.settings_change_server),
-            summary = stringResource(R.string.settings_change_server_summary),
+            title = stringResource(Res.string.settings_change_server),
+            summary = stringResource(Res.string.settings_change_server_summary),
             onClick = onChangeServer,
         )
     val rows =
@@ -341,8 +405,8 @@ private fun SyncSection(
             AuthState.NotConfigured -> {
                 listOf(
                     Preference.Action(
-                        title = stringResource(R.string.settings_connect_server),
-                        summary = stringResource(R.string.settings_connect_server_summary),
+                        title = stringResource(Res.string.settings_connect_server),
+                        summary = stringResource(Res.string.settings_connect_server_summary),
                         onClick = actions.onConnectServer,
                     ),
                 )
@@ -351,8 +415,8 @@ private fun SyncSection(
             AuthState.SignedOut -> {
                 listOf(
                     Preference.Action(
-                        title = stringResource(R.string.settings_sign_in),
-                        summary = stringResource(R.string.settings_sign_in_summary),
+                        title = stringResource(Res.string.settings_sign_in),
+                        summary = stringResource(Res.string.settings_sign_in_summary),
                         onClick = actions.onSignIn,
                     ),
                     changeServer,
@@ -362,25 +426,25 @@ private fun SyncSection(
             AuthState.SignedIn -> {
                 listOf(
                     Preference.Action(
-                        title = state.email ?: stringResource(R.string.settings_signed_in),
-                        summary = state.server?.let { stringResource(R.string.settings_account_summary, it) },
+                        title = state.email ?: stringResource(Res.string.settings_signed_in),
+                        summary = state.server?.let { stringResource(Res.string.settings_account_summary, it) },
                     ),
                     Preference.Action(
-                        title = stringResource(R.string.settings_sync_now),
+                        title = stringResource(Res.string.settings_sync_now),
                         summary = syncSummary(state),
                         // A second tap while a sync runs would only queue another one.
                         onClick = actions.onSyncNow.takeUnless { state.syncing },
                     ),
                     Preference.Action(
-                        title = stringResource(R.string.settings_sign_out),
-                        summary = stringResource(R.string.settings_sign_out_summary),
+                        title = stringResource(Res.string.settings_sign_out),
+                        summary = stringResource(Res.string.settings_sign_out_summary),
                         onClick = onSignOut,
                     ),
                     changeServer,
                 )
             }
         }
-    PreferenceGroup(R.string.settings_sync, rows)
+    PreferenceGroup(Res.string.settings_sync, rows)
 }
 
 @Composable
@@ -388,7 +452,7 @@ private fun syncSummary(state: SettingsUiState): String {
     val failure = state.syncFailure
     return when {
         state.syncing -> {
-            stringResource(R.string.settings_syncing)
+            stringResource(Res.string.settings_syncing)
         }
 
         failure != null -> {
@@ -396,23 +460,23 @@ private fun syncSummary(state: SettingsUiState): String {
         }
 
         state.pendingChanges > 0 -> {
-            pluralStringResource(R.plurals.settings_sync_pending, state.pendingChanges, state.pendingChanges)
+            pluralStringResource(Res.plurals.settings_sync_pending, state.pendingChanges, state.pendingChanges)
         }
 
         else -> {
-            stringResource(R.string.settings_sync_up_to_date)
+            stringResource(Res.string.settings_sync_up_to_date)
         }
     }
 }
 
-private fun syncFailureText(failure: RefreshFailure): Int =
+private fun syncFailureText(failure: RefreshFailure): StringResource =
     when (failure) {
-        RefreshFailure.Offline -> R.string.settings_sync_failed_offline
-        RefreshFailure.SecureConnection -> R.string.settings_sync_failed_secure
-        RefreshFailure.Server -> R.string.settings_sync_failed_server
-        RefreshFailure.Unavailable -> R.string.settings_sync_failed_unavailable
-        RefreshFailure.SchemaOutdated -> R.string.settings_sync_failed_schema
-        RefreshFailure.Other -> R.string.settings_sync_failed_other
+        RefreshFailure.Offline -> Res.string.settings_sync_failed_offline
+        RefreshFailure.SecureConnection -> Res.string.settings_sync_failed_secure
+        RefreshFailure.Server -> Res.string.settings_sync_failed_server
+        RefreshFailure.Unavailable -> Res.string.settings_sync_failed_unavailable
+        RefreshFailure.SchemaOutdated -> Res.string.settings_sync_failed_schema
+        RefreshFailure.Other -> Res.string.settings_sync_failed_other
     }
 
 @Composable
@@ -423,18 +487,18 @@ private fun SignOutDialog(
 ) {
     val message =
         buildString {
-            append(stringResource(R.string.settings_sign_out_message))
+            append(stringResource(Res.string.settings_sign_out_message))
             if (unsentChanges > 0) {
                 append("\n\n")
-                append(pluralStringResource(R.plurals.settings_unsent_changes, unsentChanges, unsentChanges))
+                append(pluralStringResource(Res.plurals.settings_unsent_changes, unsentChanges, unsentChanges))
             }
         }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_sign_out_title)) },
+        title = { Text(stringResource(Res.string.settings_sign_out_title)) },
         text = { DialogContent { Text(message) } },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_sign_out)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.settings_sign_out)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
@@ -464,7 +528,7 @@ private fun <T> ChoiceDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
@@ -476,18 +540,18 @@ private fun ChangeServerDialog(
 ) {
     val message =
         buildString {
-            append(stringResource(R.string.settings_change_server_message))
+            append(stringResource(Res.string.settings_change_server_message))
             if (unsentChanges > 0) {
                 append("\n\n")
-                append(pluralStringResource(R.plurals.settings_unsent_changes, unsentChanges, unsentChanges))
+                append(pluralStringResource(Res.plurals.settings_unsent_changes, unsentChanges, unsentChanges))
             }
         }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_change_server_title)) },
+        title = { Text(stringResource(Res.string.settings_change_server_title)) },
         text = { DialogContent { Text(message) } },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_continue)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.settings_continue)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
@@ -499,17 +563,17 @@ private fun ImportDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_import_title)) },
-        text = { DialogContent { Text(pluralStringResource(R.plurals.settings_import_message, count, count)) } },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.settings_import)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        title = { Text(stringResource(Res.string.settings_import_title)) },
+        text = { DialogContent { Text(pluralStringResource(Res.plurals.settings_import_message, count, count)) } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.settings_import)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
 @Composable
 private fun ProgressDialog(busy: Busy) {
     val message =
-        stringResource(if (busy == Busy.Exporting) R.string.settings_exporting else R.string.settings_importing)
+        stringResource(if (busy == Busy.Exporting) Res.string.settings_exporting else Res.string.settings_importing)
     AlertDialog(
         onDismissRequest = {},
         confirmButton = {},
@@ -522,50 +586,50 @@ private fun ProgressDialog(busy: Busy) {
     )
 }
 
-private fun themeLabel(theme: Theme): Int =
+private fun themeLabel(theme: Theme): StringResource =
     when (theme) {
-        Theme.System -> R.string.settings_theme_system
-        Theme.Battery -> R.string.settings_theme_battery
-        Theme.Light -> R.string.settings_theme_light
-        Theme.Dark -> R.string.settings_theme_dark
+        Theme.System -> Res.string.settings_theme_system
+        Theme.Battery -> Res.string.settings_theme_battery
+        Theme.Light -> Res.string.settings_theme_light
+        Theme.Dark -> Res.string.settings_theme_dark
     }
 
-private fun contrastLabel(contrast: Contrast): Int =
+private fun contrastLabel(contrast: Contrast): StringResource =
     when (contrast) {
-        Contrast.Low -> R.string.settings_contrast_low
-        Contrast.Medium -> R.string.settings_contrast_medium
-        Contrast.High -> R.string.settings_contrast_high
+        Contrast.Low -> Res.string.settings_contrast_low
+        Contrast.Medium -> Res.string.settings_contrast_medium
+        Contrast.High -> Res.string.settings_contrast_high
     }
 
 @Composable
 private fun messageText(message: SettingsMessage): String =
     when (message) {
         SettingsMessage.ExportDone -> {
-            stringResource(R.string.settings_export_done)
+            stringResource(Res.string.settings_export_done)
         }
 
         SettingsMessage.ExportFailed -> {
-            stringResource(R.string.settings_export_failed)
+            stringResource(Res.string.settings_export_failed)
         }
 
         SettingsMessage.NothingToExport -> {
-            stringResource(R.string.settings_nothing_to_export)
+            stringResource(Res.string.settings_nothing_to_export)
         }
 
         SettingsMessage.ImportInvalid -> {
-            stringResource(R.string.settings_import_invalid)
+            stringResource(Res.string.settings_import_invalid)
         }
 
         SettingsMessage.ImportUnsupportedVersion -> {
-            stringResource(R.string.settings_import_unsupported)
+            stringResource(Res.string.settings_import_unsupported)
         }
 
         SettingsMessage.ImportFailed -> {
-            stringResource(R.string.settings_import_failed)
+            stringResource(Res.string.settings_import_failed)
         }
 
         is SettingsMessage.ImportDone -> {
-            pluralStringResource(R.plurals.settings_import_done, message.count, message.count)
+            pluralStringResource(Res.plurals.settings_import_done, message.count, message.count)
         }
     }
 
