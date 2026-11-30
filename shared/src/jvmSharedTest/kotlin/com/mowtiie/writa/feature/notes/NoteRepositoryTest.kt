@@ -767,6 +767,9 @@ class NoteRepositoryTest {
     fun aTemporaryIdResolvesToTheUploadedNote() {
         val created = runBlocking { repository.create("t", null, emptyList(), pinned = false) }
         awaitRequest()
+        // Let the refused attempt finish first: a sync asked for while a pass fails is folded into that failed pass
+        // rather than tried again, so it would never reach the answer below.
+        runBlocking { fixture.engine.sync() }
         server.enqueue(list(row(55, title = "t")))
         runBlocking { fixture.engine.sync() }
 
