@@ -949,7 +949,7 @@ private fun EmptyState(
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.tertiary,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(EMPTY_ICON_SIZE),
         )
         Text(
