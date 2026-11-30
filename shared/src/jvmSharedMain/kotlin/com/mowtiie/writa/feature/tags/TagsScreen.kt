@@ -50,6 +50,8 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.RightClickItem
+import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
@@ -243,38 +245,45 @@ private fun TagRow(
     val where = whereText(tag)
     val count = pluralStringResource(Res.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
     val description = if (where == null) count else "$count, $where"
-    SwipeToReveal(
-        actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
-        primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
-        closeRequested = closeRequested,
-        onOpened = onOpened,
-        inPlace = true,
-    ) { moved, close ->
-        SegmentedListItem(
-            onClick = { if (moved) close() else onOpen() },
-            // While swiped, the tag is rounded all round, as a swiped note is.
-            shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
-            colors = noteListItemColors(),
-            leadingContent = { Icon(painterResource(Res.drawable.ic_label), contentDescription = null) },
-            supportingContent = where?.let { { Text(it) } },
-            trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
-            modifier =
-                Modifier.fillMaxWidth().semantics {
-                    contentDescription = description
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(rename) {
-                                onRename()
-                                true
-                            },
-                            CustomAccessibilityAction(delete) {
-                                onDelete()
-                                true
-                            },
-                        )
-                },
-        ) {
-            Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val menu =
+        listOf(
+            RightClickItem(rename, Res.drawable.ic_edit, onRename),
+            RightClickItem(delete, Res.drawable.ic_delete, onDelete),
+        )
+    RightClickMenu(menu) {
+        SwipeToReveal(
+            actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
+            primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
+            closeRequested = closeRequested,
+            onOpened = onOpened,
+            inPlace = true,
+        ) { moved, close ->
+            SegmentedListItem(
+                onClick = { if (moved) close() else onOpen() },
+                // While swiped, the tag is rounded all round, as a swiped note is.
+                shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
+                colors = noteListItemColors(),
+                leadingContent = { Icon(painterResource(Res.drawable.ic_label), contentDescription = null) },
+                supportingContent = where?.let { { Text(it) } },
+                trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
+                modifier =
+                    Modifier.fillMaxWidth().semantics {
+                        contentDescription = description
+                        customActions =
+                            listOf(
+                                CustomAccessibilityAction(rename) {
+                                    onRename()
+                                    true
+                                },
+                                CustomAccessibilityAction(delete) {
+                                    onDelete()
+                                    true
+                                },
+                            )
+                    },
+            ) {
+                Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

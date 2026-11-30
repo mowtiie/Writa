@@ -1,0 +1,87 @@
+package com.mowtiie.writa.core.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+
+/** One entry of a [RightClickMenu]. */
+class RightClickItem(
+    val label: String,
+    val icon: DrawableResource? = null,
+    val onClick: () -> Unit,
+)
+
+/**
+ * [content] with a menu of [items] that a right-click opens where the pointer is (the desktop's). Choosing an item, a
+ * click outside or Esc closes it. Where the desktop's keyboard and mouse conventions don't apply (the phone has no
+ * [LocalShortcuts]), this is just [content], unchanged: there the same actions are on the swipe and the long press.
+ */
+@Composable
+fun RightClickMenu(
+    items: List<RightClickItem>,
+    content: @Composable () -> Unit,
+) {
+    if (LocalShortcuts.current == null) {
+        content()
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    var at by remember { mutableStateOf(Offset.Zero) }
+    var height by remember { mutableIntStateOf(0) }
+    val current by rememberUpdatedState(items)
+    Box(
+        Modifier
+            .onSizeChanged { height = it.height }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed &&
+                            current.isNotEmpty()
+                        ) {
+                            at = event.changes.first().position
+                            open = true
+                            // Not a press on the content: a right-click is not a click or the start of a long press.
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            },
+    ) {
+        content()
+        // The menu is placed below its anchor; moved up by the anchor's height, it opens at the pointer.
+        val offset = with(LocalDensity.current) { DpOffset(at.x.toDp(), (at.y - height).toDp()) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, offset = offset) {
+            for (item in current) {
+                DropdownMenuItem(
+                    text = { Text(item.label) },
+                    leadingIcon = item.icon?.let { icon -> { Icon(painterResource(icon), contentDescription = null) } },
+                    onClick = {
+                        open = false
+                        item.onClick()
+                    },
+                )
+            }
+        }
+    }
+}

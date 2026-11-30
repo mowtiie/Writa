@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.RightClickItem
+import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
@@ -216,43 +218,46 @@ internal fun NoteCollection(
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val actions = actionsFor(listOf(note))
                     val clickKeys = rememberClickKeys()
-                    NoteListItem(
-                        note = note,
-                        dates = dates,
-                        shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
-                        onClick = {
-                            when (val how = clickKeys?.take()) {
-                                ClickSelect.Toggle, ClickSelect.Range -> {
-                                    select(note, how)
-                                }
+                    val menu = actions.map { action -> RightClickItem(action.label, action.icon) { request(action) } }
+                    RightClickMenu(menu) {
+                        NoteListItem(
+                            note = note,
+                            dates = dates,
+                            shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
+                            onClick = {
+                                when (val how = clickKeys?.take()) {
+                                    ClickSelect.Toggle, ClickSelect.Range -> {
+                                        select(note, how)
+                                    }
 
-                                else -> {
-                                    if (selecting ||
-                                        onOpen == null
-                                    ) {
-                                        select(note, ClickSelect.Toggle)
-                                    } else {
-                                        onOpen(note)
+                                    else -> {
+                                        if (selecting ||
+                                            onOpen == null
+                                        ) {
+                                            select(note, ClickSelect.Toggle)
+                                        } else {
+                                            onOpen(note)
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        onLongClick = { select(note, ClickSelect.Toggle) },
-                        onLongClickLabel = stringResource(Res.string.notes_select),
-                        selected = if (selecting) note.id in selection else null,
-                        modifier =
-                            Modifier
-                                .then(clickKeys?.modifier() ?: Modifier)
-                                .semantics {
-                                    customActions =
-                                        actions.map { action ->
-                                            CustomAccessibilityAction(action.label) {
-                                                request(action)
-                                                true
+                            },
+                            onLongClick = { select(note, ClickSelect.Toggle) },
+                            onLongClickLabel = stringResource(Res.string.notes_select),
+                            selected = if (selecting) note.id in selection else null,
+                            modifier =
+                                Modifier
+                                    .then(clickKeys?.modifier() ?: Modifier)
+                                    .semantics {
+                                        customActions =
+                                            actions.map { action ->
+                                                CustomAccessibilityAction(action.label) {
+                                                    request(action)
+                                                    true
+                                                }
                                             }
-                                        }
-                                },
-                    )
+                                    },
+                        )
+                    }
                 }
             }
             if (isLoaded && notes.isEmpty()) EmptyLabel(emptyText)

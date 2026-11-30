@@ -92,6 +92,8 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.RightClickItem
+import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -842,85 +844,98 @@ private fun SwipeableNote(
     val discard = stringResource(Res.string.notes_action_discard)
     val failed = note.syncState == SyncState.Failed
     val selecting = selected != null
+    val menu =
+        buildList {
+            val pinIcon = if (note.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline
+            add(RightClickItem(pin, pinIcon) { actions.onSetPinned(note.id, !note.pinned) })
+            add(RightClickItem(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) })
+            add(RightClickItem(trash, Res.drawable.ic_delete) { actions.onSwipeDelete(note.id) })
+            if (failed) {
+                add(RightClickItem(retry) { actions.onRetryFailed(note.id) })
+                add(RightClickItem(discard) { confirmDiscard = true })
+            }
+        }
 
-    SwipeToReveal(
-        actions =
-            listOf(
-                RevealAction(pin, Res.drawable.ic_pin) { actions.onSetPinned(note.id, !note.pinned) },
-                RevealAction(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) },
-            ),
-        // A full swipe, or the filled button, moves the note to the trash with an Undo, as the swipe always did.
-        primary = RevealAction(trash, Res.drawable.ic_delete) { actions.onSwipeDelete(note.id) },
-        closeRequested = closeRequested,
-        onOpened = onOpened,
-        enabled = !selecting,
-    ) { moved, close ->
-        NoteListItem(
-            note = note,
-            dates = dates,
-            // While swiped, the note is rounded all round, as Material's swipe-to-reveal shows it.
-            shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
-            onClick = {
-                when (clickKeys?.take()) {
-                    ClickSelect.Toggle -> return@NoteListItem actions.onToggleSelected(item.key)
-                    ClickSelect.Range -> return@NoteListItem actions.onSelectRange(item.key)
-                    else -> Unit
-                }
-                when {
-                    selecting -> actions.onToggleSelected(item.key)
+    RightClickMenu(menu) {
+        SwipeToReveal(
+            actions =
+                listOf(
+                    RevealAction(pin, Res.drawable.ic_pin) { actions.onSetPinned(note.id, !note.pinned) },
+                    RevealAction(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) },
+                ),
+            // A full swipe, or the filled button, moves the note to the trash with an Undo, as the swipe always did.
+            primary = RevealAction(trash, Res.drawable.ic_delete) { actions.onSwipeDelete(note.id) },
+            closeRequested = closeRequested,
+            onOpened = onOpened,
+            enabled = !selecting,
+        ) { moved, close ->
+            NoteListItem(
+                note = note,
+                dates = dates,
+                // While swiped, the note is rounded all round, as Material's swipe-to-reveal shows it.
+                shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
+                onClick = {
+                    when (clickKeys?.take()) {
+                        ClickSelect.Toggle -> return@NoteListItem actions.onToggleSelected(item.key)
+                        ClickSelect.Range -> return@NoteListItem actions.onSelectRange(item.key)
+                        else -> Unit
+                    }
+                    when {
+                        selecting -> actions.onToggleSelected(item.key)
 
-                    // A tap on a swiped-open note closes it rather than opening the note.
-                    moved -> close()
+                        // A tap on a swiped-open note closes it rather than opening the note.
+                        moved -> close()
 
-                    else -> navigation.onOpenNote(note.id)
-                }
-            },
-            onLongClick = { actions.onToggleSelected(item.key) },
-            onLongClickLabel = stringResource(Res.string.notes_select),
-            selected = selected,
-            // The Pinned heading already says it.
-            showPinned = false,
-            modifier =
-                Modifier
-                    .then(clickKeys?.modifier() ?: Modifier)
-                    .semantics {
-                        customActions =
-                            buildList {
-                                add(
-                                    CustomAccessibilityAction(trash) {
-                                        actions.onSwipeDelete(note.id)
-                                        true
-                                    },
-                                )
-                                add(
-                                    CustomAccessibilityAction(pin) {
-                                        actions.onSetPinned(note.id, !note.pinned)
-                                        true
-                                    },
-                                )
-                                add(
-                                    CustomAccessibilityAction(archive) {
-                                        actions.onArchive(note.id)
-                                        true
-                                    },
-                                )
-                                if (failed) {
+                        else -> navigation.onOpenNote(note.id)
+                    }
+                },
+                onLongClick = { actions.onToggleSelected(item.key) },
+                onLongClickLabel = stringResource(Res.string.notes_select),
+                selected = selected,
+                // The Pinned heading already says it.
+                showPinned = false,
+                modifier =
+                    Modifier
+                        .then(clickKeys?.modifier() ?: Modifier)
+                        .semantics {
+                            customActions =
+                                buildList {
                                     add(
-                                        CustomAccessibilityAction(retry) {
-                                            actions.onRetryFailed(note.id)
+                                        CustomAccessibilityAction(trash) {
+                                            actions.onSwipeDelete(note.id)
                                             true
                                         },
                                     )
                                     add(
-                                        CustomAccessibilityAction(discard) {
-                                            confirmDiscard = true
+                                        CustomAccessibilityAction(pin) {
+                                            actions.onSetPinned(note.id, !note.pinned)
                                             true
                                         },
                                     )
+                                    add(
+                                        CustomAccessibilityAction(archive) {
+                                            actions.onArchive(note.id)
+                                            true
+                                        },
+                                    )
+                                    if (failed) {
+                                        add(
+                                            CustomAccessibilityAction(retry) {
+                                                actions.onRetryFailed(note.id)
+                                                true
+                                            },
+                                        )
+                                        add(
+                                            CustomAccessibilityAction(discard) {
+                                                confirmDiscard = true
+                                                true
+                                            },
+                                        )
+                                    }
                                 }
-                            }
-                    },
-        )
+                        },
+            )
+        }
     }
 
     if (confirmDiscard) {
