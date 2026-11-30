@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -413,10 +414,7 @@ fun NotesScreen(
 
 // ---------------------------- the bars ----------------------------
 
-/**
- * The desktop's list header (frames 01, 05a, 06): the title and sort (New note is in the rail), then a search field
- * that is always there, with its shortcut, and opens the search when clicked (as Ctrl+F does).
- */
+/** The desktop's header over the notes list, or a tag view's (with ← back to the Tags screen). */
 @Composable
 private fun DesktopNotesHeader(
     /** The tag view's title, or null for "Notes". */
@@ -425,11 +423,9 @@ private fun DesktopNotesHeader(
     onSort: () -> Unit,
     navigation: NotesNavigation,
 ) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-        ) {
+    DesktopListHeader(
+        title = title ?: stringResource(Res.string.notes_title),
+        navigationIcon = {
             if (title != null) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
@@ -438,14 +434,37 @@ private fun DesktopNotesHeader(
             } else {
                 DrawerButton(navigation.onOpenDrawer)
             }
-            TopBarTitle(
-                title ?: stringResource(Res.string.notes_title),
-                Modifier.weight(1f).padding(start = 12.dp),
-            )
+        },
+        onSearch = onSearch,
+        onSort = onSort,
+    )
+}
+
+/**
+ * The desktop's header over a list of notes (frames 01, 05a, 06; Notes, Archive, Trash): the title, sort and the
+ * list's own [actions] (New note is in the rail), then a search field that is always there, with its shortcut, and
+ * opens the search when clicked (as Ctrl+F does).
+ */
+@Composable
+internal fun DesktopListHeader(
+    title: String,
+    navigationIcon: @Composable () -> Unit,
+    onSearch: () -> Unit,
+    onSort: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+        ) {
+            navigationIcon()
+            TopBarTitle(title, Modifier.weight(1f).padding(start = 12.dp))
             val sort = stringResource(Res.string.notes_menu_sort)
             TooltipIconButton(label = sort, onClick = onSort, modifier = Modifier.padding(end = 4.dp)) {
                 Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
             }
+            actions()
         }
         val hint = stringResource(Res.string.notes_search_hint)
         Surface(
@@ -721,7 +740,7 @@ private fun bannerText(reason: RefreshFailure): StringResource =
     }
 
 @Composable
-private fun SortDialog(
+internal fun SortDialog(
     current: Sort,
     onSelected: (Sort) -> Unit,
     onDismiss: () -> Unit,
