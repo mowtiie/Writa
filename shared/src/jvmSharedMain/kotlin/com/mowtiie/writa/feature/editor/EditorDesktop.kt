@@ -27,7 +27,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -51,15 +52,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -68,14 +74,13 @@ import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.format
+import com.mowtiie.writa.core.ui.markdown.setHeading
 import com.mowtiie.writa.core.ui.menuItemEnd
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_add_tag
 import com.mowtiie.writa.shared.generated.resources.editor_format_bar
 import com.mowtiie.writa.shared.generated.resources.editor_format_more
-import com.mowtiie.writa.shared.generated.resources.editor_heading_level
-import com.mowtiie.writa.shared.generated.resources.editor_heading_none
 import com.mowtiie.writa.shared.generated.resources.editor_menu_save
 import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_redo
@@ -85,11 +90,16 @@ import com.mowtiie.writa.shared.generated.resources.editor_status_markdown
 import com.mowtiie.writa.shared.generated.resources.editor_status_plain
 import com.mowtiie.writa.shared.generated.resources.editor_status_shortcuts
 import com.mowtiie.writa.shared.generated.resources.editor_status_words
+import com.mowtiie.writa.shared.generated.resources.editor_style_heading
+import com.mowtiie.writa.shared.generated.resources.editor_style_normal
+import com.mowtiie.writa.shared.generated.resources.editor_text_style
 import com.mowtiie.writa.shared.generated.resources.editor_undo
 import com.mowtiie.writa.shared.generated.resources.editor_view
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_drop_down
+import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
-import com.mowtiie.writa.shared.generated.resources.ic_format_heading
+import com.mowtiie.writa.shared.generated.resources.ic_format_paragraph
 import com.mowtiie.writa.shared.generated.resources.ic_more_horiz
 import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_redo
@@ -363,23 +373,43 @@ private class BarItem(
     /** The key that does the same, shown in the tooltip and the menu ("Ctrl+B"). */
     val shortcut: String? = null,
     val enabled: Boolean = true,
-    /** Shown in the accent colour (a heading line). */
-    val active: Boolean = false,
-    /** What the button's state is, for screen readers (the heading's level). */
-    val state: String? = null,
+    /** On or off for a toggle (bold, a list), lit while on; null for a plain button. */
+    val checked: Boolean? = null,
     val onClick: () -> Unit,
 )
 
+/** A group of the bar: its buttons, or [content] of [width] drawn instead (the Text style menu); [items] in ⋯. */
+private class BarGroup(
+    val items: List<BarItem>,
+    val width: Dp = BarButtonSize * items.size,
+    val content: (@Composable () -> Unit)? = null,
+)
+
 private val BarButtonSize = 36.dp
+private val StyleMenuWidth = 136.dp
 
 /** A divider between groups: 1dp with 4dp either side (as [ToolbarDivider]). */
 private val BarDividerWidth = 9.dp
 
+/** The formatting that turns on and off, and lights up while on. */
+internal val FormatToggles =
+    setOf(
+        FormatAction.Bold,
+        FormatAction.Italic,
+        FormatAction.Strikethrough,
+        FormatAction.Code,
+        FormatAction.BulletList,
+        FormatAction.NumberedList,
+        FormatAction.Checklist,
+        FormatAction.Quote,
+    )
+
 /**
- * The desktop's formatting, docked under the editor's bar while the text can be edited: undo and redo | heading |
- * bold, italic, strikethrough | lists and their nesting | quote, code, link. Each button has a tooltip with its name and
- * key, works on the text's selection (kept while the title has the focus) and hands the focus back to the text. When
- * the window is too narrow, the groups that don't fit move, in order, into a ⋯ menu at the end.
+ * The desktop's formatting, docked under the editor's bar while the text can be edited: undo and redo | text style |
+ * bold, italic, strikethrough | lists and their nesting | quote, code, link. Toggles are lit while the selection has
+ * them. Each button has a tooltip with its name and key, works on the text's selection (kept while the title has the
+ * focus) and hands the focus back to the text. When the window is too narrow, the groups that don't fit move, in
+ * order, into a ⋯ menu at the end.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -391,6 +421,11 @@ internal fun DesktopFormatBar(
     val headingLevel by remember(content) {
         derivedStateOf { MarkdownFormatting.headingLevel(content.text, content.selection.start) }
     }
+    val active by remember(content) {
+        derivedStateOf {
+            MarkdownFormatting.activeStyles(content.text, content.selection.start, content.selection.end)
+        }
+    }
     val canIndent by remember(content) {
         derivedStateOf { MarkdownFormatting.canIndent(content.text, content.selection.start, content.selection.end) }
     }
@@ -401,56 +436,70 @@ internal fun DesktopFormatBar(
         content.format(action)
         contentFocus.requestFocus()
     }
+    val setStyle: (Int) -> Unit = { level ->
+        content.setHeading(level)
+        contentFocus.requestFocus()
+    }
 
     @Composable
     fun item(
         button: FormatButton,
         shortcut: String? = null,
         enabled: Boolean = true,
-    ) = BarItem(stringResource(button.label), button.icon, shortcut, enabled) { format(button.action) }
+    ) = BarItem(
+        label = stringResource(button.label),
+        icon = button.icon,
+        shortcut = shortcut,
+        enabled = enabled,
+        checked = if (button.action in FormatToggles) button.action in active else null,
+    ) { format(button.action) }
 
-    val headingState =
-        if (headingLevel == 0) {
-            stringResource(Res.string.editor_heading_none)
-        } else {
-            stringResource(Res.string.editor_heading_level, headingLevel)
+    val styles =
+        TextStyles.map { level ->
+            BarItem(styleName(level), styleIcon(level), checked = level == headingLevel) { setStyle(level) }
         }
     val groups =
         listOf(
-            listOf(
-                BarItem(stringResource(Res.string.editor_undo), Res.drawable.ic_undo, "Ctrl+Z", history.canUndo) {
-                    history.undo()
-                    contentFocus.requestFocus()
-                },
-                BarItem(stringResource(Res.string.editor_redo), Res.drawable.ic_redo, "Ctrl+Shift+Z", history.canRedo) {
-                    history.redo()
-                    contentFocus.requestFocus()
-                },
+            BarGroup(
+                listOf(
+                    BarItem(stringResource(Res.string.editor_undo), Res.drawable.ic_undo, "Ctrl+Z", history.canUndo) {
+                        history.undo()
+                        contentFocus.requestFocus()
+                    },
+                    BarItem(
+                        stringResource(Res.string.editor_redo),
+                        Res.drawable.ic_redo,
+                        "Ctrl+Shift+Z",
+                        history.canRedo,
+                    ) {
+                        history.redo()
+                        contentFocus.requestFocus()
+                    },
+                ),
             ),
-            listOf(
-                BarItem(
-                    label = stringResource(FormatButton.Heading.label),
-                    icon = headingIcons.getOrElse(headingLevel) { Res.drawable.ic_format_heading },
-                    active = headingLevel != 0,
-                    state = headingState,
-                ) { format(FormatAction.Heading) },
+            BarGroup(styles, StyleMenuWidth) { TextStyleMenu(headingLevel, setStyle) },
+            BarGroup(
+                listOf(
+                    item(FormatButton.Bold, "Ctrl+B"),
+                    item(FormatButton.Italic, "Ctrl+I"),
+                    item(FormatButton.Strikethrough),
+                ),
             ),
-            listOf(
-                item(FormatButton.Bold, "Ctrl+B"),
-                item(FormatButton.Italic, "Ctrl+I"),
-                item(FormatButton.Strikethrough),
+            BarGroup(
+                listOf(
+                    item(FormatButton.BulletList),
+                    item(FormatButton.NumberedList),
+                    item(FormatButton.Checklist),
+                    item(FormatButton.Outdent, enabled = canOutdent),
+                    item(FormatButton.Indent, enabled = canIndent),
+                ),
             ),
-            listOf(
-                item(FormatButton.BulletList),
-                item(FormatButton.NumberedList),
-                item(FormatButton.Checklist),
-                item(FormatButton.Outdent, enabled = canOutdent),
-                item(FormatButton.Indent, enabled = canIndent),
-            ),
-            listOf(
-                item(FormatButton.Quote),
-                item(FormatButton.Code),
-                item(FormatButton.Link, "Ctrl+K"),
+            BarGroup(
+                listOf(
+                    item(FormatButton.Quote),
+                    item(FormatButton.Code),
+                    item(FormatButton.Link, "Ctrl+K"),
+                ),
             ),
         )
     val barLabel = stringResource(Res.string.editor_format_bar)
@@ -466,15 +515,16 @@ internal fun DesktopFormatBar(
                         contentDescription = barLabel
                     },
             ) {
-                val shown = groupsThatFit(groups.map { it.size }, maxWidth)
+                val shown = groupsThatFit(groups.map { it.width }, maxWidth)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     for ((index, group) in groups.take(shown).withIndex()) {
                         if (index > 0) ToolbarDivider()
-                        for (item in group) BarButton(item)
+                        val custom = group.content
+                        if (custom != null) custom() else for (item in group.items) BarButton(item)
                     }
                     if (shown < groups.size) {
                         if (shown > 0) ToolbarDivider()
-                        OverflowButton(groups.drop(shown))
+                        OverflowButton(groups.drop(shown).map { it.items })
                     }
                 }
             }
@@ -484,16 +534,108 @@ internal fun DesktopFormatBar(
 }
 
 /** How many groups, from the start, fit in [width] with dividers between them, leaving room for ⋯ when not all do. */
-internal fun groupsThatFit(
-    sizes: List<Int>,
+private fun groupsThatFit(
+    widths: List<Dp>,
     width: Dp,
 ): Int {
     fun widthOf(count: Int): Dp =
-        if (count == 0) 0.dp else BarButtonSize * sizes.take(count).sum() + BarDividerWidth * (count - 1)
-    if (widthOf(sizes.size) <= width) return sizes.size
+        widths.take(count).fold(0.dp) { sum, it -> sum + it } + BarDividerWidth * (count - 1).coerceAtLeast(0)
+    if (widthOf(widths.size) <= width) return widths.size
     val room = width - BarButtonSize - BarDividerWidth
-    return (sizes.size - 1 downTo 0).first { widthOf(it) <= room }
+    return (widths.size - 1 downTo 0).first { widthOf(it) <= room }
 }
+
+/** The Text style menu's choices: normal text, then headings 1 to 3 (deeper ones are typed by hand). */
+private val TextStyles = 0..3
+
+@Composable
+private fun styleName(level: Int): String =
+    if (level == 0) {
+        stringResource(Res.string.editor_style_normal)
+    } else {
+        stringResource(Res.string.editor_style_heading, level)
+    }
+
+private fun styleIcon(level: Int) = if (level == 0) Res.drawable.ic_format_paragraph else headingIcons[level]
+
+/**
+ * The line's text style as a dropdown: "Normal text" or "Heading 2" (up to 6, as typed), and a menu of normal text and
+ * headings 1 to 3, each in its own size, the current one ticked.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TextStyleMenu(
+    level: Int,
+    onPick: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(Res.string.editor_text_style)
+    val current = styleName(level)
+    Box {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState(),
+        ) {
+            Surface(
+                onClick = { open = true },
+                shape = MaterialTheme.shapes.small,
+                color = Color.Transparent,
+                modifier =
+                    Modifier.size(StyleMenuWidth, BarButtonSize).semantics(mergeDescendants = true) {
+                        contentDescription = label
+                        stateDescription = current
+                        role = Role.DropdownList
+                    },
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 10.dp, end = 4.dp),
+                ) {
+                    Text(
+                        current,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                    )
+                    Icon(painterResource(Res.drawable.ic_arrow_drop_down), contentDescription = null)
+                }
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (choice in TextStyles) {
+                DropdownMenuItem(
+                    text = { Text(styleName(choice), style = styleTypography(choice)) },
+                    trailingIcon = if (choice == level) menuItemEnd(Res.drawable.ic_check) else null,
+                    onClick = {
+                        open = false
+                        onPick(choice)
+                    },
+                    modifier = Modifier.semantics { selected = choice == level },
+                )
+            }
+        }
+    }
+}
+
+/** Each style's name in the menu, set in about the size the preview gives it. */
+@Composable
+private fun styleTypography(level: Int): TextStyle =
+    when (level) {
+        1 -> MaterialTheme.typography.titleLarge
+        2 -> MaterialTheme.typography.titleMedium
+        3 -> MaterialTheme.typography.titleSmall
+        else -> MaterialTheme.typography.bodyLarge
+    }
+
+/** The colours of a lit toggle, on the desktop's bar and the phone's toolbar. */
+@Composable
+internal fun formatToggleColors() =
+    IconButtonDefaults.iconToggleButtonColors(
+        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -503,19 +645,25 @@ private fun BarButton(item: BarItem) {
         tooltip = { PlainTooltip { Text(item.shortcut?.let { "${item.label} ($it)" } ?: item.label) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(
-            onClick = item.onClick,
-            enabled = item.enabled,
-            modifier =
-                Modifier.size(BarButtonSize).semantics {
-                    item.state?.let { stateDescription = it }
-                },
-        ) {
-            Icon(
-                painterResource(item.icon),
-                contentDescription = item.label,
-                tint = if (item.active) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                modifier = Modifier.size(20.dp),
+        val icon: @Composable () -> Unit = {
+            Icon(painterResource(item.icon), contentDescription = item.label, modifier = Modifier.size(20.dp))
+        }
+        val checked = item.checked
+        if (checked != null) {
+            IconToggleButton(
+                checked = checked,
+                onCheckedChange = { item.onClick() },
+                enabled = item.enabled,
+                colors = formatToggleColors(),
+                modifier = Modifier.size(BarButtonSize),
+                content = icon,
+            )
+        } else {
+            IconButton(
+                onClick = item.onClick,
+                enabled = item.enabled,
+                modifier = Modifier.size(BarButtonSize),
+                content = icon,
             )
         }
     }
@@ -531,14 +679,21 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
             for ((index, group) in groups.withIndex()) {
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 for (item in group) {
+                    val on = item.checked == true
                     DropdownMenuItem(
-                        text = { Text(item.label) },
+                        text = {
+                            Text(
+                                item.label,
+                                color = if (on) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                            )
+                        },
                         trailingIcon = menuItemEnd(item.icon, item.shortcut),
                         enabled = item.enabled,
                         onClick = {
                             open = false
                             item.onClick()
                         },
+                        modifier = Modifier.semantics { if (item.checked != null) selected = on },
                     )
                 }
             }

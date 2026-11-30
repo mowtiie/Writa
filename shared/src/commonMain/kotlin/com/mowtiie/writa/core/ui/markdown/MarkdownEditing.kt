@@ -59,6 +59,24 @@ object MarkdownFormatting {
 
     /** The Heading button cycles through levels 1 to this; deeper ones are typed by hand. */
     private const val MAX_CYCLED_HEADING = 3
+    private const val MAX_HEADING = 6
+
+    private val inlineMarkers =
+        listOf(
+            FormatAction.Bold to BOLD,
+            FormatAction.Italic to ITALIC,
+            FormatAction.Strikethrough to STRIKETHROUGH,
+            FormatAction.Code to CODE,
+        )
+
+    private val linePatterns by lazy {
+        listOf(
+            FormatAction.BulletList to bullet,
+            FormatAction.NumberedList to numbered,
+            FormatAction.Checklist to checklistItem,
+            FormatAction.Quote to quote,
+        )
+    }
 
     /** A whole numbered item line: its indentation, number and delimiter. */
     private val numberedItem = Regex("^([ \t]*)(\\d{1,9})([.)])[ \t]+")
@@ -133,6 +151,49 @@ object MarkdownFormatting {
                 toggleLines(text, start, end, existing = quote, replaces = null, blank = ">") { "> " }
             }
         }
+    }
+
+    /**
+     * The toggles that are on where the selection is, as the toolbar lights them: bold, italic, strikethrough and code
+     * when the selection is inside their markers on one line (as a click would take them off); a list, checklist or
+     * quote when every non-blank touched line is one.
+     */
+    fun activeStyles(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+    ): Set<FormatAction> {
+        val start = minOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val end = maxOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val lines = touchedLines(text, start, end).filter { it.isNotBlank() }
+        return buildSet {
+            for ((action, marker) in inlineMarkers) {
+                if (wrappedRange(text, start, end, marker) != null || spanAround(text, start, end, marker) != null) {
+                    add(action)
+                }
+            }
+            if (lines.isNotEmpty()) {
+                for ((action, pattern) in linePatterns) {
+                    if (lines.all { pattern.find(body(it)) != null }) add(action)
+                }
+            }
+        }
+    }
+
+    /**
+     * Makes every touched line a heading of [level] (1 to 6), or plain text (0), whatever it was: the Text style
+     * menu's choice. Blank lines in a selection of several stay blank.
+     */
+    fun setHeading(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+        level: Int,
+    ): TextEdit {
+        val start = minOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val end = maxOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val marker = if (level <= 0) "" else "#".repeat(level.coerceAtMost(MAX_HEADING)) + " "
+        return toggleLines(text, start, end, existing = never, replaces = heading) { marker }
     }
 
     /** Whether Indent would do anything: the selection touches a list item. */
@@ -340,22 +401,86 @@ object MarkdownFormatting {
         var end = selectionEnd
         while (start < end && text[start].isWhitespace()) start++
         while (end > start && text[end - 1].isWhitespace()) end--
+        if (start != end && wrappedRange(text, start, end, marker) != null) {
+            val inner = text.subSequence(start, end).toString()
+            val before = start - marker.length
+            return TextEdit(before, end + marker.length, inner, before, before + inner.length)
+        }
+        // Inside a pair of markers on the line (a cursor in bold text): the pair goes, the text stays where it was.
+        spanAround(text, selectionStart, selectionEnd, marker)?.let { inner ->
+            val open = inner.first - marker.length
+            return TextEdit(
+                open,
+                inner.last + 1 + marker.length,
+                text.subSequence(inner.first, inner.last + 1).toString(),
+                selectionStart - marker.length,
+                selectionEnd - marker.length,
+            )
+        }
         if (start == end) {
             return TextEdit(selectionStart, selectionEnd, marker + marker, selectionStart + marker.length)
         }
+        val inner = text.subSequence(start, end).toString()
+        return TextEdit(start, end, marker + inner + marker, start + marker.length, end + marker.length)
+    }
+
+    /** The trimmed selection [start] until [end], when [marker] sits right before and right after it. */
+    private fun wrappedRange(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+        marker: String,
+    ): IntRange? {
+        var start = selectionStart
+        var end = selectionEnd
+        while (start < end && text[start].isWhitespace()) start++
+        while (end > start && text[end - 1].isWhitespace()) end--
+        if (start == end) return null
         val before = start - marker.length
         val after = end + marker.length
         val wrapped =
             before >= 0 && after <= text.length &&
                 text.regionMatches(before, marker, 0, marker.length) &&
                 text.regionMatches(end, marker, 0, marker.length)
-        if (wrapped) {
-            val inner = text.subSequence(start, end).toString()
-            return TextEdit(before, after, inner, before, before + inner.length)
-        }
-        val inner = text.subSequence(start, end).toString()
-        return TextEdit(start, end, marker + inner + marker, start + marker.length, end + marker.length)
+        return if (wrapped) start until end else null
     }
+
+    /**
+     * The text between a pair of [marker]s on the selection's line that holds the whole selection (the markers' own
+     * places don't count), or null. Markers pair up from the line's start; an underscore inside a word (snake_case) is
+     * no marker. The range may be empty (a cursor between two markers just added).
+     */
+    private fun spanAround(
+        text: CharSequence,
+        selectionStart: Int,
+        selectionEnd: Int,
+        marker: String,
+    ): IntRange? {
+        val start = minOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val end = maxOf(selectionStart, selectionEnd).coerceIn(0, text.length)
+        val lineEnd = lineEnd(text, start)
+        if (end > lineEnd) return null
+        var from = lineStart(text, start)
+        var open = -1
+        while (true) {
+            val at = text.indexOf(marker, from)
+            if (at < 0 || at + marker.length > lineEnd) return null
+            from = at + marker.length
+            if (marker == ITALIC && inWord(text, at)) continue
+            if (open < 0) {
+                open = at
+                continue
+            }
+            val innerStart = open + marker.length
+            if (start >= innerStart && end <= at) return innerStart until at
+            open = -1
+        }
+    }
+
+    private fun inWord(
+        text: CharSequence,
+        at: Int,
+    ) = at > 0 && at + 1 < text.length && text[at - 1].isLetterOrDigit() && text[at + 1].isLetterOrDigit()
 
     private fun fence(
         text: CharSequence,

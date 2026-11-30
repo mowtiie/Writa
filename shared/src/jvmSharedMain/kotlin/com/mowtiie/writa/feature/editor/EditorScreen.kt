@@ -45,6 +45,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -733,6 +734,11 @@ internal fun WritePage(
                     MarkdownFormatting.canOutdent(content.text, content.selection.start, content.selection.end)
                 }
             }
+            val active by remember(content) {
+                derivedStateOf {
+                    MarkdownFormatting.activeStyles(content.text, content.selection.start, content.selection.end)
+                }
+            }
             FormatToolbar(
                 modifier = Modifier.onFocusChanged { toolbarFocused = it.hasFocus },
                 onAction = { action ->
@@ -754,6 +760,7 @@ internal fun WritePage(
                         else -> true
                     }
                 },
+                checked = { button -> if (button.action in FormatToggles) button.action in active else null },
             )
         }
     }
@@ -871,13 +878,14 @@ private fun TagLine(
 /**
  * Formatting for the content field. Each button works on the content's selection, even while another field has focus.
  * [fixed] stays in place at the start (for undo and redo); the formatting buttons scroll beside it, in groups with a
- * divider between them.
+ * divider between them. A toggle ([checked] not null) is lit while the selection has it.
  */
 @Composable
 private fun FormatToolbar(
     onAction: (FormatAction) -> Unit,
     headingLevel: Int = 0,
     enabled: (FormatButton) -> Boolean = { true },
+    checked: (FormatButton) -> Boolean? = { null },
     fixed: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -908,8 +916,24 @@ private fun FormatToolbar(
                         if (button == FormatButton.Heading) {
                             HeadingButton(headingLevel, onClick = { onAction(button.action) })
                         } else {
-                            IconButton(onClick = { onAction(button.action) }, enabled = enabled(button)) {
+                            val icon: @Composable () -> Unit = {
                                 Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+                            }
+                            val on = checked(button)
+                            if (on != null) {
+                                IconToggleButton(
+                                    checked = on,
+                                    onCheckedChange = { onAction(button.action) },
+                                    enabled = enabled(button),
+                                    colors = formatToggleColors(),
+                                    content = icon,
+                                )
+                            } else {
+                                IconButton(
+                                    onClick = { onAction(button.action) },
+                                    enabled = enabled(button),
+                                    content = icon,
+                                )
                             }
                         }
                     }

@@ -42,6 +42,13 @@ fun TextFieldState.format(action: FormatAction) {
     edit { apply(edit) }
 }
 
+/** Makes the selection's lines headings of [level], or plain text (0): the Text style menu. Unchanged lines add no step. */
+fun TextFieldState.setHeading(level: Int) {
+    val edit = MarkdownFormatting.setHeading(text, selection.start, selection.end, level)
+    if (text.subSequence(edit.start, edit.end).toString() == edit.replacement) return
+    edit { apply(edit) }
+}
+
 /**
  * Tab and Shift+Tab on a hardware keyboard indent and outdent the list items under the selection. Anywhere else the
  * keys keep their usual meaning, so keyboard users can still leave the field.

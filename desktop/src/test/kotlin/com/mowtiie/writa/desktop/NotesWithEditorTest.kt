@@ -4,11 +4,16 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -160,7 +165,7 @@ class NotesWithEditorTest {
             openNote("Holiday plans")
             // Shown before the text is touched, every group of it in a wide window.
             awaitDescription("Bold")
-            for (button in listOf("Undo", "Heading", "Strikethrough", "Numbered list", "Indent", "Quote", "Link")) {
+            for (button in listOf("Undo", "Text style", "Strikethrough", "Numbered list", "Indent", "Quote", "Link")) {
                 onNodeWithContentDescription(button).assertIsDisplayed()
             }
             assertEquals(0, onAllNodesWithContentDescription("More formatting").fetchSemanticsNodes().size)
@@ -213,6 +218,53 @@ class NotesWithEditorTest {
             }
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("****") }
         }
+
+    @Test
+    fun theTextStyleMenuMakesTheLineAHeadingAndShowsIt() =
+        app(width = 1400) {
+            openNote("Holiday plans")
+            onNodeWithContentDescription("Content").performClick()
+            onNodeWithContentDescription("Text style").assert(hasStateDescription("Normal text"))
+
+            onNodeWithContentDescription("Text style").performClick()
+            awaitText("Heading 2")
+            screenshot("editor-text-style")
+            onNodeWithText("Heading 2").performClick()
+
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "## Beach, then mountains" }
+            onNodeWithContentDescription("Text style").assert(hasStateDescription("Heading 2"))
+            onNodeWithContentDescription("Content").assertIsFocused()
+
+            onNodeWithContentDescription("Text style").performClick()
+            awaitText("Normal text")
+            onAllNodesWithText("Normal text").onLast().performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "Beach, then mountains" }
+        }
+
+    @Test
+    fun boldIsLitInBoldTextAndAClickThereTakesItOff() =
+        app(width = 1400) {
+            openNote("Holiday plans")
+            onNodeWithContentDescription("Content").performClick()
+            onNodeWithContentDescription("Bold").assertIsOff()
+
+            onNodeWithContentDescription("Bold").performClick() // a pair, the cursor between
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("****") }
+            onNodeWithContentDescription("Bold").assertIsOn()
+            onNodeWithContentDescription("Bulleted list").assertIsOff()
+            screenshot("editor-bold-lit")
+
+            onNodeWithContentDescription("Bold").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "Beach, then mountains" }
+            onNodeWithContentDescription("Bold").assertIsOff()
+
+            onNodeWithContentDescription("Bulleted list").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().startsWith("- ") }
+            onNodeWithContentDescription("Bulleted list").assertIsOn()
+        }
+
+    private fun hasStateDescription(text: String) =
+        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
 
     private fun ComposeUiTest.contentText(): String =
         onNodeWithContentDescription("Content")

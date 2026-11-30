@@ -407,6 +407,9 @@
     <string name="editor_format_link">Link</string>
     <string name="editor_format_more">More formatting</string>
     <string name="editor_format_bar">Formatting</string>
+    <string name="editor_text_style">Text style</string>
+    <string name="editor_style_normal">Normal text</string>
+    <string name="editor_style_heading">Heading %1$d</string>
     <string name="editor_preview_empty">Nothing to preview yet.</string>
     <string name="editor_menu_pin">Pin</string>
     <string name="editor_menu_unpin">Unpin</string>

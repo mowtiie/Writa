@@ -67,6 +67,88 @@ class MarkdownEditingTest {
     }
 
     @Test
+    fun aCursorInsideBoldTextTakesTheBoldOff() {
+        assertEquals("Buy mi|lk now", format(FormatAction.Bold, "Buy **mi|lk** now"))
+        assertEquals("Buy «mi»lk now", format(FormatAction.Bold, "Buy **«mi»lk** now"))
+        assertEquals("|", format(FormatAction.Bold, "**|**")) // pressed twice: back to nothing
+        assertEquals("**a** b **«c»** d", format(FormatAction.Bold, "**a** b «c» d"))
+        assertEquals("**a** b**|** c", format(FormatAction.Bold, "**a** b| c")) // between two pairs, not inside one
+    }
+
+    @Test
+    fun aCursorInsideItalicCodeOrStrikethroughTakesItOff() {
+        assertEquals("so| it", format(FormatAction.Italic, "_so|_ it"))
+        assertEquals("run ls| now", format(FormatAction.Code, "run `ls|` now"))
+        assertEquals("old| one", format(FormatAction.Strikethrough, "~~old|~~ one"))
+    }
+
+    @Test
+    fun underscoresInsideWordsAreNoItalicMarkers() {
+        assertEquals("my_long_|__name", format(FormatAction.Italic, "my_long|_name")) // adds, not takes off
+        assertEquals(emptySet(), styles("my_long|_name"))
+    }
+
+    // ---------------------------- active styles ----------------------------
+
+    private fun styles(marked: String): Set<FormatAction> {
+        val (text, start, end) = parse(marked)
+        return MarkdownFormatting.activeStyles(text, start, end)
+    }
+
+    @Test
+    fun inlineStylesAreOnInsideTheirMarkers() {
+        assertEquals(setOf(FormatAction.Bold), styles("Buy **mi|lk** now"))
+        assertEquals(setOf(FormatAction.Bold), styles("Buy **«milk»** now"))
+        assertEquals(setOf(FormatAction.Bold, FormatAction.Italic), styles("**_x|_**"))
+        assertEquals(setOf(FormatAction.Strikethrough), styles("~~«old»~~"))
+        assertEquals(setOf(FormatAction.Code), styles("run `l|s`"))
+        assertEquals(emptySet(), styles("Buy |**milk**"))
+        assertEquals(emptySet(), styles("Buy **milk**|"))
+        assertEquals(emptySet(), styles("**a** b| **c**"))
+    }
+
+    @Test
+    fun aSpanMustHoldTheWholeSelectionOnOneLine() {
+        assertEquals(emptySet(), styles("**a«b** c»"))
+        assertEquals(emptySet(), styles("**a«b**\n**c»d**"))
+    }
+
+    @Test
+    fun lineStylesAreOnWhenEveryTouchedLineHasThem() {
+        assertEquals(setOf(FormatAction.BulletList), styles("- a|"))
+        assertEquals(setOf(FormatAction.NumberedList), styles("1. «a\n\n2. b»"))
+        assertEquals(setOf(FormatAction.Checklist), styles("  - [x] do|ne"))
+        assertEquals(setOf(FormatAction.Quote), styles("> said|"))
+        assertEquals(emptySet(), styles("«- a\nb»"))
+        assertEquals(setOf(FormatAction.BulletList, FormatAction.Bold), styles("- **a|**"))
+    }
+
+    // ---------------------------- text style ----------------------------
+
+    private fun heading(
+        level: Int,
+        marked: String,
+    ): String {
+        val (text, start, end) = parse(marked)
+        val edit = MarkdownFormatting.setHeading(text, start, end, level)
+        return render(edit.applyTo(text), edit.selectionStart, edit.selectionEnd)
+    }
+
+    @Test
+    fun aTextStyleSetsTheLevelWhateverItWas() {
+        assertEquals("## Shop|ping", heading(2, "Shop|ping"))
+        assertEquals("## Shop|ping", heading(2, "# Shop|ping"))
+        assertEquals("# Shop|ping", heading(1, "##### Shop|ping"))
+        assertEquals("Shop|ping", heading(0, "### Shop|ping"))
+        assertEquals("Shop|ping", heading(0, "Shop|ping"))
+    }
+
+    @Test
+    fun aTextStyleCoversEveryTouchedLineAndSkipsBlankOnes() {
+        assertEquals("### «a\n\n### b»", heading(3, "«a\n\n## b»"))
+    }
+
+    @Test
     fun spacesAtTheEdgesOfTheSelectionStayOutsideTheMarkers() {
         assertEquals("Buy **«milk»** now", format(FormatAction.Bold, "Buy« milk »now"))
         assertEquals("Buy  **«milk»** now", format(FormatAction.Bold, "Buy « milk» now"))
