@@ -1,3 +1,6 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -24,6 +27,20 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+    }
+
+    // Both targets run on a JVM, so code that needs the JDK (javax.crypto, for one) is shared between them in
+    // jvmSharedMain / jvmSharedTest rather than written twice.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmShared") {
+                // By platform: withAndroidTarget() does not match the target of AGP's KMP library plugin.
+                withCompilations {
+                    it.target.platformType in setOf(KotlinPlatformType.jvm, KotlinPlatformType.androidJvm)
+                }
+            }
         }
     }
 }

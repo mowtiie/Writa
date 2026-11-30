@@ -1,12 +1,12 @@
 package com.mowtiie.writa.core.security
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
-import org.junit.Test
 import java.security.GeneralSecurityException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class AesGcmTest {
     private fun newKey(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
@@ -20,7 +20,7 @@ class AesGcmTest {
     fun decryptReturnsWhatWasEncrypted() {
         val blob = aesGcm.encrypt(aad, plaintext)
 
-        assertArrayEquals(plaintext, aesGcm.decrypt(aad, blob))
+        assertContentEquals(plaintext, aesGcm.decrypt(aad, blob))
     }
 
     @Test
@@ -35,7 +35,7 @@ class AesGcmTest {
     fun differentAssociatedDataIsRejected() {
         val blob = aesGcm.encrypt(aad, plaintext)
 
-        assertThrows(GeneralSecurityException::class.java) { aesGcm.decrypt("other".toByteArray(), blob) }
+        assertFailsWith<GeneralSecurityException> { aesGcm.decrypt("other".toByteArray(), blob) }
     }
 
     @Test
@@ -43,7 +43,7 @@ class AesGcmTest {
         val blob = aesGcm.encrypt(aad, plaintext)
         val other = newKey()
 
-        assertThrows(GeneralSecurityException::class.java) { AesGcm { other }.decrypt(aad, blob) }
+        assertFailsWith<GeneralSecurityException> { AesGcm { other }.decrypt(aad, blob) }
     }
 
     @Test
@@ -51,12 +51,12 @@ class AesGcmTest {
         val blob = aesGcm.encrypt(aad, plaintext)
         blob[blob.lastIndex] = (blob.last().toInt() xor 1).toByte()
 
-        assertThrows(GeneralSecurityException::class.java) { aesGcm.decrypt(aad, blob) }
+        assertFailsWith<GeneralSecurityException> { aesGcm.decrypt(aad, blob) }
     }
 
     @Test
     fun aTooShortBlobIsRejected() {
-        assertThrows(GeneralSecurityException::class.java) { aesGcm.decrypt(aad, ByteArray(12)) }
-        assertThrows(GeneralSecurityException::class.java) { aesGcm.decrypt(aad, ByteArray(0)) }
+        assertFailsWith<GeneralSecurityException> { aesGcm.decrypt(aad, ByteArray(12)) }
+        assertFailsWith<GeneralSecurityException> { aesGcm.decrypt(aad, ByteArray(0)) }
     }
 }
