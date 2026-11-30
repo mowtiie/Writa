@@ -34,7 +34,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -46,6 +45,7 @@ import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.error_field_required
 import com.mowtiie.writa.shared.generated.resources.error_key_invalid
@@ -136,7 +136,7 @@ fun SetupForm(
         Text(
             text = stringResource(Res.string.setup_title),
             style = MaterialTheme.typography.headlineSmall,
-            fontFamily = FontFamily.Serif,
+            fontFamily = LocalSerifFont.current,
             modifier = Modifier.padding(bottom = 24.dp).semantics { heading() },
         )
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalWideNavigationRail
@@ -18,18 +19,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
+import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.ic_menu
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -65,14 +70,18 @@ internal enum class RailMode {
 }
 
 private val ExpandedRailMinWidth = 1200.dp
+
+/** The label and count's width in the expanded rail, so the counts line up at the end. */
+private val ExpandedLabelWidth = 140.dp
 private val CollapsedRailMinWidth = 840.dp
 
 /**
  * The desktop's navigation rail, around every screen as [AppDrawer] is on the phone. [selected] is the top-level place
  * showing, or null on any other screen (the editor, sign-in), which then fills the window with no rail at all.
  *
- * At 840dp and wider the rail stays beside the top-level screens, and ☰ is hidden. Narrower, ☰ opens [modalState]'s
- * rail over the screen, which a pick, Esc or a click outside closes. [content] keeps its place in every case, so
+ * From 1200dp the rail stays beside the top-level screens, expanded with labels and counts. From 840dp it stays as
+ * icons with small labels under them, and ≡ at its top opens the expanded rail over the screen ([modalState]).
+ * Narrower, the screens' ☰ opens that rail. A pick, Esc or a click outside closes it. [content] keeps its place in every case, so
  * resizing the window keeps the screens and their state.
  */
 @Composable
@@ -98,7 +107,7 @@ internal fun AppRail(
                 },
             )
         }
-        LaunchedEffect(docked) { if (docked) modalState.snapTo(WideNavigationRailValue.Collapsed) }
+        LaunchedEffect(mode) { if (mode == RailMode.Expanded) modalState.snapTo(WideNavigationRailValue.Collapsed) }
         val scope = rememberCoroutineScope()
 
         Row(Modifier.fillMaxSize()) {
@@ -106,7 +115,12 @@ internal fun AppRail(
                 val expanded = mode == RailMode.Expanded
                 WideNavigationRail(
                     state = dockedState,
-                    header = if (expanded) ({ RailTitle() }) else null,
+                    header =
+                        if (expanded) {
+                            { RailTitle() }
+                        } else {
+                            { RailMenuButton { scope.launch { modalState.expand() } } }
+                        },
                 ) {
                     RailItems(selected, data, expanded, onSelect)
                 }
@@ -115,7 +129,7 @@ internal fun AppRail(
                 CompositionLocalProvider(LocalDrawerAlwaysShown provides docked, content = content)
             }
         }
-        if (!docked && selected != null) {
+        if (mode != RailMode.Expanded && selected != null) {
             ModalWideNavigationRail(
                 state = modalState,
                 hideOnCollapse = true,
@@ -130,12 +144,21 @@ internal fun AppRail(
     }
 }
 
+/** ≡ at the top of the medium window's rail: opens the expanded rail over the screen. */
+@Composable
+private fun RailMenuButton(onClick: () -> Unit) {
+    val label = stringResource(Res.string.drawer_open)
+    TooltipIconButton(label = label, onClick = onClick, modifier = Modifier.padding(start = 20.dp)) {
+        Icon(painterResource(Res.drawable.ic_menu), contentDescription = label)
+    }
+}
+
 @Composable
 private fun RailTitle() {
     Text(
         text = stringResource(Res.string.app_name),
         style = MaterialTheme.typography.titleLarge,
-        fontFamily = FontFamily.Serif,
+        fontFamily = LocalSerifFont.current,
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics { heading() },
     )
 }
@@ -149,27 +172,32 @@ private fun RailItems(
 ) {
     for (place in Place.entries) {
         val label = stringResource(place.label)
-        // As in the drawer, only the notes are counted; the count is read out with the label.
-        val count = data.noteCount.takeIf { place == Place.Notes && it > 0 }
+        // The count is read out with the label.
+        val count =
+            when (place) {
+                Place.Notes -> data.noteCount
+                Place.Archive -> data.archivedCount
+                Place.Trash -> data.trashedCount
+                Place.Tags -> data.tagCount
+                else -> 0
+            }.takeIf { it > 0 }
         val description =
             count?.let { pluralStringResource(Res.plurals.drawer_item_with_count, it, label, it) } ?: label
         WideNavigationRailItem(
             selected = place == selected,
             onClick = { onSelect(place) },
-            // Icons only in the collapsed rail, as decided for the desktop; the label is still read out.
             icon = { Icon(painterResource(place.icon), contentDescription = null) },
-            label =
-                if (railExpanded) {
-                    {
-                        Text(
-                            if (count != null) "$label  $count" else label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            // Expanded, the label with the count at its end; collapsed, a small label under the icon (frame 06).
+            label = {
+                if (railExpanded && count != null) {
+                    Row(Modifier.width(ExpandedLabelWidth), verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(count.toString(), style = MaterialTheme.typography.labelLarge)
                     }
                 } else {
-                    null
-                },
+                    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
             railExpanded = railExpanded,
             modifier = Modifier.semantics { contentDescription = description },
         )

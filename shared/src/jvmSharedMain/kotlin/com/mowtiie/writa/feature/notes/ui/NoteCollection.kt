@@ -47,10 +47,12 @@ import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_failed
 import com.mowtiie.writa.shared.generated.resources.notes_action_share
 import com.mowtiie.writa.shared.generated.resources.notes_copied
+import com.mowtiie.writa.shared.generated.resources.notes_menu_open
 import com.mowtiie.writa.shared.generated.resources.notes_select
 import com.mowtiie.writa.shared.generated.resources.notes_select_all
 import kotlinx.coroutines.launch
@@ -153,6 +155,7 @@ internal fun NoteCollection(
     OnShortcut(Shortcut.Close, enabled = selecting) { selection = emptySet() }
 
     val dates = remember { NoteDates() }
+    val openLabel = stringResource(Res.string.notes_menu_open)
     val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.notes_copied)
@@ -218,7 +221,12 @@ internal fun NoteCollection(
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val actions = actionsFor(listOf(note))
                     val clickKeys = rememberClickKeys()
-                    val menu = actions.map { action -> RightClickItem(action.label, action.icon) { request(action) } }
+                    val menu =
+                        listOfNotNull(
+                            onOpen?.let { open ->
+                                RightClickItem(openLabel, Res.drawable.ic_notes, shortcut = "Enter") { open(note) }
+                            },
+                        ) + actions.map { action -> RightClickItem(action.label, action.icon) { request(action) } }
                     RightClickMenu(menu) {
                         NoteListItem(
                             note = note,

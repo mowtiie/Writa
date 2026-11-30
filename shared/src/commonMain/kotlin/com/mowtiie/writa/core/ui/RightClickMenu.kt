@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +29,9 @@ import org.jetbrains.compose.resources.painterResource
 class RightClickItem(
     val label: String,
     val icon: DrawableResource? = null,
+    /** The key that does the same, shown at the item's end ("Delete"). */
+    val shortcut: String? = null,
+    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
@@ -76,6 +80,17 @@ fun RightClickMenu(
                 DropdownMenuItem(
                     text = { Text(item.label) },
                     leadingIcon = item.icon?.let { icon -> { Icon(painterResource(icon), contentDescription = null) } },
+                    trailingIcon =
+                        item.shortcut?.let { keys ->
+                            {
+                                Text(
+                                    keys,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                    enabled = item.enabled,
                     onClick = {
                         open = false
                         item.onClick()

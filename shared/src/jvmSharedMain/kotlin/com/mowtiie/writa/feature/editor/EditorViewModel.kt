@@ -94,6 +94,7 @@ class EditorViewModel(
             it.copy(
                 load = EditorLoad.Ready,
                 original = stored,
+                updatedAt = note.editedAt(),
                 draft = if (hasDraft) it.draft else stored,
                 archived = if (hasDraft) it.archived else note.archived,
             )
@@ -200,7 +201,9 @@ class EditorViewModel(
             val saved = attempt { if (current.isNew) create(draft) else update(draft, archived) }
             if (saved && stayOpen) {
                 // What was saved is the note now; anything typed while it was saving is still unsaved.
-                _state.update { it.copy(isSaving = false, isNew = false, original = draft) }
+                _state.update {
+                    it.copy(isSaving = false, isNew = false, original = draft, updatedAt = lastSaved?.editedAt())
+                }
             } else {
                 finish(saved, EditorMessage.SaveFailed)
             }
@@ -212,6 +215,7 @@ class EditorViewModel(
             repository.create(draft.title.trim(), draft.content.trim().ifEmpty { null }, draft.tags, draft.pinned)
         // Later saves of a note kept open update the note just made.
         noteId = created.id
+        lastSaved = created
         return true
     }
 
@@ -228,7 +232,8 @@ class EditorViewModel(
                 pinned = draft.pinned,
                 archived = archived,
             )
-        return repository.save(edited) != null
+        lastSaved = repository.save(edited)
+        return lastSaved != null
     }
 
     private fun finish(
@@ -266,6 +271,12 @@ class EditorViewModel(
             tags = savedState.get<ArrayList<String>>(KEY_TAGS).orEmpty(),
             pinned = savedState[KEY_PINNED] ?: false,
         )
+
+    /** The note as the last save stored it, for when it was edited. */
+    private var lastSaved: Note? = null
+
+    /** When the note was last edited; a note not uploaded yet has only its creation time. */
+    private fun Note.editedAt(): String? = updatedAt ?: createdAt
 
     private fun Note.toDraft() = NoteDraft(title, content.orEmpty(), tags, pinned)
 

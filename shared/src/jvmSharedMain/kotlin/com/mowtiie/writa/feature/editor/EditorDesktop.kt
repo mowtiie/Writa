@@ -1,13 +1,19 @@
 package com.mowtiie.writa.feature.editor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
@@ -18,12 +24,14 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -38,18 +47,114 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
+import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.editor_add_tag
 import com.mowtiie.writa.shared.generated.resources.editor_menu_save
+import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_saved
+import com.mowtiie.writa.shared.generated.resources.editor_status_edited
+import com.mowtiie.writa.shared.generated.resources.editor_status_markdown
+import com.mowtiie.writa.shared.generated.resources.editor_status_plain
+import com.mowtiie.writa.shared.generated.resources.editor_status_shortcuts
+import com.mowtiie.writa.shared.generated.resources.editor_status_words
 import com.mowtiie.writa.shared.generated.resources.editor_view
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
+import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Space kept under the text so its last lines can scroll above the floating toolbar. */
 internal val FloatingToolbarRoom = 88.dp
+
+/** The writing column's widest: long lines stay readable on a wide window (frame 00). */
+internal val WritingWidth = 720.dp
+
+/**
+ * The note's tags as chips under the title, then "+ Tag" (frames 01, 05b, 06). Any of them opens the tags page.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TagChips(
+    tags: List<String>,
+    onOpenTags: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tagsLabel = stringResource(Res.string.editor_menu_tags)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier,
+    ) {
+        for (tag in tags) {
+            Surface(
+                onClick = onOpenTags,
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.semantics { onClick(label = tagsLabel, action = null) },
+            ) {
+                Text(
+                    "#$tag",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+        Surface(
+            onClick = onOpenTags,
+            shape = RoundedCornerShape(8.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            color = MaterialTheme.colorScheme.background,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            ) {
+                Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(Res.string.editor_add_tag), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/**
+ * The line under the desktop's editor: when the note was last edited, how many words it has, whether it is shown as
+ * Markdown, and where the shortcuts are (frames 01, 05b, 06).
+ */
+@Composable
+internal fun EditorStatusLine(state: EditorUiState) {
+    val dates = remember { NoteDates() }
+    val words = remember(state.draft.content) { WordPattern.findAll(state.draft.content).count() }
+    val parts =
+        listOfNotNull(
+            state.updatedAt?.takeUnless { state.isNew }?.let(dates::format)?.let {
+                stringResource(Res.string.editor_status_edited, it)
+            },
+            pluralStringResource(Res.plurals.editor_status_words, words, words),
+            stringResource(
+                if (LocalRenderMarkdown.current) Res.string.editor_status_markdown else Res.string.editor_status_plain,
+            ),
+            stringResource(Res.string.editor_status_shortcuts),
+        )
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+        ) {
+            for (part in parts) Text(part, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+private val WordPattern = Regex("\\S+")
 
 /**
  * The desktop's editor bar (Option C): only what is about the note. Write / Preview / Split as a connected button
@@ -183,7 +288,9 @@ internal fun DesktopEditorPages(
         }
 
         EditorMode.Preview -> {
-            NotePreview(state, content)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                NotePreview(state, content, Modifier.widthIn(max = WritingWidth))
+            }
         }
 
         EditorMode.Split -> {

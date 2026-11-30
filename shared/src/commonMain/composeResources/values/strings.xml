@@ -74,6 +74,44 @@
     <string name="notes_sort_title_az">Title (A-Z)</string>
     <string name="notes_sort_title_za">Title (Z-A)</string>
     <string name="notes_empty">No notes yet. Tap + to add one</string>
+    <string name="notes_menu_open">Open</string>
+    <plurals name="notes_menu_pin_many">
+        <item quantity="one">Pin %1$d note</item>
+        <item quantity="other">Pin %1$d notes</item>
+    </plurals>
+    <plurals name="notes_menu_archive_many">
+        <item quantity="one">Archive %1$d note</item>
+        <item quantity="other">Archive %1$d notes</item>
+    </plurals>
+    <plurals name="notes_menu_trash_many">
+        <item quantity="one">Move %1$d note to trash</item>
+        <item quantity="other">Move %1$d notes to trash</item>
+    </plurals>
+    <string name="notes_menu_copy_one_only">Copy text (one note only)</string>
+    <string name="notes_selection_hint">Ctrl+click adds a note · Shift+click selects a range</string>
+    <string name="editor_add_tag">Tag</string>
+    <string name="editor_status_edited">Edited %1$s</string>
+    <plurals name="editor_status_words">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <string name="editor_status_markdown">Markdown</string>
+    <string name="editor_status_plain">Plain text</string>
+    <string name="editor_status_shortcuts">Ctrl+/ shows all shortcuts</string>
+    <string name="shortcuts_title">Keyboard shortcuts</string>
+    <string name="shortcuts_close">Close</string>
+    <string name="shortcut_new_note">New note</string>
+    <string name="shortcut_search">Search notes</string>
+    <string name="shortcut_save">Save</string>
+    <string name="shortcut_close">Close the note, dialog or selection</string>
+    <string name="shortcut_view">Switch Write / Preview / Split</string>
+    <string name="shortcut_ctrl_click">Add or remove a note from the selection</string>
+    <string name="shortcut_shift_click">Select a range</string>
+    <string name="shortcut_select_all">Select all notes</string>
+    <string name="shortcut_delete">Move the selection to the trash</string>
+    <string name="shortcut_places">Notes, Archive, Trash, Tags</string>
+    <string name="shortcut_settings">Settings</string>
+    <string name="shortcut_help">Show all shortcuts</string>
     <string name="notes_pane_empty">Select a note to read or edit it</string>
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>

@@ -35,7 +35,7 @@ class ShortcutsTest {
     @Test
     fun ctrlNStartsANewNoteBesideTheList() =
         app {
-            onNodeWithContentDescription("Search").requestFocus()
+            onNodeWithContentDescription("Search notes").requestFocus()
 
             ctrl(Key.N)
 
@@ -47,13 +47,13 @@ class ShortcutsTest {
     @Test
     fun ctrlFOpensTheSearchAndEscClosesIt() =
         app {
-            onNodeWithContentDescription("Add note").requestFocus()
+            onNodeWithText("New note").requestFocus()
 
             ctrl(Key.F)
             awaitDescription("Close search")
 
             press(Key.Escape)
-            awaitDescription("Search")
+            awaitDescription("Search notes")
         }
 
     @Test

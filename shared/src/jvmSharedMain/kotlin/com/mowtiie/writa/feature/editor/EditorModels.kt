@@ -94,6 +94,8 @@ data class EditorUiState(
     /** Where the cursor or selection is in the content, so it comes back after the app is restored. */
     val contentSelection: TextRange = TextRange.Zero,
     val mode: EditorMode = EditorMode.Write,
+    /** When the stored note was last edited (a server timestamp), for the desktop's status line; null for a new note. */
+    val updatedAt: String? = null,
 ) {
     val hasUnsavedChanges: Boolean get() = !draft.sameAs(original)
 

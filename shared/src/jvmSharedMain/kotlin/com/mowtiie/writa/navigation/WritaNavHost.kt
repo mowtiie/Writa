@@ -19,6 +19,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.feature.about.AboutDestination
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
@@ -179,6 +181,12 @@ fun WritaNavHost(
         }
 
         NavigationStyle.Rail -> {
+            // Ctrl+1 … 4 and Ctrl+, go to the places, as picking them in the rail does.
+            OnShortcut(Shortcut.GoToNotes) { onSelect(Place.Notes) }
+            OnShortcut(Shortcut.GoToArchive) { onSelect(Place.Archive) }
+            OnShortcut(Shortcut.GoToTrash) { onSelect(Place.Trash) }
+            OnShortcut(Shortcut.GoToTags) { onSelect(Place.Tags) }
+            OnShortcut(Shortcut.GoToSettings) { onSelect(Place.Settings) }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             CompositionLocalProvider(LocalDesktopEditor provides true) {
                 AppRail(railState, showing, drawerData(), onSelect, screens)

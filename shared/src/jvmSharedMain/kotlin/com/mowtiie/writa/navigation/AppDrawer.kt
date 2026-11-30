@@ -26,11 +26,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalDrawerState
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.drawer_about
@@ -126,7 +126,7 @@ private fun DrawerItems(
         Text(
             text = stringResource(Res.string.app_name),
             style = MaterialTheme.typography.titleLarge,
-            fontFamily = FontFamily.Serif,
+            fontFamily = LocalSerifFont.current,
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
         )
         // Counts only where they help: the archive and the trash are rarely visited, and a number there is noise.
