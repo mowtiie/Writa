@@ -94,6 +94,7 @@ fun TrashScreen(
                         title = pluralStringResource(Res.plurals.trash_delete_forever_title_many, count, count),
                         message = pluralStringResource(Res.plurals.trash_delete_forever_message_many, count, count),
                     ),
+                    isDelete = true,
                 ) { actions.onDeleteForever(ids) },
             )
         },

@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
@@ -63,6 +65,8 @@ internal class NoteAction(
     val confirmation: Confirmation? = null,
     /** Running it leaves the selection as it is, as Select all does; any other action ends it. */
     val keepsSelection: Boolean = false,
+    /** The action the Delete key runs on the selection (the desktop's). */
+    val isDelete: Boolean = false,
     val run: () -> Unit,
 )
 
@@ -107,11 +111,20 @@ internal fun NoteCollection(
     var selection by rememberSaveable(saver = SelectionSaver) { mutableStateOf(emptySet()) }
     val selected = notes.filter { it.id in selection }
     val selecting = selected.isNotEmpty()
-    val toggle: (Note) -> Unit = { note ->
-        val current = selected.mapTo(LinkedHashSet()) { it.id }
-        selection = if (note.id in current) current - note.id else current + note.id
-    }
     BackHandler(enabled = selecting) { selection = emptySet() }
+    var anchor by remember { mutableStateOf<Long?>(null) }
+    val select: (Note, ClickSelect) -> Unit = { note, how ->
+        val current = selected.mapTo(LinkedHashSet()) { it.id }
+        selection =
+            if (how == ClickSelect.Range) {
+                rangeSelection(notes.map { it.id }, current, anchor, note.id)
+            } else if (note.id in current) {
+                current - note.id
+            } else {
+                current + note.id
+            }
+        anchor = note.id
+    }
 
     var confirming by remember { mutableStateOf<NoteAction?>(null) }
     // An action ends the selection; one that asks first keeps it until the user confirms.
@@ -131,6 +144,12 @@ internal fun NoteCollection(
             }
         }
     }
+    // The desktop's keys: Ctrl+A, Delete (the list's own delete, asked about as from the bar) and Esc.
+    val deleteAction = if (selecting) actionsFor(selected).firstOrNull { it.isDelete } else null
+    OnShortcut(Shortcut.SelectAll, enabled = notes.isNotEmpty()) { selection = notes.mapTo(LinkedHashSet()) { it.id } }
+    OnShortcut(Shortcut.Delete, enabled = deleteAction != null) { deleteAction?.let(request) }
+    OnShortcut(Shortcut.Close, enabled = selecting) { selection = emptySet() }
+
     val dates = remember { NoteDates() }
     val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
@@ -196,16 +215,34 @@ internal fun NoteCollection(
             ) {
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val actions = actionsFor(listOf(note))
+                    val clickKeys = rememberClickKeys()
                     NoteListItem(
                         note = note,
                         dates = dates,
                         shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
-                        onClick = { if (selecting || onOpen == null) toggle(note) else onOpen(note) },
-                        onLongClick = { toggle(note) },
+                        onClick = {
+                            when (val how = clickKeys?.take()) {
+                                ClickSelect.Toggle, ClickSelect.Range -> {
+                                    select(note, how)
+                                }
+
+                                else -> {
+                                    if (selecting ||
+                                        onOpen == null
+                                    ) {
+                                        select(note, ClickSelect.Toggle)
+                                    } else {
+                                        onOpen(note)
+                                    }
+                                }
+                            }
+                        },
+                        onLongClick = { select(note, ClickSelect.Toggle) },
                         onLongClickLabel = stringResource(Res.string.notes_select),
                         selected = if (selecting) note.id in selection else null,
                         modifier =
                             Modifier
+                                .then(clickKeys?.modifier() ?: Modifier)
                                 .semantics {
                                     customActions =
                                         actions.map { action ->

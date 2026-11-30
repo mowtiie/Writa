@@ -8,6 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -46,6 +48,16 @@ fun main() {
     }
 }
 
+/** Runs the shortcut [event] is, if it is one of those handled at this point ([Shortcut.textFieldsFirst]). */
+private fun dispatch(
+    shortcuts: Shortcuts,
+    event: KeyEvent,
+    textFieldsFirst: Boolean,
+): Boolean {
+    val shortcut = Shortcut.of(event)?.takeIf { it.textFieldsFirst == textFieldsFirst } ?: return false
+    return shortcuts.dispatch(shortcut)
+}
+
 /** The same root as Android's `MainActivity`: settings and sign-in state, the theme, then the shared navigation. */
 @Composable
 internal fun WritaWindowContent(
@@ -63,12 +75,13 @@ internal fun WritaWindowContent(
     WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
         CompositionLocalProvider(LocalAppContainer provides container, LocalShortcuts provides shortcuts) {
             CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
-                // Seen before the focused field gets them, so Ctrl+S and Esc work while typing.
+                // Most keys are seen before the focused field gets them, so Ctrl+S and Esc work while typing. Ctrl+A and
+                // Delete go to a focused text field first, and come here only if it didn't use them.
                 Box(
-                    Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-                        Shortcut.of(event)?.let(shortcuts::dispatch)
-                            ?: false
-                    },
+                    Modifier
+                        .fillMaxSize()
+                        .onPreviewKeyEvent { event -> dispatch(shortcuts, event, textFieldsFirst = false) }
+                        .onKeyEvent { event -> dispatch(shortcuts, event, textFieldsFirst = true) },
                 ) {
                     WritaNavHost(authState, style = NavigationStyle.Rail)
                 }
