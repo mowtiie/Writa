@@ -296,7 +296,8 @@ fun NotesScreen(
     // Back leaves the selection before it leaves the screen.
     BackHandler(enabled = state.isSelecting, onBack = actions.onClearSelection)
     // The desktop's keys (nothing on the phone).
-    OnShortcut(Shortcut.NewNote, enabled = !state.isSelecting) { navigation.onCreateNote() }
+    // Always the list's while it shows (so it does not fall through to the rail's), but nothing while selecting.
+    OnShortcut(Shortcut.NewNote) { if (!state.isSelecting) navigation.onCreateNote() }
     OnShortcut(Shortcut.Search, enabled = !state.isSelecting && !state.isSearchOpen) { actions.onSearchOpen() }
     OnShortcut(Shortcut.Close, enabled = state.isSearchOpen && !state.isSelecting) { actions.onSearchClose() }
     OnShortcut(Shortcut.Close, enabled = state.isSelecting) { actions.onClearSelection() }

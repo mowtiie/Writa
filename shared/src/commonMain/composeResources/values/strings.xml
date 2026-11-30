@@ -46,7 +46,7 @@
     <string name="tags_title">Tags</string>
     <string name="tags_archived">%1$d archived</string>
     <string name="tags_trashed">%1$d in the trash</string>
-    <string name="tags_empty">No tags yet. Add one to a note from its menu.</string>
+    <string name="tags_empty">No tags yet. Add one with New tag, or to a note from its menu.</string>
     <string name="tags_empty_search">No tags match "%1$s"</string>
     <string name="tags_search_hint">Search tags</string>
     <string name="tags_sort_title">Sort tags by</string>

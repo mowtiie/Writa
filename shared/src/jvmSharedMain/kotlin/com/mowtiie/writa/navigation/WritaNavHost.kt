@@ -251,6 +251,8 @@ fun WritaNavHost(
             OnShortcut(Shortcut.GoToTrash) { onSelect(Place.Trash) }
             OnShortcut(Shortcut.GoToTags) { onSelect(Place.Tags) }
             OnShortcut(Shortcut.GoToSettings) { onSelect(Place.Settings) }
+            // Ctrl+N anywhere does what the rail's New note does; the notes list answers it itself while it shows.
+            OnShortcut(Shortcut.NewNote) { onNewNote() }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             CompositionLocalProvider(LocalDesktopEditor provides true) {
                 val rail = collectRailPreference()
