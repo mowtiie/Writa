@@ -67,6 +67,10 @@ class NoteListViewModelTest {
     private lateinit var repository: NoteRepository
     private lateinit var settings: SettingsStore
 
+    /** Every view model a test makes, cleared after it so none outlives the test's Dispatchers.Main. */
+    private val viewModels = ViewModelStore()
+    private var made = 0
+
     private val server get() = fixture.server
 
     @Before
@@ -80,13 +84,21 @@ class NoteListViewModelTest {
 
     @After
     fun tearDown() {
+        viewModels.clear()
         fixture.close()
         Dispatchers.resetMain()
     }
 
     // ---------------------------- helpers ----------------------------
 
-    private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()): NoteListViewModel {
+    private fun TestScope.viewModel(saved: SavedStateHandle = SavedStateHandle()): NoteListViewModel =
+        ViewModelProvider(viewModels, factoryOf(NoteListViewModel::class) { newViewModel(saved) })[
+            "viewModel${made++}",
+            NoteListViewModel::class.java,
+        ]
+
+    /** A view model nobody clears: for a test that owns its own store. */
+    private fun TestScope.newViewModel(saved: SavedStateHandle = SavedStateHandle()): NoteListViewModel {
         if (!::settings.isInitialized) {
             settings =
                 SettingsStore(
@@ -663,7 +675,7 @@ class NoteListViewModelTest {
                 ViewModelProvider(
                     store,
                     factoryOf(NoteListViewModel::class) {
-                        viewModel()
+                        newViewModel()
                     },
                 )[NoteListViewModel::class.java]
             viewModel.loaded()

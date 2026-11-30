@@ -27,7 +27,7 @@ object PreferencesDataStores {
             produceFile = produceFile,
         )
 
-    internal fun create(
+    fun create(
         scope: CoroutineScope,
         storage: Storage<Preferences>,
     ): DataStore<Preferences> =

@@ -1,6 +1,5 @@
 package com.mowtiie.writa.feature.crash
 
-import android.content.Context
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
@@ -46,8 +45,6 @@ class CrashReportStore(
     companion object {
         const val FILE_NAME = "last_crash.txt"
         private val FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneOffset.UTC)
-
-        fun forApp(context: Context) = CrashReportStore(File(context.filesDir, FILE_NAME))
 
         fun suggestedFileName(at: Instant): String = "writa_crash_${FILE_STAMP.format(at)}.txt"
     }
