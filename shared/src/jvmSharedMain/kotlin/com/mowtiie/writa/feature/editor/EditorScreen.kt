@@ -115,6 +115,7 @@ import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -780,6 +781,7 @@ private fun TitleField(
 ) {
     val label = stringResource(Res.string.editor_hint_title)
     val style = MaterialTheme.typography.headlineSmall.copy(fontFamily = LocalSerifFont.current)
+    val focus = LocalFocusManager.current
     BasicTextField(
         value = title,
         onValueChange = onTitleChange,
@@ -790,6 +792,8 @@ private fun TitleField(
         modifier =
             modifier
                 .fillMaxWidth()
+                // A title has no use for a tab: Tab goes on to the note's text.
+                .tabMovesFocus(focus)
                 .semantics {
                     contentDescription = label
                     error?.let { error(it) }
@@ -821,6 +825,7 @@ private fun ContentField(
     val label = stringResource(Res.string.editor_hint_content)
     val placeholder = stringResource(Res.string.editor_content_placeholder)
     val style = MaterialTheme.typography.bodyLarge
+    val focus = LocalFocusManager.current
     BasicTextField(
         state = content,
         inputTransformation = if (markdown) ListContinuationInput else null,
@@ -828,7 +833,8 @@ private fun ContentField(
         textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = modifier.fillMaxWidth().semantics { contentDescription = label },
+        // In a list, Tab indents (the caller's listIndentKeys sees it first); anywhere else it leaves the text.
+        modifier = modifier.fillMaxWidth().tabMovesFocus(focus).semantics { contentDescription = label },
         decorator =
             TextFieldDecorator { innerTextField ->
                 Box {
