@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
@@ -60,7 +61,12 @@ fun TrashDestination(
                 viewModel::onMessageShown,
             )
         }
-    TrashScreen(state, actions, onOpenDrawer)
+    // The desktop lays it out as Notes and Archive are, with the note picked shown beside the list.
+    if (LocalDesktopEditor.current) {
+        TrashWithPreview(state, actions, onOpenDrawer)
+    } else {
+        TrashScreen(state, actions, onOpenDrawer)
+    }
 }
 
 @Composable
@@ -68,6 +74,8 @@ fun TrashScreen(
     state: TrashUiState,
     actions: TrashActions,
     onOpenDrawer: () -> Unit,
+    /** Shows a note read only (the desktop); on the phone notes in the trash do not open. */
+    onOpenNote: ((Long) -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
@@ -80,6 +88,7 @@ fun TrashScreen(
         actionFailed = state.actionFailed,
         onMessageShown = actions.onMessageShown,
         onOpenDrawer = onOpenDrawer,
+        onOpen = onOpenNote?.let { open -> { note -> open(note.id) } },
         actionsFor = { notes ->
             val ids = notes.map { it.id }
             val count = notes.size

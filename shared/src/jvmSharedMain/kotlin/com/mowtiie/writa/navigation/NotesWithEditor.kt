@@ -31,7 +31,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
-import com.mowtiie.writa.core.ui.LocalPaneColor
+import com.mowtiie.writa.core.ui.ListDetailPanes
+import com.mowtiie.writa.core.ui.PaneHint
+import com.mowtiie.writa.core.ui.TwoPaneMinWidth
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.EditorViewModel
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
@@ -39,12 +41,6 @@ import com.mowtiie.writa.feature.notes.ui.LocalOpenNote
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.notes_pane_empty
 import org.jetbrains.compose.resources.stringResource
-
-/** The window width (beside the rail) from which the list and the editor sit side by side. */
-private val TwoPaneMinWidth = 720.dp
-
-/** The list's width beside the editor: Material's list pane width. */
-private val ListPaneWidth = 360.dp
 
 /** How a list opens notes into the pane beside it. */
 internal class PaneOpeners(
@@ -147,49 +143,32 @@ internal fun ListWithEditor(
             )
         }
 
-    // The screens draw their own backgrounds; the empty pane and the divider need the app's below them.
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val twoPane = maxWidth >= TwoPaneMinWidth
-        val noteId = openId
-        Row(Modifier.fillMaxSize()) {
-            // The list keeps its place whether or not the editor is beside it, so it keeps its scroll and search.
-            if (twoPane || noteId == null) {
-                Box(if (twoPane) Modifier.width(ListPaneWidth).fillMaxHeight() else Modifier.weight(1f)) {
-                    CompositionLocalProvider(
-                        LocalOpenNote provides noteId,
-                        // Beside the editor, a tone darker, so the list and the note read as two panes (frame 01).
-                        LocalPaneColor provides if (twoPane) MaterialTheme.colorScheme.surfaceContainerLow else null,
-                    ) { list(openers) }
-                }
+    val noteId = openId
+    ListDetailPanes(
+        detailOpen = noteId != null,
+        list = { CompositionLocalProvider(LocalOpenNote provides noteId) { list(openers) } },
+        detail = {
+            if (noteId != null) {
+                EditorPane(
+                    noteId = noteId,
+                    tag = openTag,
+                    session = session,
+                    closeRequests = closeRequests,
+                    onClose = {
+                        val next = pendingId
+                        if (next != null) {
+                            pendingId = null
+                            open(next, pendingTag)
+                        } else {
+                            openId = null
+                        }
+                    },
+                    onCloseCancelled = { pendingId = null },
+                )
             }
-            if (twoPane) VerticalDivider()
-            // Narrow, with no note open, the list has the whole width.
-            if (twoPane || noteId != null) {
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    if (noteId != null) {
-                        EditorPane(
-                            noteId = noteId,
-                            tag = openTag,
-                            session = session,
-                            closeRequests = closeRequests,
-                            onClose = {
-                                val next = pendingId
-                                if (next != null) {
-                                    pendingId = null
-                                    open(next, pendingTag)
-                                } else {
-                                    openId = null
-                                }
-                            },
-                            onCloseCancelled = { pendingId = null },
-                        )
-                    } else if (twoPane) {
-                        EmptyPane()
-                    }
-                }
-            }
-        }
-    }
+        },
+        empty = { PaneHint(stringResource(Res.string.notes_pane_empty)) },
+    )
 }
 
 /** One opening of a note: its editor and ViewModel live as long as this [session], then are cleared. */
@@ -216,18 +195,6 @@ private fun EditorPane(
             viewModel = viewModel,
             closeRequests = closeRequests,
             onCloseCancelled = onCloseCancelled,
-        )
-    }
-}
-
-@Composable
-private fun EmptyPane() {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(Res.string.notes_pane_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
     }
 }
