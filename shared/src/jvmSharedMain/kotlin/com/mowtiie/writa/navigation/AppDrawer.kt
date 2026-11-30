@@ -40,10 +40,15 @@ import com.mowtiie.writa.shared.generated.resources.drawer_settings
 import com.mowtiie.writa.shared.generated.resources.drawer_tags
 import com.mowtiie.writa.shared.generated.resources.drawer_trash
 import com.mowtiie.writa.shared.generated.resources.ic_archive
+import com.mowtiie.writa.shared.generated.resources.ic_archive_filled
 import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_delete_filled
 import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_label_filled
 import com.mowtiie.writa.shared.generated.resources.ic_notes
+import com.mowtiie.writa.shared.generated.resources.ic_notes_filled
 import com.mowtiie.writa.shared.generated.resources.ic_settings
+import com.mowtiie.writa.shared.generated.resources.ic_settings_filled
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -56,12 +61,14 @@ import org.jetbrains.compose.resources.stringResource
 internal enum class Place(
     val label: StringResource,
     val icon: DrawableResource,
+    /** The filled icon the desktop's rail shows for the place it is on. */
+    val selectedIcon: DrawableResource,
 ) {
-    Notes(Res.string.drawer_notes, Res.drawable.ic_notes),
-    Archive(Res.string.drawer_archive, Res.drawable.ic_archive),
-    Trash(Res.string.drawer_trash, Res.drawable.ic_delete),
-    Tags(Res.string.drawer_tags, Res.drawable.ic_label),
-    Settings(Res.string.drawer_settings, Res.drawable.ic_settings),
+    Notes(Res.string.drawer_notes, Res.drawable.ic_notes, Res.drawable.ic_notes_filled),
+    Archive(Res.string.drawer_archive, Res.drawable.ic_archive, Res.drawable.ic_archive_filled),
+    Trash(Res.string.drawer_trash, Res.drawable.ic_delete, Res.drawable.ic_delete_filled),
+    Tags(Res.string.drawer_tags, Res.drawable.ic_label, Res.drawable.ic_label_filled),
+    Settings(Res.string.drawer_settings, Res.drawable.ic_settings, Res.drawable.ic_settings_filled),
     ;
 
     companion object {

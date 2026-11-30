@@ -48,9 +48,9 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_close
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.editor_title_new
+import com.mowtiie.writa.shared.generated.resources.ic_edit_square
 import com.mowtiie.writa.shared.generated.resources.ic_menu
 import com.mowtiie.writa.shared.generated.resources.ic_menu_open
-import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.rail_collapse
 import com.mowtiie.writa.shared.generated.resources.rail_expand
 import kotlinx.coroutines.launch
@@ -263,7 +263,7 @@ private fun NewNoteButton(
     if (expanded) {
         // The content form, so the label is the button's text (the icon-and-text form hides it from screen readers).
         ExtendedFloatingActionButton(onClick = onClick, modifier = modifier) {
-            Icon(painterResource(Res.drawable.ic_plus), contentDescription = null)
+            Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = null)
             Spacer(Modifier.width(12.dp))
             Text(label)
         }
@@ -275,7 +275,7 @@ private fun NewNoteButton(
             modifier = modifier,
         ) {
             FloatingActionButton(onClick = onClick) {
-                Icon(painterResource(Res.drawable.ic_plus), contentDescription = label)
+                Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
             }
         }
     }
@@ -311,7 +311,13 @@ private fun RailItems(
         WideNavigationRailItem(
             selected = place == selected,
             onClick = { onSelect(place) },
-            icon = { Icon(painterResource(place.icon), contentDescription = null) },
+            // Outlined, and filled for the place showing, as Material's rail does.
+            icon = {
+                Icon(
+                    painterResource(if (place == selected) place.selectedIcon else place.icon),
+                    contentDescription = null,
+                )
+            },
             // Expanded, the label beside the icon; collapsed, a small label under it (frame 06).
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             railExpanded = railExpanded,

@@ -321,6 +321,8 @@
     <string name="trash_restore">Restore</string>
     <string name="trash_delete_forever">Delete forever</string>
     <string name="trash_menu_empty">Empty trash</string>
+    <string name="trash_pane_empty">Select a note to read it. Restore it to edit it</string>
+    <string name="trash_preview_notice">This note is in the trash. Restore it to edit it.</string>
     <plurals name="trash_delete_forever_title_many">
         <item quantity="one">Delete forever?</item>
         <item quantity="other">Delete %1$d notes forever?</item>
