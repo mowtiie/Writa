@@ -161,6 +161,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_many
 import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_message
 import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_title
 import com.mowtiie.writa.shared.generated.resources.notes_empty
+import com.mowtiie.writa.shared.generated.resources.notes_empty_desktop
 import com.mowtiie.writa.shared.generated.resources.notes_empty_offline
 import com.mowtiie.writa.shared.generated.resources.notes_empty_search
 import com.mowtiie.writa.shared.generated.resources.notes_empty_tag
@@ -923,10 +924,30 @@ private fun EmptyState(
 ) {
     val text =
         when (reason) {
-            EmptyReason.NoNotes -> stringResource(Res.string.notes_empty)
-            is EmptyReason.NoMatchForSearch -> stringResource(Res.string.notes_empty_search, reason.search)
-            is EmptyReason.NoMatchForTag -> stringResource(Res.string.notes_empty_tag, reason.tag)
-            EmptyReason.LoadFailed -> stringResource(Res.string.notes_empty_offline)
+            // The desktop has no + to tap: it says where its New note is.
+            EmptyReason.NoNotes -> {
+                stringResource(
+                    if (LocalShortcuts.current !=
+                        null
+                    ) {
+                        Res.string.notes_empty_desktop
+                    } else {
+                        Res.string.notes_empty
+                    },
+                )
+            }
+
+            is EmptyReason.NoMatchForSearch -> {
+                stringResource(Res.string.notes_empty_search, reason.search)
+            }
+
+            is EmptyReason.NoMatchForTag -> {
+                stringResource(Res.string.notes_empty_tag, reason.tag)
+            }
+
+            EmptyReason.LoadFailed -> {
+                stringResource(Res.string.notes_empty_offline)
+            }
         }
     val icon = if (reason == EmptyReason.LoadFailed) Res.drawable.ic_offline else Res.drawable.ic_notes
     Column(

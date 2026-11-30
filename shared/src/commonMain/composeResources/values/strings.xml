@@ -74,6 +74,7 @@
     <string name="notes_sort_title_az">Title (A-Z)</string>
     <string name="notes_sort_title_za">Title (Z-A)</string>
     <string name="notes_empty">No notes yet. Tap + to add one</string>
+    <string name="notes_empty_desktop">No notes yet. Click New note or press Ctrl+N to add one</string>
     <string name="notes_menu_open">Open</string>
     <plurals name="notes_menu_pin_many">
         <item quantity="one">Pin %1$d note</item>

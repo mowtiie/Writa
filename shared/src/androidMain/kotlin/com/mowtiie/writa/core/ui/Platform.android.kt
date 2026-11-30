@@ -27,6 +27,8 @@ actual fun FilterObscuredTouches() {
 
 actual val dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+actual val batterySaverAvailable: Boolean = true
+
 actual fun plainTextClipEntry(
     label: String,
     text: String,

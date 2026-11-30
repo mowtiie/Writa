@@ -32,6 +32,8 @@ class RailLayoutTest {
         app(width = 1400) {
             onNodeWithText("Archive").assertIsDisplayed()
             assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
+            // No + to tap on the desktop: the empty list says where New note is.
+            onNodeWithText("No notes yet. Click New note or press Ctrl+N to add one").assertIsDisplayed()
             screenshot("rail-expanded")
         }
 
