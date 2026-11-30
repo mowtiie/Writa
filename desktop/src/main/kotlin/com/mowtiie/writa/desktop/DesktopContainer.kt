@@ -11,6 +11,7 @@ import com.mowtiie.writa.core.datastore.PreferencesDataStores
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.di.AppDependencies
 import com.mowtiie.writa.core.network.HttpClients
+import com.mowtiie.writa.core.network.NetworkMonitor
 import com.mowtiie.writa.core.network.TokenAuthenticator
 import com.mowtiie.writa.core.network.apiJson
 import com.mowtiie.writa.core.security.SessionStore
@@ -28,6 +29,7 @@ import com.mowtiie.writa.feature.notes.cache.SessionCacheOwnerSource
 import com.mowtiie.writa.feature.notes.cache.UuidClientIdGenerator
 import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
 import com.mowtiie.writa.feature.notes.sync.ConflictTitle
+import com.mowtiie.writa.feature.notes.sync.ReconnectSync
 import com.mowtiie.writa.feature.notes.sync.SyncEngine
 import com.mowtiie.writa.feature.settings.backup.BackupFormat
 import com.mowtiie.writa.feature.settings.backup.BackupService
@@ -100,6 +102,9 @@ class DesktopContainer(
         HttpClients.authed(plainClient, TokenAuthenticator(connectionStore, sessionStore, plainClient, json))
     }
 
+    /** Whether the computer has a network: looked at every few seconds, as Java is told of no changes. */
+    private val networkMonitor: NetworkMonitor by lazy { PollingNetworkMonitor(dispatcher = ioDispatcher) }
+
     override val serverProbe: ServerProbe by lazy { HttpServerProbe(plainClient, ioDispatcher) }
 
     /** The desktop app has no built-in server; the user enters their own. */
@@ -140,6 +145,9 @@ class DesktopContainer(
     override val noteRepository: NoteRepository by lazy {
         NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource)
     }
+
+    /** Uploads what is waiting whenever the computer comes online (and once at the start, if it is). */
+    val reconnectSync: ReconnectSync by lazy { ReconnectSync(networkMonitor, syncEngine, applicationScope) }
 
     // ------------------------------------------------------------- account and backups
 
