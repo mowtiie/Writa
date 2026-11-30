@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notes.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -117,6 +118,9 @@ internal fun NoteCollection(
     /** The list's search and sort, as Notes has them; none when null. */
     search: NoteSearchState? = null,
     searchActions: NoteSearchActions = NoteSearchActions(),
+    /** The list's tag filter; none when null. */
+    tagFilter: TagFilterState? = null,
+    tagFilterActions: TagFilterActions = TagFilterActions(),
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
     val snackbarHost = remember { SnackbarHostState() }
@@ -185,69 +189,75 @@ internal fun NoteCollection(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            if (selecting) {
-                val single = selected.singleOrNull()
-                val actions =
-                    actionsFor(selected) +
-                        buildList {
-                            if (canShare && noteText.canShare && single != null) {
-                                add(
-                                    NoteAction(
-                                        stringResource(Res.string.notes_action_share),
-                                    ) { noteText.share(single) },
-                                )
-                                add(
-                                    NoteAction(stringResource(Res.string.notes_action_copy)) {
-                                        if (noteText.copy(single)) {
-                                            scope.launch { snackbarHost.showSnackbar(copied) }
-                                        }
-                                    },
-                                )
+            Column {
+                if (selecting) {
+                    val single = selected.singleOrNull()
+                    val actions =
+                        actionsFor(selected) +
+                            buildList {
+                                if (canShare && noteText.canShare && single != null) {
+                                    add(
+                                        NoteAction(
+                                            stringResource(Res.string.notes_action_share),
+                                        ) { noteText.share(single) },
+                                    )
+                                    add(
+                                        NoteAction(stringResource(Res.string.notes_action_copy)) {
+                                            if (noteText.copy(single)) {
+                                                scope.launch { snackbarHost.showSnackbar(copied) }
+                                            }
+                                        },
+                                    )
+                                }
+                                if (selected.size < notes.size) {
+                                    add(
+                                        NoteAction(stringResource(Res.string.notes_select_all), keepsSelection = true) {
+                                            selection = notes.mapTo(LinkedHashSet()) { it.id }
+                                        },
+                                    )
+                                }
                             }
-                            if (selected.size < notes.size) {
-                                add(
-                                    NoteAction(stringResource(Res.string.notes_select_all), keepsSelection = true) {
-                                        selection = notes.mapTo(LinkedHashSet()) { it.id }
-                                    },
-                                )
+                    SelectionTopBar(
+                        count = selected.size,
+                        actions = actions,
+                        onAction = request,
+                        onClose = { selection = emptySet() },
+                        scrollBehavior = scrollBehavior,
+                    )
+                } else if (search != null && search.isSearchOpen) {
+                    SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
+                } else if (search != null && desktop) {
+                    DesktopListHeader(
+                        title = title,
+                        navigationIcon = { DrawerButton(onOpenDrawer) },
+                        onSearch = searchActions.onOpen,
+                        onSort = { showSort = true },
+                        actions = topBarActions,
+                    )
+                } else {
+                    TopAppBar(
+                        title = { TopBarTitle(title) },
+                        navigationIcon = { DrawerButton(onOpenDrawer) },
+                        actions = {
+                            if (search != null) {
+                                val searchLabel = stringResource(Res.string.notes_menu_search)
+                                TooltipIconButton(label = searchLabel, onClick = searchActions.onOpen) {
+                                    Icon(painterResource(Res.drawable.ic_search), contentDescription = searchLabel)
+                                }
+                                val sortLabel = stringResource(Res.string.notes_menu_sort)
+                                TooltipIconButton(label = sortLabel, onClick = { showSort = true }) {
+                                    Icon(painterResource(Res.drawable.ic_sort), contentDescription = sortLabel)
+                                }
                             }
-                        }
-                SelectionTopBar(
-                    count = selected.size,
-                    actions = actions,
-                    onAction = request,
-                    onClose = { selection = emptySet() },
-                    scrollBehavior = scrollBehavior,
-                )
-            } else if (search != null && search.isSearchOpen) {
-                SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
-            } else if (search != null && desktop) {
-                DesktopListHeader(
-                    title = title,
-                    navigationIcon = { DrawerButton(onOpenDrawer) },
-                    onSearch = searchActions.onOpen,
-                    onSort = { showSort = true },
-                    actions = topBarActions,
-                )
-            } else {
-                TopAppBar(
-                    title = { TopBarTitle(title) },
-                    navigationIcon = { DrawerButton(onOpenDrawer) },
-                    actions = {
-                        if (search != null) {
-                            val searchLabel = stringResource(Res.string.notes_menu_search)
-                            TooltipIconButton(label = searchLabel, onClick = searchActions.onOpen) {
-                                Icon(painterResource(Res.drawable.ic_search), contentDescription = searchLabel)
-                            }
-                            val sortLabel = stringResource(Res.string.notes_menu_sort)
-                            TooltipIconButton(label = sortLabel, onClick = { showSort = true }) {
-                                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sortLabel)
-                            }
-                        }
-                        topBarActions()
-                    },
-                    scrollBehavior = scrollBehavior,
-                )
+                            topBarActions()
+                        },
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
+                // The tag filter, under the search.
+                if (!selecting && tagFilter != null) {
+                    TagFilterRow(tagFilter, tagFilterActions, Modifier.padding(bottom = 8.dp))
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHost) },

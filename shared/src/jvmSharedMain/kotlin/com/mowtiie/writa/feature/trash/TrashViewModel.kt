@@ -9,6 +9,7 @@ import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.attempt
 import com.mowtiie.writa.feature.notes.ui.NoteSearch
 import com.mowtiie.writa.feature.notes.ui.NoteSearchState
+import com.mowtiie.writa.feature.notes.ui.TagFilterState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,7 @@ data class TrashUiState(
     val isLoaded: Boolean = false,
     val actionFailed: Boolean = false,
     val search: NoteSearchState = NoteSearchState(),
+    val tagFilter: TagFilterState = TagFilterState(),
     /** How many notes are in the trash, whatever the search: none, or none that match. */
     val total: Int = 0,
 )
@@ -42,13 +44,21 @@ class TrashViewModel(
     private val actionFailed = MutableStateFlow(false)
     private val search = NoteSearch(savedState, settingsStore, viewModelScope)
     val searchActions = search.actions
+    val tagFilterActions = search.tagActions
 
     val state: StateFlow<TrashUiState> =
         combine(
             search.apply(repository.observeTrashed().map { notes -> notes.sortedByDescending { it.deletedAt } }),
             actionFailed,
         ) { searched, failed ->
-            TrashUiState(searched.notes, isLoaded = true, actionFailed = failed, searched.search, searched.total)
+            TrashUiState(
+                searched.notes,
+                isLoaded = true,
+                actionFailed = failed,
+                searched.search,
+                searched.tagFilter,
+                searched.total,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TrashUiState())
 
     fun onRestore(ids: List<Long>) = change { repository.restore(ids) > 0 }

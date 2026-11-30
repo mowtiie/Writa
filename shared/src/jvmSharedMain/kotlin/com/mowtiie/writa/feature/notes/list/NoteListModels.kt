@@ -60,6 +60,9 @@ sealed interface EmptyReason {
         val tag: String,
     ) : EmptyReason
 
+    /** The tag filter leaves nothing (with or without a search). */
+    data object NoMatchForTags : EmptyReason
+
     /** Nothing is saved on the device and the notes could not be fetched. */
     data object LoadFailed : EmptyReason
 
@@ -75,6 +78,7 @@ sealed interface EmptyReason {
             search: String,
             loadFailed: Boolean = false,
             tag: String? = null,
+            filtering: Boolean = false,
         ): EmptyReason? =
             when {
                 !isLoaded || shown > 0 -> null
@@ -83,6 +87,7 @@ sealed interface EmptyReason {
                 tag != null -> NoMatchForTag(tag)
                 totalNotes == 0 -> NoNotes
                 search.isNotBlank() -> NoMatchForSearch(search.trim())
+                filtering -> NoMatchForTags
                 else -> NoNotes
             }
     }

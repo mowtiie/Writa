@@ -9,6 +9,7 @@ import com.mowtiie.writa.feature.notes.SearchableNotes
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.notes_empty_search
+import com.mowtiie.writa.shared.generated.resources.notes_empty_tags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ class SearchedNotes(
     val notes: List<Note>,
     val total: Int,
     val search: NoteSearchState,
+    val tagFilter: TagFilterState,
 )
 
 /**
@@ -56,11 +58,18 @@ class NoteSearch(
     private val sort: Flow<Sort> = settingsStore.settings.map { it.sort }.distinctUntilChanged()
 
     private val state: Flow<NoteSearchState> = combine(search, open, sort, ::NoteSearchState)
+    private val filter = TagFilter(savedState)
+    val tagActions = filter.actions
 
-    /** [notes], searched and sorted; each note's text is lowercased once per change of the notes, not per keystroke. */
+    /**
+     * [notes], searched, filtered by tag and sorted; each note's text is lowercased once per change of the notes, not
+     * per keystroke.
+     */
     fun apply(notes: Flow<List<Note>>): Flow<SearchedNotes> =
-        combine(notes.map { it to SearchableNotes(it) }, state) { (all, searchable), state ->
-            SearchedNotes(searchable.apply(NoteListQuery(state.search, sort = state.sort)), all.size, state)
+        combine(notes.map { it to SearchableNotes(it) }, state, filter.choice) { (all, searchable), state, choice ->
+            val query =
+                NoteListQuery(state.search, sort = state.sort, tags = choice.selected, matchAll = choice.matchAll)
+            SearchedNotes(searchable.apply(query), all.size, state, filter.state(all, choice))
         }
 
     val actions =
@@ -88,15 +97,16 @@ class NoteSearch(
     }
 }
 
-/** What an empty list says: [none] when it has no notes, or that none match the [search]. */
+/** What an empty list says: [none] when it has no notes, or that none match the [search] or the tag filter. */
 @Composable
 internal fun emptyText(
     search: String,
     total: Int,
     none: StringResource,
+    filtering: Boolean = false,
 ): String =
-    if (total > 0 && search.isNotBlank()) {
-        stringResource(Res.string.notes_empty_search, search.trim())
-    } else {
-        stringResource(none)
+    when {
+        total > 0 && search.isNotBlank() -> stringResource(Res.string.notes_empty_search, search.trim())
+        total > 0 && filtering -> stringResource(Res.string.notes_empty_tags)
+        else -> stringResource(none)
     }

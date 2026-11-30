@@ -47,6 +47,17 @@ object Tags {
         selectedKey: String?,
     ): Boolean = selectedKey == null || noteTags.any { key(it) == selectedKey }
 
+    /** Whether a note with [noteTags] passes a filter of [keys]: all of them, or any ([all] false); none passes all. */
+    fun matchesFilter(
+        noteTags: List<String>,
+        keys: Set<String>,
+        all: Boolean,
+    ): Boolean {
+        if (keys.isEmpty()) return true
+        val own = noteTags.mapTo(HashSet(), ::key)
+        return if (all) own.containsAll(keys) else keys.any { it in own }
+    }
+
     fun usage(tagsPerNote: Iterable<List<String>>): Map<String, Int> {
         val spelling = LinkedHashMap<String, String>()
         val counts = LinkedHashMap<String, Int>()

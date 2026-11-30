@@ -122,6 +122,8 @@ import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
+import com.mowtiie.writa.feature.notes.ui.TagFilterActions
+import com.mowtiie.writa.feature.notes.ui.TagFilterRow
 import com.mowtiie.writa.feature.notes.ui.rememberClickKeys
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_archive
@@ -164,6 +166,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_empty_desktop
 import com.mowtiie.writa.shared.generated.resources.notes_empty_offline
 import com.mowtiie.writa.shared.generated.resources.notes_empty_search
 import com.mowtiie.writa.shared.generated.resources.notes_empty_tag
+import com.mowtiie.writa.shared.generated.resources.notes_empty_tags
 import com.mowtiie.writa.shared.generated.resources.notes_loading
 import com.mowtiie.writa.shared.generated.resources.notes_menu_archive_many
 import com.mowtiie.writa.shared.generated.resources.notes_menu_copy_one_only
@@ -230,6 +233,7 @@ class NotesActions(
     val onTrashSelected: () -> Unit = {},
     val onRetrySelected: () -> Unit = {},
     val onDiscardSelected: () -> Unit = {},
+    val tagFilter: TagFilterActions = TagFilterActions(),
 )
 
 @Composable
@@ -272,6 +276,7 @@ fun NotesDestination(
                 onTrashSelected = viewModel::trashSelected,
                 onRetrySelected = viewModel::retrySelected,
                 onDiscardSelected = viewModel::discardSelected,
+                tagFilter = viewModel.tagFilterActions,
             )
         }
     if (state.schemaOutdated) {
@@ -357,6 +362,10 @@ fun NotesScreen(
                             scrollBehavior = scrollBehavior,
                         )
                     }
+                }
+                // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
+                if (!state.isSelecting && state.tag == null) {
+                    TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
                 }
                 state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
             }
@@ -953,6 +962,10 @@ private fun EmptyState(
 
             is EmptyReason.NoMatchForTag -> {
                 stringResource(Res.string.notes_empty_tag, reason.tag)
+            }
+
+            EmptyReason.NoMatchForTags -> {
+                stringResource(Res.string.notes_empty_tags)
             }
 
             EmptyReason.LoadFailed -> {
