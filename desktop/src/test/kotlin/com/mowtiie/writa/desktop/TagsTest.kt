@@ -130,7 +130,7 @@ class TagsTest {
 
             onAllNodesWithText("Delete").onLast().performClick()
 
-            awaitText("No tags yet. Add one to a note from its menu.")
+            awaitText("No tags yet. Add one with New tag, or to a note from its menu.")
         }
 
     private fun ComposeUiTest.press(key: Key) {

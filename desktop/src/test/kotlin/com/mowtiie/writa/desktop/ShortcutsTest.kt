@@ -45,6 +45,19 @@ class ShortcutsTest {
         }
 
     @Test
+    fun ctrlNFromAnotherPlaceGoesToTheNotesWithANewNote() =
+        app {
+            onAllNodesWithText("Archive").onFirst().performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Groceries").fetchSemanticsNodes().isEmpty() }
+            onNodeWithText("New note").requestFocus()
+
+            ctrl(Key.N)
+
+            awaitDescription("Title")
+            awaitText("Groceries") // the notes list, beside the new note
+        }
+
+    @Test
     fun ctrlFOpensTheSearchAndEscClosesIt() =
         app {
             onNodeWithText("New note").requestFocus()

@@ -45,7 +45,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import org.jetbrains.compose.resources.getString
@@ -164,8 +166,12 @@ class DesktopContainer(
 
     /** Stops background work, the settings files and the database, when the app exits. */
     fun close() {
-        applicationScope.cancel()
-        runBlocking { storageJob.cancelAndJoin() }
+        // Waits (briefly) for the app's work to stop, so nothing queries the database after it closes.
+        runBlocking {
+            withTimeoutOrNull(CLOSE_WAIT_MS) { applicationScope.coroutineContext.job.cancelAndJoin() }
+            applicationScope.cancel()
+            storageJob.cancelAndJoin()
+        }
         if (databaseLazy.isInitialized()) database.close()
     }
 
@@ -180,6 +186,7 @@ class DesktopContainer(
 
     private companion object {
         // The file names and key purposes hold the user's data: never rename them.
+        const val CLOSE_WAIT_MS = 2_000L
         const val SETTINGS_FILE = "settings"
         const val CONNECTION_FILE = "connection"
         const val SESSION_FILE = "session.properties"
