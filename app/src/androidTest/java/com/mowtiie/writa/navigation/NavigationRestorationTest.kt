@@ -77,7 +77,6 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                drawerData = { DrawerData() },
                 notes = { navigation ->
                     Column {
                         Text("notes", Modifier.testTag("notes"))
@@ -108,7 +107,6 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                drawerData = { DrawerData(noteCount = 1) },
                 tags = { navigation ->
                     Column {
                         Button(onClick = { navigation.onOpenTag("home") }, modifier = Modifier.testTag("home")) {
@@ -147,7 +145,6 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                drawerData = { DrawerData() },
                 notes = { navigation ->
                     Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }
                 },

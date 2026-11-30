@@ -35,7 +35,6 @@ import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
-import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.drawer_notes
 import com.mowtiie.writa.shared.generated.resources.drawer_settings
 import com.mowtiie.writa.shared.generated.resources.drawer_tags
@@ -48,7 +47,6 @@ import com.mowtiie.writa.shared.generated.resources.ic_settings
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -86,7 +84,6 @@ internal enum class Place(
 internal fun AppDrawer(
     drawerState: DrawerState,
     selected: Place?,
-    data: DrawerData,
     onSelect: (Place) -> Unit,
     wide: Boolean = false,
     content: @Composable () -> Unit,
@@ -96,7 +93,7 @@ internal fun AppDrawer(
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
     Row(Modifier.fillMaxSize()) {
         if (permanent) {
-            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { DrawerItems(selected, data, onSelect) }
+            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { DrawerItems(selected, onSelect) }
         }
         Box(Modifier.weight(1f)) {
             ModalNavigationDrawer(
@@ -106,7 +103,7 @@ internal fun AppDrawer(
                     // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
                     // would rest on screen. Only its items are left out while the permanent sheet shows them.
                     ModalDrawerSheet(drawerState) {
-                        if (!permanent) DrawerItems(selected, data, onSelect)
+                        if (!permanent) DrawerItems(selected, onSelect)
                     }
                 },
             ) {
@@ -126,7 +123,6 @@ private val PermanentWidth = 360.dp
 @Composable
 private fun DrawerItems(
     selected: Place?,
-    data: DrawerData,
     onSelect: (Place) -> Unit,
 ) {
     // The places scroll; Settings stays at the bottom, apart from them (About is a group in the settings).
@@ -138,8 +134,7 @@ private fun DrawerItems(
                 fontFamily = LocalSerifFont.current,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
             )
-            // Counts only where they help: the archive and the trash are rarely visited, and a number there is noise.
-            PlaceItem(Place.Notes, selected, onSelect, count = data.noteCount)
+            PlaceItem(Place.Notes, selected, onSelect)
             PlaceItem(Place.Archive, selected, onSelect)
             PlaceItem(Place.Trash, selected, onSelect)
             SectionDivider()
@@ -153,26 +148,18 @@ private fun DrawerItems(
 @Composable
 private fun SectionDivider() = HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
 
-/** A drawer item; a [count] above zero shows at its end and is read out with the label ("Notes, 5 notes"). */
+/** A drawer item: the place's icon and name. */
 @Composable
 private fun PlaceItem(
     place: Place,
     selected: Place?,
     onSelect: (Place) -> Unit,
-    count: Int? = null,
 ) {
-    val label = stringResource(place.label)
-    val shown = count?.takeIf { it > 0 }
-    val description = shown?.let { pluralStringResource(Res.plurals.drawer_item_with_count, it, label, it) }
     NavigationDrawerItem(
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = { Text(stringResource(place.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         icon = { Icon(painterResource(place.icon), contentDescription = null) },
-        badge = shown?.let { { Text(it.toString()) } },
         selected = place == selected,
         onClick = { onSelect(place) },
-        modifier =
-            Modifier
-                .padding(NavigationDrawerItemDefaults.ItemPadding)
-                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
 }
