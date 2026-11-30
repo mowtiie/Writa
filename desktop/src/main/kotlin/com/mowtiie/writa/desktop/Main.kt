@@ -14,6 +14,7 @@ import com.mowtiie.writa.MainViewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.navigation.NavigationStyle
 import com.mowtiie.writa.navigation.WritaNavHost
 import kotlinx.coroutines.launch
 
@@ -36,7 +37,7 @@ fun main() {
 
 /** The same root as Android's `MainActivity`: settings and sign-in state, the theme, then the shared navigation. */
 @Composable
-private fun WritaWindowContent(container: DesktopContainer) {
+internal fun WritaWindowContent(container: DesktopContainer) {
     val viewModel =
         viewModel { MainViewModel(container.connectionStore, container.sessionStore, container.settingsStore) }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -48,7 +49,7 @@ private fun WritaWindowContent(container: DesktopContainer) {
     WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
         CompositionLocalProvider(LocalAppContainer provides container) {
             CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
-                WritaNavHost(authState)
+                WritaNavHost(authState, style = NavigationStyle.Rail)
             }
         }
     }

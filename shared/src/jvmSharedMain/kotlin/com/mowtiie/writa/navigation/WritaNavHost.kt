@@ -3,6 +3,7 @@ package com.mowtiie.writa.navigation
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,6 +68,8 @@ fun WritaNavHost(
     drawerData: @Composable () -> DrawerData = { collectDrawerData() },
     /** Whether the window is wide enough (Material's "expanded", 840dp) for the drawer to stay open. */
     wide: Boolean = isWideWindow(),
+    /** The phone's drawer, or the desktop's rail (which follows the window's width itself). */
+    style: NavigationStyle = NavigationStyle.Drawer,
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
@@ -78,8 +81,16 @@ fun WritaNavHost(
 
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val railState = rememberWideNavigationRailState()
     val scope = rememberCoroutineScope()
-    val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+    val openDrawer: () -> Unit = {
+        scope.launch {
+            when (style) {
+                NavigationStyle.Drawer -> drawerState.open()
+                NavigationStyle.Rail -> railState.expand()
+            }
+        }
+    }
     val current by navController.currentBackStackEntryAsState()
     val showing = current?.destination?.place()
 
@@ -92,21 +103,17 @@ fun WritaNavHost(
             onBack = { navController.popBackStack() },
         )
 
-    AppDrawer(
-        drawerState = drawerState,
-        selected = showing,
-        data = drawerData(),
-        wide = wide,
-        onSelect = { target ->
-            scope.launch { drawerState.close() }
-            // Tags is selected in a tag view too; picking it there goes back to the list of tags below.
-            val inTagView = current?.destination?.hasRoute(TagRoute::class) == true
-            when {
-                target == Place.Tags && inTagView -> navController.popBackStack<TagsRoute>(inclusive = false)
-                target != showing -> navController.open(target)
-            }
-        },
-    ) {
+    val onSelect: (Place) -> Unit = { target ->
+        scope.launch { drawerState.close() }
+        // Tags is selected in a tag view too; picking it there goes back to the list of tags below.
+        val inTagView = current?.destination?.hasRoute(TagRoute::class) == true
+        when {
+            target == Place.Tags && inTagView -> navController.popBackStack<TagsRoute>(inclusive = false)
+            target != showing -> navController.open(target)
+        }
+    }
+
+    val screens: @Composable () -> Unit = {
         NavHost(navController = navController, startDestination = NotesRoute) {
             composable<LoginRoute> { login { navController.popBackStack() } }
             composable<NotesRoute> { notes(notesNavigation()) }
@@ -141,6 +148,15 @@ fun WritaNavHost(
                 )
             }
             composable<AboutRoute> { about(openDrawer) }
+        }
+    }
+    when (style) {
+        NavigationStyle.Drawer -> {
+            AppDrawer(drawerState, showing, drawerData(), onSelect, wide, screens)
+        }
+
+        NavigationStyle.Rail -> {
+            AppRail(railState, showing, drawerData(), onSelect, screens)
         }
     }
     LaunchedEffect(authState) { navController.follow(authState) }
