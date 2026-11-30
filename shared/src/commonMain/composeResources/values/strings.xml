@@ -116,7 +116,13 @@
     <string name="shortcut_save">Save</string>
     <string name="shortcut_close">Close the note, dialog or selection</string>
     <string name="shortcut_view">Switch Write / Preview / Split</string>
-    <string name="shortcut_format">Bold, italic, link (in the note\'s text)</string>
+    <string name="shortcut_format">Bold, italic, link (in the note's text)</string>
+    <string name="shortcut_strikethrough">Strikethrough</string>
+    <string name="shortcut_code">Code</string>
+    <string name="shortcut_text_style">Normal text, Heading 1 to 3</string>
+    <string name="shortcut_lists">Numbered list, bulleted list, checklist</string>
+    <string name="shortcut_indent">Outdent, indent a list item</string>
+    <string name="shortcut_undo">Undo, redo</string>
     <string name="shortcut_ctrl_click">Add or remove a note from the selection</string>
     <string name="shortcut_shift_click">Select a range</string>
     <string name="shortcut_select_all">Select all notes</string>

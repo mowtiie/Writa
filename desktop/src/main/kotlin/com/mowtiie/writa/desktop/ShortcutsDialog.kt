@@ -19,10 +19,13 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.shortcut_close
+import com.mowtiie.writa.shared.generated.resources.shortcut_code
 import com.mowtiie.writa.shared.generated.resources.shortcut_ctrl_click
 import com.mowtiie.writa.shared.generated.resources.shortcut_delete
 import com.mowtiie.writa.shared.generated.resources.shortcut_format
 import com.mowtiie.writa.shared.generated.resources.shortcut_help
+import com.mowtiie.writa.shared.generated.resources.shortcut_indent
+import com.mowtiie.writa.shared.generated.resources.shortcut_lists
 import com.mowtiie.writa.shared.generated.resources.shortcut_new_note
 import com.mowtiie.writa.shared.generated.resources.shortcut_places
 import com.mowtiie.writa.shared.generated.resources.shortcut_save
@@ -30,6 +33,9 @@ import com.mowtiie.writa.shared.generated.resources.shortcut_search
 import com.mowtiie.writa.shared.generated.resources.shortcut_select_all
 import com.mowtiie.writa.shared.generated.resources.shortcut_settings
 import com.mowtiie.writa.shared.generated.resources.shortcut_shift_click
+import com.mowtiie.writa.shared.generated.resources.shortcut_strikethrough
+import com.mowtiie.writa.shared.generated.resources.shortcut_text_style
+import com.mowtiie.writa.shared.generated.resources.shortcut_undo
 import com.mowtiie.writa.shared.generated.resources.shortcut_view
 import com.mowtiie.writa.shared.generated.resources.shortcuts_close
 import com.mowtiie.writa.shared.generated.resources.shortcuts_title
@@ -45,6 +51,12 @@ private val ShortcutList: List<Pair<String, StringResource>> =
         "Esc" to Res.string.shortcut_close,
         "Ctrl+Shift+P" to Res.string.shortcut_view,
         "Ctrl+B / I / K" to Res.string.shortcut_format,
+        "Ctrl+Shift+X" to Res.string.shortcut_strikethrough,
+        "Ctrl+E" to Res.string.shortcut_code,
+        "Ctrl+Alt+0 … 3" to Res.string.shortcut_text_style,
+        "Ctrl+Shift+7 / 8 / 9" to Res.string.shortcut_lists,
+        "Ctrl+[ / ]" to Res.string.shortcut_indent,
+        "Ctrl+Z / Ctrl+Shift+Z" to Res.string.shortcut_undo,
         "Ctrl+click" to Res.string.shortcut_ctrl_click,
         "Shift+click" to Res.string.shortcut_shift_click,
         "Ctrl+A" to Res.string.shortcut_select_all,
@@ -88,4 +100,4 @@ internal fun ShortcutsDialog(onDismiss: () -> Unit) {
     )
 }
 
-private val KeysWidth = 128.dp
+private val KeysWidth = 184.dp

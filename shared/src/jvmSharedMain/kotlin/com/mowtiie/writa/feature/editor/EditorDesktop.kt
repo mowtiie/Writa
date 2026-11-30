@@ -68,6 +68,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
@@ -456,7 +457,12 @@ internal fun DesktopFormatBar(
 
     val styles =
         TextStyles.map { level ->
-            BarItem(styleName(level), styleIcon(level), checked = level == headingLevel) { setStyle(level) }
+            BarItem(
+                styleName(level),
+                styleIcon(level),
+                Shortcut.TextStyles[level].keys,
+                checked = level == headingLevel,
+            ) { setStyle(level) }
         }
     val groups =
         listOf(
@@ -480,25 +486,25 @@ internal fun DesktopFormatBar(
             BarGroup(styles, StyleMenuWidth) { TextStyleMenu(headingLevel, setStyle) },
             BarGroup(
                 listOf(
-                    item(FormatButton.Bold, "Ctrl+B"),
-                    item(FormatButton.Italic, "Ctrl+I"),
-                    item(FormatButton.Strikethrough),
+                    item(FormatButton.Bold, Shortcut.Bold.keys),
+                    item(FormatButton.Italic, Shortcut.Italic.keys),
+                    item(FormatButton.Strikethrough, Shortcut.Strikethrough.keys),
                 ),
             ),
             BarGroup(
                 listOf(
-                    item(FormatButton.BulletList),
-                    item(FormatButton.NumberedList),
-                    item(FormatButton.Checklist),
-                    item(FormatButton.Outdent, enabled = canOutdent),
-                    item(FormatButton.Indent, enabled = canIndent),
+                    item(FormatButton.BulletList, Shortcut.BulletList.keys),
+                    item(FormatButton.NumberedList, Shortcut.NumberedList.keys),
+                    item(FormatButton.Checklist, Shortcut.Checklist.keys),
+                    item(FormatButton.Outdent, Shortcut.Outdent.keys, enabled = canOutdent),
+                    item(FormatButton.Indent, Shortcut.Indent.keys, enabled = canIndent),
                 ),
             ),
             BarGroup(
                 listOf(
                     item(FormatButton.Quote),
-                    item(FormatButton.Code),
-                    item(FormatButton.Link, "Ctrl+K"),
+                    item(FormatButton.Code, Shortcut.Code.keys),
+                    item(FormatButton.Link, Shortcut.Link.keys),
                 ),
             ),
         )
@@ -548,6 +554,9 @@ private fun groupsThatFit(
 /** The Text style menu's choices: normal text, then headings 1 to 3 (deeper ones are typed by hand). */
 private val TextStyles = 0..3
 
+/** The text styles' keys, together. */
+private const val TEXT_STYLE_KEYS = "Ctrl+Alt+0–3"
+
 @Composable
 private fun styleName(level: Int): String =
     if (level == 0) {
@@ -574,7 +583,7 @@ private fun TextStyleMenu(
     Box {
         TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-            tooltip = { PlainTooltip { Text(label) } },
+            tooltip = { PlainTooltip { Text("$label ($TEXT_STYLE_KEYS)") } },
             state = rememberTooltipState(),
         ) {
             Surface(
@@ -607,7 +616,24 @@ private fun TextStyleMenu(
             for (choice in TextStyles) {
                 DropdownMenuItem(
                     text = { Text(styleName(choice), style = styleTypography(choice)) },
-                    trailingIcon = if (choice == level) menuItemEnd(Res.drawable.ic_check) else null,
+                    // The keys, and a tick on the current one (a blank in its place on the others, so the keys line up).
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                Shortcut.TextStyles[choice].keys,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Box(Modifier.size(24.dp)) {
+                                if (choice ==
+                                    level
+                                ) {
+                                    Icon(painterResource(Res.drawable.ic_check), contentDescription = null)
+                                }
+                            }
+                        }
+                    },
                     onClick = {
                         open = false
                         onPick(choice)
