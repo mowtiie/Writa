@@ -1,9 +1,14 @@
 package com.mowtiie.writa.desktop
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -12,6 +17,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.MainViewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
+import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.Shortcuts
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.navigation.NavigationStyle
@@ -21,8 +29,11 @@ import kotlinx.coroutines.launch
 fun main() {
     val container = DesktopContainer(DesktopDirs.data)
     container.applicationScope.launch { container.sessionStore.warmUp() }
+    val shortcuts = Shortcuts()
     application {
         Window(
+            // Keys that nothing focused took, such as Ctrl+N right after a note closed.
+            onKeyEvent = { event -> Shortcut.of(event)?.let(shortcuts::dispatch) ?: false },
             onCloseRequest = {
                 container.close()
                 exitApplication()
@@ -30,14 +41,17 @@ fun main() {
             title = "Writa",
             state = rememberWindowState(width = 1200.dp, height = 800.dp),
         ) {
-            WritaWindowContent(container)
+            WritaWindowContent(container, shortcuts)
         }
     }
 }
 
 /** The same root as Android's `MainActivity`: settings and sign-in state, the theme, then the shared navigation. */
 @Composable
-internal fun WritaWindowContent(container: DesktopContainer) {
+internal fun WritaWindowContent(
+    container: DesktopContainer,
+    shortcuts: Shortcuts = remember { Shortcuts() },
+) {
     val viewModel =
         viewModel { MainViewModel(container.connectionStore, container.sessionStore, container.settingsStore) }
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -47,9 +61,17 @@ internal fun WritaWindowContent(container: DesktopContainer) {
     // Windows has no battery saver theme switch for apps to follow; "Battery saver" reads as light.
     val darkTheme = current.theme.isDark(isSystemInDarkTheme(), batterySaver = false)
     WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
-        CompositionLocalProvider(LocalAppContainer provides container) {
+        CompositionLocalProvider(LocalAppContainer provides container, LocalShortcuts provides shortcuts) {
             CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
-                WritaNavHost(authState, style = NavigationStyle.Rail)
+                // Seen before the focused field gets them, so Ctrl+S and Esc work while typing.
+                Box(
+                    Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                        Shortcut.of(event)?.let(shortcuts::dispatch)
+                            ?: false
+                    },
+                ) {
+                    WritaNavHost(authState, style = NavigationStyle.Rail)
+                }
             }
         }
     }

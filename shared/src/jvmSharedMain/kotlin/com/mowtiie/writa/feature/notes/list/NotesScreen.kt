@@ -91,7 +91,9 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
@@ -270,6 +272,11 @@ fun NotesScreen(
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     // Back leaves the selection before it leaves the screen.
     BackHandler(enabled = state.isSelecting, onBack = actions.onClearSelection)
+    // The desktop's keys (nothing on the phone).
+    OnShortcut(Shortcut.NewNote, enabled = !state.isSelecting) { navigation.onCreateNote() }
+    OnShortcut(Shortcut.Search, enabled = !state.isSelecting && !state.isSearchOpen) { actions.onSearchOpen() }
+    OnShortcut(Shortcut.Close, enabled = state.isSearchOpen && !state.isSelecting) { actions.onSearchClose() }
+    OnShortcut(Shortcut.Close, enabled = state.isSelecting) { actions.onClearSelection() }
 
     val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()

@@ -100,6 +100,8 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
@@ -295,6 +297,10 @@ fun EditorScreen(
     BackHandler(enabled = !tagsOpen, onBack = requestClose)
     val currentRequestClose by rememberUpdatedState(requestClose)
     LaunchedEffect(closeRequests) { if (closeRequests > 0) currentRequestClose() }
+    // The desktop's keys (nothing on the phone): Esc is Back, so unsaved changes are still asked about.
+    val editable = state.load == EditorLoad.Ready && !tagsOpen && !showDiscard && !showTrash
+    OnShortcut(Shortcut.Save, enabled = editable && !state.isSaving) { actions.onSave() }
+    OnShortcut(Shortcut.Close, enabled = !tagsOpen && !showDiscard && !showTrash) { currentRequestClose() }
     val openTags = {
         actions.onTagPickerOpened()
         tagsOpen = true
