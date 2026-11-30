@@ -165,11 +165,7 @@ fun NoteListItem(
     showPinned: Boolean = true,
     selected: Boolean? = null,
     onLongClickLabel: String = stringResource(Res.string.notes_actions),
-    /** Shown as icons at the note's end while the pointer is over it (the desktop's; the phone swipes instead). */
-    hoverActions: List<RightClickItem> = emptyList(),
 ) {
-    val hover = remember { MutableInteractionSource() }
-    val hovered by hover.collectIsHoveredAsState()
     val renderMarkdown = LocalRenderMarkdown.current
     val snippet =
         remember(note.content, renderMarkdown) {
@@ -231,12 +227,6 @@ fun NoteListItem(
     if (selected == null) {
         // The note open beside the list stands out, and screen readers hear it as the selected one.
         val open = LocalOpenNote.current == note.id
-        val shownTrailing =
-            if (hovered && hoverActions.isNotEmpty()) {
-                { HoverActions(hoverActions) }
-            } else {
-                trailing
-            }
         SegmentedListItem(
             onClick = onClick,
             onLongClick = onLongClick,
@@ -244,7 +234,7 @@ fun NoteListItem(
             shapes = shapes,
             colors = if (open) openNoteListItemColors() else noteListItemColors(),
             modifier =
-                modifier.fillMaxWidth().hoverable(hover).then(
+                modifier.fillMaxWidth().then(
                     if (open) {
                         Modifier.openMark(MaterialTheme.colorScheme.primary).semantics { this.selected = true }
                     } else {
@@ -253,7 +243,7 @@ fun NoteListItem(
                 ),
             overlineContent = overline,
             supportingContent = supporting,
-            trailingContent = shownTrailing,
+            trailingContent = trailing,
             content = title,
         )
     } else {
@@ -329,24 +319,6 @@ private fun Modifier.openMark(color: Color): Modifier =
 
 private val OpenMarkWidth = 4.dp
 private val OpenMarkInset = 16.dp
-
-/** The hover actions: small icon buttons, each read out by its label. */
-@Composable
-private fun HoverActions(actions: List<RightClickItem>) {
-    Row {
-        for (action in actions) {
-            IconButton(onClick = action.onClick, modifier = Modifier.size(HoverButtonSize)) {
-                Icon(
-                    painterResource(checkNotNull(action.icon)),
-                    contentDescription = action.label,
-                    modifier = Modifier.size(PinSize),
-                )
-            }
-        }
-    }
-}
-
-private val HoverButtonSize = 32.dp
 
 /** The open note's colours: the same container as a selected note, without the selection's tick. */
 @Composable

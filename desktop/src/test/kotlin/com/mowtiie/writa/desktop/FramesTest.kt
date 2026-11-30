@@ -17,9 +17,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.withKeyDown
 import com.mowtiie.writa.core.ui.WindowTitle
 import org.junit.Assert.assertEquals
@@ -96,16 +98,18 @@ class FramesTest {
         }
 
     @Test
-    fun hoveringANoteShowsItsActions() =
+    fun hoveringANoteShowsNoButtonsOrSwipe() =
         app {
+            // The right-click menu is the desktop's one way to a note's actions.
+            onAllNodesWithText("Holiday plans").onFirst().performMouseInput { enter(center) }
+            waitForIdle()
             assertEquals(0, count("Pin"))
 
-            onAllNodesWithText("Holiday plans").onFirst().performMouseInput { enter(center) }
-
-            awaitDescription("Pin")
+            onAllNodesWithText("Holiday plans").onFirst().performTouchInput { swipeLeft() }
+            waitForIdle()
+            assertEquals(0, count("Pin"))
+            assertEquals(0, count("Move to trash"))
             screenshot("frames-hover")
-            onNodeWithContentDescription("Pin").performClick()
-            awaitText("Pinned")
         }
 
     @Test
