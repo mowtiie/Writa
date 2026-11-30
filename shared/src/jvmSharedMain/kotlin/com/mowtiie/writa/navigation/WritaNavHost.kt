@@ -10,12 +10,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
@@ -24,6 +26,7 @@ import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.feature.about.AboutDestination
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
+import com.mowtiie.writa.feature.auth.LoginDialogContent
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.notes.list.NotesDestination
@@ -96,7 +99,13 @@ fun WritaNavHost(
         }
     }
     val current by navController.currentBackStackEntryAsState()
-    val showing = current?.destination?.place()
+    // Over the settings, the desktop's sign-in dialog leaves the rail showing the settings.
+    val showing =
+        current?.destination?.place()
+            ?: navController.previousBackStackEntry
+                ?.destination
+                ?.takeIf { style == NavigationStyle.Rail && current?.destination?.hasRoute(LoginRoute::class) == true }
+                ?.place()
 
     /** The list's ways out; in a tag view, [tag], a new note starts with the tag and Back returns to the Tags screen. */
     fun notesNavigation(tag: String? = null) =
@@ -127,7 +136,19 @@ fun WritaNavHost(
 
     val screens: @Composable () -> Unit = {
         NavHost(navController = navController, startDestination = NotesRoute) {
-            composable<LoginRoute> { login { navController.popBackStack() } }
+            when (style) {
+                NavigationStyle.Drawer -> {
+                    composable<LoginRoute> { login { navController.popBackStack() } }
+                }
+
+                // A centred dialog over the settings on the desktop. Esc and Cancel are its own, so it stays open
+                // while signing in.
+                NavigationStyle.Rail -> {
+                    dialog<LoginRoute>(
+                        dialogProperties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+                    ) { LoginDialogContent(onBack = { navController.popBackStack() }) }
+                }
+            }
             composable<NotesRoute> { notesScreen(notesNavigation(), null) }
             composable<TagRoute> { entry ->
                 val tag = entry.toRoute<TagRoute>().tag

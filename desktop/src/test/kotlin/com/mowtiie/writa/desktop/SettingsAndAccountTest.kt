@@ -1,8 +1,10 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -10,8 +12,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -84,21 +88,43 @@ class SettingsAndAccountTest {
         }
 
     @Test
-    fun signInChecksTheEmailAndBackReturnsToTheSettings() =
+    fun signInIsADialogOverTheSettingsThatChecksTheEmail() =
         app(connected = true) {
             openSettings()
             onAllNodesWithText("Sign in").onFirst().performScrollTo().performClick()
             awaitText("Email")
 
-            onAllNodesWithText("Email").onFirst().performTextReplacement("nope")
-            onAllNodesWithText("Password").onFirst().performTextReplacement("secret123")
+            // A dialog over the settings, the rail still there.
+            onNodeWithText("Appearance").assertExists()
+            onNodeWithText("Archive").assertIsDisplayed()
+
+            onAllNodesWithText("Email").onLast().performTextReplacement("nope")
+            onAllNodesWithText("Password").onLast().performTextReplacement("secret123")
             onAllNodesWithText("Sign in").onLast().performClick()
 
             awaitText("Enter a valid email address")
             screenshot("login")
 
-            onNodeWithContentDescription("Navigate up").performClick()
-            awaitText("Appearance")
+            onNodeWithText("Cancel").performClick()
+            waitUntil(
+                "the dialog closes",
+                UI_TIMEOUT_MS,
+            ) { onAllNodesWithText("Email").fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun escClosesTheSignInDialog() =
+        app(connected = true) {
+            openSettings()
+            onAllNodesWithText("Sign in").onFirst().performScrollTo().performClick()
+            awaitText("Email")
+
+            onAllNodes(isRoot()).onLast().performKeyInput { pressKey(Key.Escape) }
+
+            waitUntil(
+                "the dialog closes",
+                UI_TIMEOUT_MS,
+            ) { onAllNodesWithText("Email").fetchSemanticsNodes().isEmpty() }
         }
 
     private fun ComposeUiTest.openSettings() {
