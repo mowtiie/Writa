@@ -9,6 +9,7 @@ import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.attempt
 import com.mowtiie.writa.feature.notes.ui.NoteSearch
 import com.mowtiie.writa.feature.notes.ui.NoteSearchState
+import com.mowtiie.writa.feature.notes.ui.TagFilterState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,7 @@ data class ArchiveUiState(
     val isLoaded: Boolean = false,
     val actionFailed: Boolean = false,
     val search: NoteSearchState = NoteSearchState(),
+    val tagFilter: TagFilterState = TagFilterState(),
     /** How many notes are archived, whatever the search: none, or none that match. */
     val total: Int = 0,
 )
@@ -41,10 +43,18 @@ class ArchiveViewModel(
     private val actionFailed = MutableStateFlow(false)
     private val search = NoteSearch(savedState, settingsStore, viewModelScope)
     val searchActions = search.actions
+    val tagFilterActions = search.tagActions
 
     val state: StateFlow<ArchiveUiState> =
         combine(search.apply(repository.observeArchived()), actionFailed) { searched, failed ->
-            ArchiveUiState(searched.notes, isLoaded = true, actionFailed = failed, searched.search, searched.total)
+            ArchiveUiState(
+                searched.notes,
+                isLoaded = true,
+                actionFailed = failed,
+                searched.search,
+                searched.tagFilter,
+                searched.total,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ArchiveUiState())
 
     fun onUnarchive(ids: List<Long>) = change { repository.setArchived(ids, false) > 0 }

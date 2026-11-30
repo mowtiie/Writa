@@ -9,6 +9,9 @@ data class NoteListQuery(
     /** The [Tags.key] of the one tag the notes must have, or null for every note. */
     val tagKey: String? = null,
     val sort: Sort = Sort.NEWEST,
+    /** The [Tags.key]s picked in the tag filter: a note must have all of them, or any of them ([matchAll] false). */
+    val tags: Set<String> = emptySet(),
+    val matchAll: Boolean = true,
 )
 
 /**
@@ -25,7 +28,9 @@ class SearchableNotes(
         val needle = query.search.trim().lowercase()
         val matching =
             notes.filter { note ->
-                Tags.matches(note.tags, query.tagKey) && (needle.isEmpty() || needle in haystacks.getValue(note.id))
+                Tags.matches(note.tags, query.tagKey) &&
+                    Tags.matchesFilter(note.tags, query.tags, query.matchAll) &&
+                    (needle.isEmpty() || needle in haystacks.getValue(note.id))
             }
         return sorted(matching, query.sort).sortedByDescending { it.pinned }
     }

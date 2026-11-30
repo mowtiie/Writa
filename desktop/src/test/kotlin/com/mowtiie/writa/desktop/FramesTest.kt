@@ -140,8 +140,8 @@ class FramesTest {
         app {
             openNote("Groceries")
 
-            // On the chip, and on the note in the list beside it.
-            assertEquals(2, onAllNodesWithText("#home").fetchSemanticsNodes().size)
+            // On the chip, on the note in the list beside it, and in the list's tag filter.
+            assertEquals(3, onAllNodesWithText("#home").fetchSemanticsNodes().size)
             onNodeWithText("Tag").assertIsDisplayed()
             onNodeWithText("2 words").assertIsDisplayed()
             onNodeWithText("Markdown").assertIsDisplayed()

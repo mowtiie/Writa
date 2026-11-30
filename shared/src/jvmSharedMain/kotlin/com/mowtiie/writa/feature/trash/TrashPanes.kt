@@ -43,6 +43,7 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.LocalOpenNote
 import com.mowtiie.writa.feature.notes.ui.NoteSearchActions
+import com.mowtiie.writa.feature.notes.ui.TagFilterActions
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_delete
@@ -68,6 +69,7 @@ internal fun TrashWithPreview(
     actions: TrashActions,
     onOpenDrawer: () -> Unit,
     searchActions: NoteSearchActions = NoteSearchActions(),
+    tagFilterActions: TagFilterActions = TagFilterActions(),
 ) {
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     // Gone from the trash (restored, deleted, or deleted on another device): nothing to show.
@@ -76,7 +78,14 @@ internal fun TrashWithPreview(
         detailOpen = open != null,
         list = {
             CompositionLocalProvider(LocalOpenNote provides open?.id) {
-                TrashScreen(state, actions, onOpenDrawer, onOpenNote = { openId = it }, searchActions = searchActions)
+                TrashScreen(
+                    state,
+                    actions,
+                    onOpenDrawer,
+                    onOpenNote = { openId = it },
+                    searchActions = searchActions,
+                    tagFilterActions = tagFilterActions,
+                )
             }
         },
         detail = {

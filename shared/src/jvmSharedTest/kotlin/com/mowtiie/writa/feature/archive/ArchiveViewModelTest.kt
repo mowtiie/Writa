@@ -76,6 +76,14 @@ class ArchiveViewModelTest {
             backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { it.state.collect {} }
         }
 
+    private fun seedTagged(
+        id: Long,
+        tags: List<String>,
+    ) = runBlocking {
+        val note = Note(id, "t$id", "c$id", tags, false, true, "2026-11-01T10:00:00+00:00", null, null)
+        fixture.dao.insert(fixture.codec.encode(note, id))
+    }
+
     private fun seed(
         id: Long,
         archived: Boolean = true,
@@ -122,6 +130,26 @@ class ArchiveViewModelTest {
             val closed = viewModel.state.first { !it.search.isSearchOpen }
             assertEquals(setOf(1L, 2L), closed.notes.map { it.id }.toSet())
             assertEquals("", closed.search.search)
+        }
+
+    @Test
+    fun theArchiveHasATagFilterOfItsOwnTags() =
+        runTest {
+            seedTagged(1, listOf("old"))
+            seedTagged(2, listOf("old", "tax"))
+            val viewModel = viewModel()
+            val loaded = viewModel.state.first { it.isLoaded }
+            assertEquals(listOf("old", "tax"), loaded.tagFilter.tags.map { it.name })
+
+            viewModel.tagFilterActions.onToggle("tax")
+
+            assertEquals(
+                listOf(2L),
+                viewModel.state
+                    .first { it.tagFilter.isActive }
+                    .notes
+                    .map { it.id },
+            )
         }
 
     @Test

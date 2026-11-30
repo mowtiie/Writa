@@ -409,6 +409,66 @@ class NoteListViewModelTest {
         }
 
     @Test
+    fun theTagFilterKeepsTheNotesWithAllOrAnyOfThePickedTags() =
+        runTest {
+            seed(note(1, tags = listOf("work")), position = 0)
+            seed(note(2, tags = listOf("Home")), position = 1)
+            seed(note(3, tags = listOf("work", "home")), position = 2)
+            seed(note(4), position = 3)
+            val viewModel = viewModel()
+            val loaded = viewModel.loaded()
+            // The list's tags, most used first, each once whatever its case.
+            assertEquals(
+                listOf("home" to 2, "work" to 2),
+                loaded.tagFilter.tags.map { it.name.lowercase() to it.count },
+            )
+
+            viewModel.tagFilterActions.onToggle("work")
+            viewModel.tagFilterActions.onToggle("home")
+            val all = viewModel.state.first { it.tagFilter.selected.size == 2 }
+            assertEquals(listOf("t3"), all.items.map { it.note.title })
+
+            viewModel.tagFilterActions.onMatchAllChange(false)
+            val any = viewModel.state.first { !it.tagFilter.matchAll }
+            assertEquals(listOf("t1", "t2", "t3"), any.items.map { it.note.title })
+
+            viewModel.tagFilterActions.onClear()
+            assertEquals(
+                4,
+                viewModel.state
+                    .first { !it.tagFilter.isActive }
+                    .items.size,
+            )
+        }
+
+    @Test
+    fun aTagFilterThatLeavesNothingSaysSo() =
+        runTest {
+            seed(note(1, tags = listOf("work")), position = 0)
+            seed(note(2, tags = listOf("home")), position = 1)
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.tagFilterActions.onToggle("work")
+            viewModel.tagFilterActions.onToggle("home")
+
+            assertEquals(
+                EmptyReason.NoMatchForTags,
+                viewModel.state.first { it.tagFilter.selected.size == 2 }.emptyReason,
+            )
+        }
+
+    @Test
+    fun aTagViewHasNoFilterRow() =
+        runTest {
+            seed(note(1, tags = listOf("work", "home")), position = 0)
+
+            val state = viewModel(tagView("work")).loaded()
+
+            assertTrue(state.tagFilter.tags.isEmpty())
+        }
+
+    @Test
     fun aTagViewShowsOnlyTheNotesWithThatTagWhateverItsCase() =
         runTest {
             seed(note(1, tags = listOf("Work")), position = 0)

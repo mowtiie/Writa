@@ -13,6 +13,9 @@ import com.mowtiie.writa.feature.notes.SearchableNotes
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.feature.notes.ui.TagChoice
+import com.mowtiie.writa.feature.notes.ui.TagFilter
+import com.mowtiie.writa.feature.notes.ui.TagFilterState
 import com.mowtiie.writa.feature.notes.ui.rangeSelection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +70,8 @@ data class NoteListUiState(
     val message: NoteListMessage? = null,
     /** Someone is signed in, so there is something to refresh. */
     val isSyncing: Boolean = false,
+    /** The tag filter row (none in a tag view, already about one tag). */
+    val tagFilter: TagFilterState = TagFilterState(),
     /** The keys ([NoteListItem.key]) of the selected notes, all of them listed. Empty when not selecting. */
     val selected: Set<Long> = emptySet(),
 ) {
@@ -105,6 +110,8 @@ class NoteListViewModel(
     private var undoTimer: Job? = null
 
     private val sort: Flow<Sort> = settingsStore.settings.map { it.sort }.distinctUntilChanged()
+    private val filter = TagFilter(savedState)
+    val tagFilterActions = filter.actions
 
     /** The notes the user can see: a note being swiped away, or on its way to the trash, is left out. */
     private val visible: Flow<Visible> =
@@ -125,8 +132,10 @@ class NoteListViewModel(
         Indexed(visible.items, SearchableNotes(visible.items.map { it.note }), visible.pendingDelete)
 
     private val listing: Flow<Listing> =
-        combine(indexed, search, sort) { indexed, search, sort ->
-            indexed.shape(search, tagKey, sort)
+        combine(indexed, search, sort, filter.choice) { indexed, search, sort, choice ->
+            // A tag view is about one tag already: no filter row there.
+            val tags = if (tagKey == null) choice else TagChoice(emptySet(), true)
+            indexed.shape(search, tagKey, sort, tags, if (tagKey == null) filter.state(indexed.notes, tags) else null)
         }.flowOn(defaultDispatcher)
 
     private val chrome: Flow<Chrome> =
@@ -173,6 +182,7 @@ class NoteListViewModel(
                         search = listing.search,
                         loadFailed = refresh is RefreshState.Failed,
                         tag = tag,
+                        filtering = listing.tagFilter?.isActive == true,
                     ),
                 pendingChanges = pendingChanges,
                 schemaOutdated = sync.schemaOutdated,
@@ -180,6 +190,7 @@ class NoteListViewModel(
                 message = chrome.message,
                 isSyncing = sync.isSyncing,
                 selected = listing.items.mapNotNullTo(LinkedHashSet()) { it.key.takeIf(selection::contains) },
+                tagFilter = listing.tagFilter ?: TagFilterState(),
             )
         }.stateIn(
             viewModelScope,
@@ -440,6 +451,7 @@ class NoteListViewModel(
         val search: String,
         val sort: Sort,
         val pendingDelete: PendingDelete?,
+        val tagFilter: TagFilterState?,
     )
 
     private class Indexed(
@@ -447,14 +459,19 @@ class NoteListViewModel(
         val searchable: SearchableNotes,
         val pendingDelete: PendingDelete?,
     ) {
+        val notes: List<Note> get() = items.map { it.note }
+
         fun shape(
             search: String,
             tagKey: String?,
             sort: Sort,
+            choice: TagChoice,
+            tagFilter: TagFilterState?,
         ): Listing {
             val byId = items.associateBy { it.note.id }
-            val shown = searchable.apply(NoteListQuery(search, tagKey, sort)).map { byId.getValue(it.id) }
-            return Listing(shown, items.size, search, sort, pendingDelete)
+            val query = NoteListQuery(search, tagKey, sort, choice.selected, choice.matchAll)
+            val shown = searchable.apply(query).map { byId.getValue(it.id) }
+            return Listing(shown, items.size, search, sort, pendingDelete, tagFilter)
         }
     }
 

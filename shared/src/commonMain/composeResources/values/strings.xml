@@ -155,6 +155,11 @@
     <string name="notes_pane_empty">Select a note to read or edit it</string>
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>
+    <string name="notes_empty_tags">No notes have these tags</string>
+    <string name="tag_filter_clear">Clear</string>
+    <string name="tag_filter_more">More (%1$d)</string>
+    <string name="tag_filter_match_all">Match all</string>
+    <string name="tag_filter_match_any">Match any</string>
     <string name="notes_tag_title">#%1$s</string>
     <string name="notes_loading">Loading notes…</string>
     <string name="notes_pinned">Pinned</string>

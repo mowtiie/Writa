@@ -46,6 +46,9 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
+import com.mowtiie.writa.feature.notes.ui.TagCount
+import com.mowtiie.writa.feature.notes.ui.TagFilterActions
+import com.mowtiie.writa.feature.notes.ui.TagFilterState
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.navigate_up
@@ -100,6 +103,8 @@ import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import com.mowtiie.writa.shared.generated.resources.notes_trashed
 import com.mowtiie.writa.shared.generated.resources.notes_undo
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out
+import com.mowtiie.writa.shared.generated.resources.tag_filter_clear
+import com.mowtiie.writa.shared.generated.resources.tag_filter_match_all
 import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -146,6 +151,12 @@ class NotesScreenTest {
             onTrashSelected = { calls += "trashSelected" },
             onRetrySelected = { calls += "retrySelected" },
             onDiscardSelected = { calls += "discardSelected" },
+            tagFilter =
+                TagFilterActions(
+                    onToggle = { calls += "tag:$it" },
+                    onMatchAllChange = { calls += "matchAll:$it" },
+                    onClear = { calls += "clearTags" },
+                ),
         )
 
     private val navigation =
@@ -157,6 +168,29 @@ class NotesScreenTest {
         )
 
     // Most of these tests are about a signed-in user; the ones without an account say so.
+    @Test
+    fun theTagFilterRowPicksTagsAndOffersAllOrAnyOnceTwoArePicked() {
+        val filter =
+            TagFilterState(
+                tags = listOf(TagCount("work", 3), TagCount("home", 2)),
+                selected = setOf("work", "home"),
+            )
+        show(NoteListUiState(isLoaded = true, isSyncing = true, tagFilter = filter))
+
+        rule.onNodeWithText("#home").performClick()
+        rule.onNodeWithText(text(Res.string.tag_filter_match_all)).performClick()
+        rule.onNodeWithText(text(Res.string.tag_filter_clear)).performClick()
+
+        assertEquals(listOf("tag:home", "matchAll:false", "clearTags"), calls)
+    }
+
+    @Test
+    fun aListWithoutTagsHasNoFilterRow() {
+        show()
+
+        rule.onAllNodesWithText(text(Res.string.tag_filter_clear)).assertCountEquals(0)
+    }
+
     private fun show(initial: NoteListUiState = NoteListUiState(isLoaded = true, isSyncing = true)) {
         state = initial
         rule.setContent {

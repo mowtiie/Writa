@@ -76,6 +76,18 @@ class TagsTest {
     }
 
     @Test
+    fun aFilterOfSeveralTagsMatchesAllOrAnyWhateverTheirCase() {
+        val picked = setOf("home", "work")
+
+        assertTrue(Tags.matchesFilter(listOf("Home", "WORK", "x"), picked, all = true))
+        assertFalse(Tags.matchesFilter(listOf("Home"), picked, all = true))
+        assertTrue(Tags.matchesFilter(listOf("Home"), picked, all = false))
+        assertFalse(Tags.matchesFilter(listOf("other"), picked, all = false))
+        // No filter: every note.
+        assertTrue(Tags.matchesFilter(emptyList(), emptySet(), all = true))
+    }
+
+    @Test
     fun noTagMatchesEverything() {
         assertTrue(Tags.matches(emptyList(), null))
         assertTrue(Tags.matches(listOf("a"), null))

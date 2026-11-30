@@ -22,6 +22,7 @@ import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
 import com.mowtiie.writa.feature.notes.ui.NoteSearchActions
+import com.mowtiie.writa.feature.notes.ui.TagFilterActions
 import com.mowtiie.writa.feature.notes.ui.emptyText
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_delete
@@ -67,9 +68,15 @@ fun TrashDestination(
         }
     // The desktop lays it out as Notes and Archive are, with the note picked shown beside the list.
     if (LocalDesktopEditor.current) {
-        TrashWithPreview(state, actions, onOpenDrawer, viewModel.searchActions)
+        TrashWithPreview(state, actions, onOpenDrawer, viewModel.searchActions, viewModel.tagFilterActions)
     } else {
-        TrashScreen(state, actions, onOpenDrawer, searchActions = viewModel.searchActions)
+        TrashScreen(
+            state,
+            actions,
+            onOpenDrawer,
+            searchActions = viewModel.searchActions,
+            tagFilterActions = viewModel.tagFilterActions,
+        )
     }
 }
 
@@ -81,15 +88,19 @@ fun TrashScreen(
     /** Shows a note read only (the desktop); on the phone notes in the trash do not open. */
     onOpenNote: ((Long) -> Unit)? = null,
     searchActions: NoteSearchActions = NoteSearchActions(),
+    tagFilterActions: TagFilterActions = TagFilterActions(),
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
 
     NoteCollection(
         title = stringResource(Res.string.trash_title),
-        emptyText = emptyText(state.search.search, state.total, Res.string.trash_empty),
+        emptyText =
+            emptyText(state.search.search, state.total, Res.string.trash_empty, filtering = state.tagFilter.isActive),
         search = state.search,
         searchActions = searchActions,
+        tagFilter = state.tagFilter,
+        tagFilterActions = tagFilterActions,
         notes = state.notes,
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,
