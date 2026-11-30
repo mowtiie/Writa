@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -95,6 +97,8 @@ internal fun AppRail(
     selected: Place?,
     data: DrawerData,
     onSelect: (Place) -> Unit,
+    /** What the sync card at the foot of the docked rail says; null while it is not known yet. */
+    syncStatus: SyncStatus? = null,
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -119,7 +123,13 @@ internal fun AppRail(
             if (docked) {
                 val expanded = mode == RailMode.Expanded
                 // The places at the top; Settings (and, under it, the sync status) pinned at the bottom.
-                Column(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer)) {
+                // As wide as the rail itself, so what sits under it can fill that width.
+                Column(
+                    Modifier
+                        .fillMaxHeight()
+                        .width(IntrinsicSize.Max)
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                ) {
                     WideNavigationRail(
                         state = dockedState,
                         modifier = Modifier.weight(1f),
@@ -137,8 +147,30 @@ internal fun AppRail(
                     ) {
                         RailItems(Place.content, selected, data, expanded, onSelect)
                     }
-                    Column(Modifier.padding(bottom = 16.dp)) {
+                    // Lined up with the items above: at their start when expanded, centred when not.
+                    Column(
+                        horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    ) {
                         RailItems(listOf(Place.Settings), selected, data, expanded, onSelect)
+                        // Under Settings, at the very foot (frame 01); it opens the settings, where sync is set up.
+                        syncStatus?.let { status ->
+                            SyncCard(
+                                status = status,
+                                expanded = expanded,
+                                onClick = { onSelect(Place.Settings) },
+                                modifier =
+                                    Modifier
+                                        .padding(top = 12.dp)
+                                        .then(
+                                            if (expanded) {
+                                                Modifier.padding(horizontal = 12.dp).fillMaxWidth()
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                            )
+                        }
                     }
                 }
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
