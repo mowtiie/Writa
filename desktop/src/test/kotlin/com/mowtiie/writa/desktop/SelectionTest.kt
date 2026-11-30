@@ -48,6 +48,20 @@ class SelectionTest {
         }
 
     @Test
+    fun escClearsTheSelection() =
+        app {
+            withKey(Key.CtrlLeft) { clickNote("Beta") }
+            awaitText("1 selected")
+            onNodeWithContentDescription("Clear selection").requestFocus()
+
+            window().performKeyInput { pressKey(Key.Escape) }
+
+            waitUntil("the selection ends", UI_TIMEOUT_MS) {
+                onAllNodesWithText("1 selected").fetchSemanticsNodes().isEmpty()
+            }
+        }
+
+    @Test
     fun shiftClickSelectsEveryNoteBetween() =
         app {
             withKey(Key.CtrlLeft) { clickNote("Alpha") }
