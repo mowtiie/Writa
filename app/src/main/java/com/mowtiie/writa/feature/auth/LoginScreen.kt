@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
@@ -44,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
 import com.mowtiie.writa.core.ui.ClearTextButton
@@ -62,6 +60,10 @@ import com.mowtiie.writa.shared.generated.resources.error_field_required
 import com.mowtiie.writa.shared.generated.resources.error_generic_try_again
 import com.mowtiie.writa.shared.generated.resources.error_secure_connection
 import com.mowtiie.writa.shared.generated.resources.error_server_unreachable
+import com.mowtiie.writa.shared.generated.resources.ic_lock
+import com.mowtiie.writa.shared.generated.resources.ic_mail
+import com.mowtiie.writa.shared.generated.resources.ic_visibility
+import com.mowtiie.writa.shared.generated.resources.ic_visibility_off
 import com.mowtiie.writa.shared.generated.resources.login_change_server
 import com.mowtiie.writa.shared.generated.resources.login_create_account
 import com.mowtiie.writa.shared.generated.resources.login_email_label
@@ -74,6 +76,7 @@ import com.mowtiie.writa.shared.generated.resources.login_working
 import com.mowtiie.writa.shared.generated.resources.message_confirm_email
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -161,7 +164,7 @@ fun LoginScreen(
                     label = { Text(stringResource(Res.string.login_email_label)) },
                     isError = emailError != null,
                     supportingText = emailError?.let { { Text(it) } },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_mail), contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(Res.drawable.ic_mail), contentDescription = null) },
                     trailingIcon =
                         if (state.email.isNotEmpty() && !state.isLoading) {
                             { ClearTextButton { onEmailChange("") } }
@@ -190,7 +193,7 @@ fun LoginScreen(
 
                 var showPassword by rememberSaveable { mutableStateOf(false) }
                 val passwordError = state.passwordProblem?.let { passwordMessage(it) }
-                val visibilityIcon = if (showPassword) R.drawable.ic_visibility_off else R.drawable.ic_visibility
+                val visibilityIcon = if (showPassword) Res.drawable.ic_visibility_off else Res.drawable.ic_visibility
                 val visibilityLabel =
                     if (showPassword) Res.string.login_hide_password else Res.string.login_show_password
                 val passwordTransformation =
@@ -201,7 +204,7 @@ fun LoginScreen(
                     label = { Text(stringResource(Res.string.login_password_label)) },
                     isError = passwordError != null,
                     supportingText = passwordError?.let { { Text(it) } },
-                    leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
+                    leadingIcon = { Icon(painterResource(Res.drawable.ic_lock), contentDescription = null) },
                     singleLine = true,
                     enabled = !state.isLoading,
                     visualTransformation = passwordTransformation,

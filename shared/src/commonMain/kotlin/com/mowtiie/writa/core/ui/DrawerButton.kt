@@ -15,10 +15,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.painterResource
-import com.mowtiie.writa.R
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.ic_menu
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The app's navigation drawer, provided around the screens that can open it; null where there is none. */
@@ -60,6 +60,6 @@ fun DrawerButton(
         },
         modifier = modifier.focusRequester(focus),
     ) {
-        Icon(painterResource(R.drawable.ic_menu), contentDescription = label)
+        Icon(painterResource(Res.drawable.ic_menu), contentDescription = label)
     }
 }

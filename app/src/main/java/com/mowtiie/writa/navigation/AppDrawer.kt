@@ -1,6 +1,5 @@
 package com.mowtiie.writa.navigation
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,14 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalDrawerState
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -43,21 +40,29 @@ import com.mowtiie.writa.shared.generated.resources.drawer_notes
 import com.mowtiie.writa.shared.generated.resources.drawer_settings
 import com.mowtiie.writa.shared.generated.resources.drawer_tags
 import com.mowtiie.writa.shared.generated.resources.drawer_trash
+import com.mowtiie.writa.shared.generated.resources.ic_archive
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_info
+import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_notes
+import com.mowtiie.writa.shared.generated.resources.ic_settings
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** A place the drawer leads to. All are top-level: the drawer switches between them, and their screens show ☰. */
 internal enum class Place(
     val label: StringResource,
-    @param:DrawableRes val icon: Int,
+    val icon: DrawableResource,
 ) {
-    Notes(Res.string.drawer_notes, R.drawable.ic_notes),
-    Archive(Res.string.drawer_archive, R.drawable.ic_archive),
-    Trash(Res.string.drawer_trash, R.drawable.ic_delete),
-    Tags(Res.string.drawer_tags, R.drawable.ic_label),
-    Settings(Res.string.drawer_settings, R.drawable.ic_settings),
-    About(Res.string.drawer_about, R.drawable.ic_info),
+    Notes(Res.string.drawer_notes, Res.drawable.ic_notes),
+    Archive(Res.string.drawer_archive, Res.drawable.ic_archive),
+    Trash(Res.string.drawer_trash, Res.drawable.ic_delete),
+    Tags(Res.string.drawer_tags, Res.drawable.ic_label),
+    Settings(Res.string.drawer_settings, Res.drawable.ic_settings),
+    About(Res.string.drawer_about, Res.drawable.ic_info),
 }
 
 /**

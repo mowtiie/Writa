@@ -13,7 +13,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
@@ -21,7 +20,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** One row of a [PreferenceGroup]. */
@@ -31,7 +32,7 @@ sealed interface Preference {
         val title: String,
         val summary: String?,
         val onClick: (() -> Unit)? = null,
-        val icon: Int? = null,
+        val icon: DrawableResource? = null,
     ) : Preference
 
     /** A setting that is on or off, with a switch at the end. The whole row flips it. */

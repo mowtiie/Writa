@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -46,7 +45,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
@@ -61,6 +59,11 @@ import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.noteListItemColors
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_edit
+import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_search
+import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
@@ -78,6 +81,7 @@ import com.mowtiie.writa.shared.generated.resources.tags_sort_title
 import com.mowtiie.writa.shared.generated.resources.tags_title
 import com.mowtiie.writa.shared.generated.resources.tags_trashed
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -161,11 +165,11 @@ fun TagsScreen(
                         actions = {
                             val search = stringResource(Res.string.notes_menu_search)
                             TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
-                                Icon(painterResource(R.drawable.ic_search), contentDescription = search)
+                                Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
                             }
                             val sort = stringResource(Res.string.notes_menu_sort)
                             TooltipIconButton(label = sort, onClick = { showSort = true }) {
-                                Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
+                                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
                             }
                         },
                         scrollBehavior = scrollBehavior,
@@ -240,8 +244,8 @@ private fun TagRow(
     val count = pluralStringResource(Res.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
     val description = if (where == null) count else "$count, $where"
     SwipeToReveal(
-        actions = listOf(RevealAction(rename, R.drawable.ic_edit, onRename)),
-        primary = RevealAction(delete, R.drawable.ic_delete, onDelete),
+        actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
+        primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
         closeRequested = closeRequested,
         onOpened = onOpened,
         inPlace = true,
@@ -251,7 +255,7 @@ private fun TagRow(
             // While swiped, the tag is rounded all round, as a swiped note is.
             shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
             colors = noteListItemColors(),
-            leadingContent = { Icon(painterResource(R.drawable.ic_label), contentDescription = null) },
+            leadingContent = { Icon(painterResource(Res.drawable.ic_label), contentDescription = null) },
             supportingContent = where?.let { { Text(it) } },
             trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
             modifier =
@@ -340,7 +344,7 @@ private fun EmptyTags(reason: TagsEmpty) {
         modifier = Modifier.fillMaxSize().padding(36.dp),
     ) {
         Icon(
-            painterResource(R.drawable.ic_label),
+            painterResource(Res.drawable.ic_label),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(64.dp),

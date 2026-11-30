@@ -30,17 +30,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_database
 import com.mowtiie.writa.shared.generated.resources.schema_check_again
 import com.mowtiie.writa.shared.generated.resources.schema_copied
 import com.mowtiie.writa.shared.generated.resources.schema_copy
@@ -50,6 +49,7 @@ import com.mowtiie.writa.shared.generated.resources.schema_sql_label
 import com.mowtiie.writa.shared.generated.resources.schema_title
 import com.mowtiie.writa.shared.generated.resources.schema_unreadable
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val SQL_MAX_HEIGHT = 240.dp
@@ -91,7 +91,7 @@ fun SchemaOutdatedScreen(
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             CenteredForm {
                 Icon(
-                    painter = painterResource(R.drawable.ic_database),
+                    painter = painterResource(Res.drawable.ic_database),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(HEADER_ICON_SIZE).align(Alignment.CenterHorizontally),

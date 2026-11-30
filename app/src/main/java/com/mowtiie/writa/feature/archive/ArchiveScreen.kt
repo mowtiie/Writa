@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
@@ -13,6 +12,8 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.archive_empty
 import com.mowtiie.writa.shared.generated.resources.archive_title
 import com.mowtiie.writa.shared.generated.resources.archive_unarchive
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_unarchive
 import com.mowtiie.writa.shared.generated.resources.notes_action_trash
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message_many
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title_many
@@ -61,12 +62,12 @@ fun ArchiveScreen(
             val ids = notes.map { it.id }
             val count = notes.size
             listOf(
-                NoteAction(stringResource(Res.string.archive_unarchive), R.drawable.ic_unarchive) {
+                NoteAction(stringResource(Res.string.archive_unarchive), Res.drawable.ic_unarchive) {
                     actions.onUnarchive(ids)
                 },
                 NoteAction(
                     stringResource(Res.string.notes_action_trash),
-                    R.drawable.ic_delete,
+                    Res.drawable.ic_delete,
                     Confirmation(
                         title = pluralStringResource(Res.plurals.notes_trash_confirm_title_many, count, count),
                         message = pluralStringResource(Res.plurals.notes_trash_confirm_message_many, count, count),

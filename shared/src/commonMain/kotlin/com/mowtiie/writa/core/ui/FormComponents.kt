@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -25,6 +23,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.field_clear
+import com.mowtiie.writa.shared.generated.resources.ic_close
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val FORM_HORIZONTAL_PADDING = 36.dp
@@ -68,6 +68,6 @@ fun FormProgress(
 @Composable
 fun ClearTextButton(onClear: () -> Unit) {
     IconButton(onClick = onClear) {
-        Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.field_clear))
+        Icon(painterResource(Res.drawable.ic_close), contentDescription = stringResource(Res.string.field_clear))
     }
 }
