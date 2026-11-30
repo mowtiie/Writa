@@ -1,5 +1,6 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -18,8 +19,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.withKeyDown
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -292,6 +295,65 @@ class NotesWithEditorTest {
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("``") }
             text.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.X) } } }
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("`~~~~`") }
+        }
+
+    @Test
+    fun rightClickingTheTextGivesTheTextActionsThenTheFormatting() =
+        app(width = 1400) {
+            openNote("Holiday plans")
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+
+            text.performMouseInput { rightClick(Offset(12f, 10f)) } // on "Beach", which it selects
+            awaitText("Cut")
+            for (item in listOf(
+                "Copy",
+                "Paste",
+                "Select all",
+                "Bold",
+                "Strikethrough",
+                "Text style",
+                "List",
+                "Quote",
+            )) {
+                onNodeWithText(item).assertIsDisplayed()
+            }
+            onNodeWithText("Ctrl+Shift+X").assertIsDisplayed()
+            screenshot("editor-text-menu")
+
+            onNodeWithText("Bold").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "**Beach**, then mountains" }
+            assertEquals(0, onAllNodesWithText("Cut").fetchSemanticsNodes().size)
+
+            text.performMouseInput { rightClick(Offset(12f, 10f)) }
+            awaitText("Text style")
+            onNodeWithText("Text style").performClick()
+            awaitText("Heading 2")
+            onNodeWithText("Ctrl+Alt+2").assertIsDisplayed()
+            screenshot("editor-text-menu-styles")
+            onNodeWithText("Heading 2").performClick()
+
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "## **Beach**, then mountains" }
+            assertEquals(0, onAllNodesWithText("Heading 2").fetchSemanticsNodes().size)
+        }
+
+    @Test
+    fun theListSubmenuNestsAnItem() =
+        app(width = 1400) {
+            openNote("Holiday plans")
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performMouseInput { rightClick(Offset(12f, 10f)) }
+            onNodeWithText("List").performClick()
+            awaitText("Bulleted list")
+            onNodeWithText("Bulleted list").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "- Beach, then mountains" }
+
+            text.performMouseInput { rightClick(Offset(40f, 10f)) }
+            onNodeWithText("List").performClick()
+            awaitText("Indent")
+            onNodeWithText("Indent").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "  - Beach, then mountains" }
         }
 
     private fun hasStateDescription(text: String) =

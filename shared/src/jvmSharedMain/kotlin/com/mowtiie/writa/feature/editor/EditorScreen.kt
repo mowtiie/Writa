@@ -105,6 +105,7 @@ import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.InWindowTitle
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.TextFieldMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
@@ -678,15 +679,18 @@ internal fun WritePage(
                 } else {
                     TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
                 }
-                ContentField(
-                    content = content,
-                    markdown = markdown,
-                    modifier =
-                        Modifier
-                            .onFocusChanged { contentFocused = it.hasFocus }
-                            .focusRequester(contentFocus)
-                            .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
-                )
+                // The right-click menu: the platform's text actions, then (for Markdown) the formatting.
+                TextFieldMenu(items = { if (markdown) formattingMenuItems(content) else emptyList() }) {
+                    ContentField(
+                        content = content,
+                        markdown = markdown,
+                        modifier =
+                            Modifier
+                                .onFocusChanged { contentFocused = it.hasFocus }
+                                .focusRequester(contentFocus)
+                                .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
+                    )
+                }
             }
         }
         return

@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.TextMenuItem
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
@@ -82,6 +83,7 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_add_tag
 import com.mowtiie.writa.shared.generated.resources.editor_format_bar
 import com.mowtiie.writa.shared.generated.resources.editor_format_more
+import com.mowtiie.writa.shared.generated.resources.editor_menu_list
 import com.mowtiie.writa.shared.generated.resources.editor_menu_save
 import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_redo
@@ -725,4 +727,79 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
             }
         }
     }
+}
+
+/**
+ * The formatting in the right-click menu of the note's text (the desktop's), after Cut, Copy, Paste and Select all:
+ * bold, italic, strikethrough, code, link | Text style ›, List ›, quote. Each shows its keys, and what is on where
+ * the cursor is: the name in the accent colour, or a tick on the text style.
+ */
+@Composable
+internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuItem>> {
+    val start = content.selection.start
+    val end = content.selection.end
+    val active = MarkdownFormatting.activeStyles(content.text, start, end)
+    val level = MarkdownFormatting.headingLevel(content.text, start)
+
+    @Composable
+    fun item(
+        button: FormatButton,
+        shortcut: Shortcut,
+        enabled: Boolean = true,
+    ) = TextMenuItem(
+        label = stringResource(button.label),
+        icon = button.icon,
+        keys = shortcut.keys,
+        enabled = enabled,
+        checked = button.action in active,
+    ) { content.format(button.action) }
+
+    val styles =
+        TextStyles.map { choice ->
+            TextMenuItem(
+                styleName(choice),
+                keys = Shortcut.TextStyles[choice].keys,
+                checked = choice == level,
+            ) { content.setHeading(choice) }
+        }
+    return listOf(
+        listOf(
+            item(FormatButton.Bold, Shortcut.Bold),
+            item(FormatButton.Italic, Shortcut.Italic),
+            item(FormatButton.Strikethrough, Shortcut.Strikethrough),
+            item(FormatButton.Code, Shortcut.Code),
+            item(FormatButton.Link, Shortcut.Link),
+        ),
+        listOf(
+            TextMenuItem(stringResource(Res.string.editor_text_style), submenu = listOf(styles), ticks = true),
+            TextMenuItem(
+                stringResource(Res.string.editor_menu_list),
+                submenu =
+                    listOf(
+                        listOf(
+                            item(FormatButton.BulletList, Shortcut.BulletList),
+                            item(FormatButton.NumberedList, Shortcut.NumberedList),
+                            item(FormatButton.Checklist, Shortcut.Checklist),
+                        ),
+                        listOf(
+                            item(
+                                FormatButton.Outdent,
+                                Shortcut.Outdent,
+                                MarkdownFormatting.canOutdent(content.text, start, end),
+                            ),
+                            item(
+                                FormatButton.Indent,
+                                Shortcut.Indent,
+                                MarkdownFormatting.canIndent(content.text, start, end),
+                            ),
+                        ),
+                    ),
+            ),
+            TextMenuItem(
+                stringResource(FormatButton.Quote.label),
+                FormatButton.Quote.icon,
+                checked = FormatAction.Quote in active,
+            ) { content.format(FormatAction.Quote) },
+        ),
+    )
 }

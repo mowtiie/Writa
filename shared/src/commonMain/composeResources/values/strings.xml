@@ -416,6 +416,11 @@
     <string name="editor_text_style">Text style</string>
     <string name="editor_style_normal">Normal text</string>
     <string name="editor_style_heading">Heading %1$d</string>
+    <string name="editor_cut">Cut</string>
+    <string name="editor_copy">Copy</string>
+    <string name="editor_paste">Paste</string>
+    <string name="editor_select_all">Select all</string>
+    <string name="editor_menu_list">List</string>
     <string name="editor_preview_empty">Nothing to preview yet.</string>
     <string name="editor_menu_pin">Pin</string>
     <string name="editor_menu_unpin">Unpin</string>
