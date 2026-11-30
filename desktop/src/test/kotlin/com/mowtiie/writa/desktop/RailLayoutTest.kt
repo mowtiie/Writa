@@ -36,12 +36,15 @@ class RailLayoutTest {
         }
 
     @Test
-    fun mediumWindowsShowTheRailAsIcons() =
+    fun mediumWindowsShowTheRailAsIconsWithLabelsAndAMenuButton() =
         app(width = 1000) {
-            onNodeWithContentDescription("Archive").assertIsDisplayed()
-            assertEquals(0, onAllNodesWithText("Archive").fetchSemanticsNodes().size)
-            assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
+            onNodeWithText("Archive").assertIsDisplayed() // the small label under the icon (frame 06)
             screenshot("rail-collapsed")
+
+            // ≡ at the top of the rail opens the expanded rail over the screen.
+            onNodeWithContentDescription("Open navigation").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Archive").fetchSemanticsNodes().size == 2 }
+            screenshot("rail-collapsed-open")
         }
 
     @Test

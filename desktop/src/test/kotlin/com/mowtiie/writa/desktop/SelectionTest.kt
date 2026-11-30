@@ -60,7 +60,7 @@ class SelectionTest {
     @Test
     fun ctrlAThenDeleteMovesEveryNoteToTheTrash() =
         app {
-            onNodeWithContentDescription("Search").requestFocus()
+            onNodeWithContentDescription("Search notes").requestFocus()
 
             window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.A) } }
             awaitText("3 selected")

@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.CenteredForm
 import com.mowtiie.writa.core.ui.plainTextClipEntry
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_database
 import com.mowtiie.writa.shared.generated.resources.schema_check_again
@@ -98,7 +99,7 @@ fun SchemaOutdatedScreen(
                 Text(
                     text = stringResource(Res.string.schema_title),
                     style = MaterialTheme.typography.headlineMedium,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalSerifFont.current,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().semantics { heading() },

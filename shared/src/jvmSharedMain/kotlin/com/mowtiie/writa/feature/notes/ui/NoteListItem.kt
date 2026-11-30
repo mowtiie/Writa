@@ -4,6 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +82,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -91,10 +93,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
@@ -156,7 +160,11 @@ fun NoteListItem(
     showPinned: Boolean = true,
     selected: Boolean? = null,
     onLongClickLabel: String = stringResource(Res.string.notes_actions),
+    /** Shown as icons at the note's end while the pointer is over it (the desktop's; the phone swipes instead). */
+    hoverActions: List<RightClickItem> = emptyList(),
 ) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
     val renderMarkdown = LocalRenderMarkdown.current
     val snippet =
         remember(note.content, renderMarkdown) {
@@ -181,7 +189,7 @@ fun NoteListItem(
             if (snippet.isNotEmpty()) {
                 Text(
                     text = snippet,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalSerifFont.current,
                     maxLines = SNIPPET_LINES,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -208,7 +216,7 @@ fun NoteListItem(
     val title: @Composable () -> Unit = {
         Text(
             text = note.title,
-            fontFamily = FontFamily.Serif,
+            fontFamily = LocalSerifFont.current,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -216,6 +224,12 @@ fun NoteListItem(
     if (selected == null) {
         // The note open beside the list stands out, and screen readers hear it as the selected one.
         val open = LocalOpenNote.current == note.id
+        val shownTrailing =
+            if (hovered && hoverActions.isNotEmpty()) {
+                { HoverActions(hoverActions) }
+            } else {
+                trailing
+            }
         SegmentedListItem(
             onClick = onClick,
             onLongClick = onLongClick,
@@ -223,12 +237,12 @@ fun NoteListItem(
             shapes = shapes,
             colors = if (open) openNoteListItemColors() else noteListItemColors(),
             modifier =
-                modifier.fillMaxWidth().then(
+                modifier.fillMaxWidth().hoverable(hover).then(
                     if (open) Modifier.semantics { this.selected = true } else Modifier,
                 ),
             overlineContent = overline,
             supportingContent = supporting,
-            trailingContent = trailing,
+            trailingContent = shownTrailing,
             content = title,
         )
     } else {
@@ -278,6 +292,24 @@ internal fun noteListItemColors() =
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     )
+
+/** The hover actions: small icon buttons, each read out by its label. */
+@Composable
+private fun HoverActions(actions: List<RightClickItem>) {
+    Row {
+        for (action in actions) {
+            IconButton(onClick = action.onClick, modifier = Modifier.size(HoverButtonSize)) {
+                Icon(
+                    painterResource(checkNotNull(action.icon)),
+                    contentDescription = action.label,
+                    modifier = Modifier.size(PinSize),
+                )
+            }
+        }
+    }
+}
+
+private val HoverButtonSize = 32.dp
 
 /** The open note's colours: the same container as a selected note, without the selection's tick. */
 @Composable

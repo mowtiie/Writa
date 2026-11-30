@@ -2,17 +2,20 @@ package com.mowtiie.writa.feature.notes.list
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,6 +24,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CardDefaults
@@ -41,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -91,6 +98,7 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
@@ -115,9 +123,11 @@ import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.rememberClickKeys
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.editor_title_new
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_close
+import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_offline
@@ -154,8 +164,13 @@ import com.mowtiie.writa.shared.generated.resources.notes_empty_offline
 import com.mowtiie.writa.shared.generated.resources.notes_empty_search
 import com.mowtiie.writa.shared.generated.resources.notes_empty_tag
 import com.mowtiie.writa.shared.generated.resources.notes_loading
+import com.mowtiie.writa.shared.generated.resources.notes_menu_archive_many
+import com.mowtiie.writa.shared.generated.resources.notes_menu_copy_one_only
+import com.mowtiie.writa.shared.generated.resources.notes_menu_open
+import com.mowtiie.writa.shared.generated.resources.notes_menu_pin_many
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
+import com.mowtiie.writa.shared.generated.resources.notes_menu_trash_many
 import com.mowtiie.writa.shared.generated.resources.notes_retry
 import com.mowtiie.writa.shared.generated.resources.notes_search_clear
 import com.mowtiie.writa.shared.generated.resources.notes_search_close
@@ -164,6 +179,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_section_pinned
 import com.mowtiie.writa.shared.generated.resources.notes_section_unpinned
 import com.mowtiie.writa.shared.generated.resources.notes_select
 import com.mowtiie.writa.shared.generated.resources.notes_select_all
+import com.mowtiie.writa.shared.generated.resources.notes_selection_hint
 import com.mowtiie.writa.shared.generated.resources.notes_sort_newest
 import com.mowtiie.writa.shared.generated.resources.notes_sort_oldest
 import com.mowtiie.writa.shared.generated.resources.notes_sort_title
@@ -291,6 +307,8 @@ fun NotesScreen(
     val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.notes_copied)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // The desktop's keyboard and mouse (nothing changes on the phone).
+    val desktop = LocalShortcuts.current != null
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -319,6 +337,15 @@ fun NotesScreen(
                         SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
                     }
 
+                    desktop -> {
+                        DesktopNotesHeader(
+                            title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
+                            onSearch = actions.onSearchOpen,
+                            onSort = { showSort = true },
+                            navigation = navigation,
+                        )
+                    }
+
                     else -> {
                         NotesTopBar(
                             title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
@@ -333,7 +360,8 @@ fun NotesScreen(
             }
         },
         floatingActionButton = {
-            if (!state.isSelecting) {
+            // The desktop's "New note" sits in the header instead.
+            if (!state.isSelecting && !desktop) {
                 FloatingActionButton(onClick = navigation.onCreateNote) {
                     Icon(
                         painterResource(Res.drawable.ic_plus),
@@ -353,10 +381,14 @@ fun NotesScreen(
                 enabled = !state.isSelecting,
             ) {
                 NoteList(state, actions, navigation)
+                if (desktop && state.isSelecting) SelectionHint()
             }
         } else {
             // Nothing to download without an account.
-            Box(Modifier.fillMaxSize().padding(padding)) { NoteList(state, actions, navigation) }
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                NoteList(state, actions, navigation)
+                if (desktop && state.isSelecting) SelectionHint()
+            }
         }
     }
 
@@ -379,6 +411,113 @@ fun NotesScreen(
 }
 
 // ---------------------------- the bars ----------------------------
+
+/**
+ * The desktop's list header (frames 01, 05a, 06): the title, sort and "New note", then a search field that is always
+ * there, with its shortcut, and opens the search when clicked (as Ctrl+F does).
+ */
+@Composable
+private fun DesktopNotesHeader(
+    /** The tag view's title, or null for "Notes". */
+    title: String?,
+    onSearch: () -> Unit,
+    onSort: () -> Unit,
+    navigation: NotesNavigation,
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+        ) {
+            if (title != null) {
+                val up = stringResource(Res.string.navigate_up)
+                TooltipIconButton(label = up, onClick = navigation.onBack) {
+                    Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
+                }
+            } else {
+                DrawerButton(navigation.onOpenDrawer)
+            }
+            TopBarTitle(
+                title ?: stringResource(Res.string.notes_title),
+                Modifier.weight(1f).padding(start = 12.dp),
+            )
+            val sort = stringResource(Res.string.notes_menu_sort)
+            TooltipIconButton(label = sort, onClick = onSort) {
+                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
+            }
+            FilledTonalButton(
+                onClick = navigation.onCreateNote,
+                modifier = Modifier.padding(start = 4.dp, end = 8.dp),
+            ) {
+                Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.editor_title_new))
+            }
+        }
+        val hint = stringResource(Res.string.notes_search_hint)
+        Surface(
+            onClick = onSearch,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .semantics { contentDescription = hint },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Icon(
+                    painterResource(Res.drawable.ic_search),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                )
+                KeyHint("Ctrl+F")
+            }
+        }
+    }
+}
+
+/** A key or key combination, in a small outlined box, as the frames show them. Decoration: not read out. */
+@Composable
+internal fun KeyHint(keys: String) {
+    Text(
+        keys,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier =
+            Modifier
+                .clearAndSetSemantics {}
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** While selecting on the desktop, how the mouse adds to the selection (frame 02). */
+@Composable
+private fun SelectionHint() {
+    Box(Modifier.fillMaxSize().padding(bottom = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        ) {
+            Text(
+                stringResource(Res.string.notes_selection_hint),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -712,6 +851,7 @@ private fun NoteList(
                     navigation = navigation,
                     // Selecting closes a swiped-open note.
                     selected = if (state.isSelecting) item.key in state.selected else null,
+                    selectionSize = state.selected.size,
                     closeRequested = state.isSelecting || openNote != item.note.id,
                     onOpened = { openNote = item.note.id },
                 )
@@ -830,6 +970,7 @@ private fun SwipeableNote(
     actions: NotesActions,
     navigation: NotesNavigation,
     selected: Boolean?,
+    selectionSize: Int,
     closeRequested: Boolean,
     onOpened: () -> Unit,
 ) {
@@ -844,15 +985,61 @@ private fun SwipeableNote(
     val discard = stringResource(Res.string.notes_action_discard)
     val failed = note.syncState == SyncState.Failed
     val selecting = selected != null
+    val noteText = rememberNoteTextActions()
+    val pinIcon = if (note.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline
+    val pinItem = RightClickItem(pin, pinIcon) { actions.onSetPinned(note.id, !note.pinned) }
+    val archiveItem = RightClickItem(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) }
+    val trashItem = RightClickItem(trash, Res.drawable.ic_delete) { actions.onSwipeDelete(note.id) }
+    // On a note in a selection of several, the menu acts on all of them, as the selection bar does.
+    val many = selected == true && selectionSize > 1
     val menu =
-        buildList {
-            val pinIcon = if (note.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline
-            add(RightClickItem(pin, pinIcon) { actions.onSetPinned(note.id, !note.pinned) })
-            add(RightClickItem(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) })
-            add(RightClickItem(trash, Res.drawable.ic_delete) { actions.onSwipeDelete(note.id) })
-            if (failed) {
-                add(RightClickItem(retry) { actions.onRetryFailed(note.id) })
-                add(RightClickItem(discard) { confirmDiscard = true })
+        if (many) {
+            listOf(
+                RightClickItem(
+                    pluralStringResource(Res.plurals.notes_menu_pin_many, selectionSize, selectionSize),
+                    Res.drawable.ic_pin,
+                ) {
+                    actions.onPinSelected()
+                },
+                RightClickItem(
+                    pluralStringResource(Res.plurals.notes_menu_archive_many, selectionSize, selectionSize),
+                    Res.drawable.ic_archive,
+                ) { actions.onArchiveSelected() },
+                RightClickItem(
+                    stringResource(Res.string.notes_menu_copy_one_only),
+                    Res.drawable.ic_copy,
+                    enabled = false,
+                ) {},
+                RightClickItem(
+                    pluralStringResource(Res.plurals.notes_menu_trash_many, selectionSize, selectionSize),
+                    Res.drawable.ic_delete,
+                    shortcut = "Delete",
+                ) { actions.onTrashSelected() },
+            )
+        } else {
+            buildList {
+                add(
+                    RightClickItem(
+                        stringResource(Res.string.notes_menu_open),
+                        Res.drawable.ic_notes,
+                        shortcut = "Enter",
+                    ) {
+                        navigation.onOpenNote(note.id)
+                    },
+                )
+                add(pinItem)
+                add(archiveItem)
+                add(
+                    RightClickItem(
+                        stringResource(Res.string.notes_action_copy),
+                        Res.drawable.ic_copy,
+                    ) { noteText.copy(note) },
+                )
+                add(trashItem)
+                if (failed) {
+                    add(RightClickItem(retry) { actions.onRetryFailed(note.id) })
+                    add(RightClickItem(discard) { confirmDiscard = true })
+                }
             }
         }
 
@@ -894,6 +1081,15 @@ private fun SwipeableNote(
                 selected = selected,
                 // The Pinned heading already says it.
                 showPinned = false,
+                // The swipe's actions, under the pointer (the desktop's; RightClickMenu is only there too).
+                hoverActions =
+                    if (LocalShortcuts.current != null &&
+                        !selecting
+                    ) {
+                        listOf(pinItem, archiveItem, trashItem)
+                    } else {
+                        emptyList()
+                    },
                 modifier =
                     Modifier
                         .then(clickKeys?.modifier() ?: Modifier)

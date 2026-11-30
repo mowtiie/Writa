@@ -34,6 +34,21 @@ enum class Shortcut {
 
     /** Delete: move the selected notes to the trash (or, in the trash, delete them). A text field deletes a letter. */
     Delete,
+
+    /** Ctrl+Shift+P: the editor's next view, Write → Preview → Split. */
+    NextView,
+
+    /** Ctrl+1 … 4: the notes, the archive, the trash, the tags. */
+    GoToNotes,
+    GoToArchive,
+    GoToTrash,
+    GoToTags,
+
+    /** Ctrl+, */
+    GoToSettings,
+
+    /** Ctrl+/ */
+    ShowShortcuts,
     ;
 
     /** Whether a focused text field has its own use for the key and gets it first. */
@@ -42,17 +57,21 @@ enum class Shortcut {
     companion object {
         /** The shortcut [event] is, if any. Only key presses count, and only with exactly the modifiers listed. */
         fun of(event: KeyEvent): Shortcut? {
-            if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isMetaPressed ||
-                event.isShiftPressed
-            ) {
-                return null
-            }
+            if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isMetaPressed) return null
+            if (event.isCtrlPressed && event.isShiftPressed) return if (event.key == Key.P) NextView else null
+            if (event.isShiftPressed) return null
             return if (event.isCtrlPressed) {
                 when (event.key) {
                     Key.N -> NewNote
                     Key.F -> Search
                     Key.S -> Save
                     Key.A -> SelectAll
+                    Key.One -> GoToNotes
+                    Key.Two -> GoToArchive
+                    Key.Three -> GoToTrash
+                    Key.Four -> GoToTags
+                    Key.Comma -> GoToSettings
+                    Key.Slash -> ShowShortcuts
                     else -> null
                 }
             } else {

@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
@@ -20,18 +22,25 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.MainViewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.LocalWindowTitle
+import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.Shortcuts
+import com.mowtiie.writa.core.ui.WindowTitle
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.navigation.NavigationStyle
 import com.mowtiie.writa.navigation.WritaNavHost
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.app_name
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 fun main() {
     val container = DesktopContainer(DesktopDirs.data)
     container.applicationScope.launch { container.sessionStore.warmUp() }
     val shortcuts = Shortcuts()
+    val windowTitle = WindowTitle()
     application {
         Window(
             // Keys that nothing focused took, such as Ctrl+N right after a note closed.
@@ -40,10 +49,10 @@ fun main() {
                 container.close()
                 exitApplication()
             },
-            title = "Writa",
+            title = windowTitle.text(stringResource(Res.string.app_name)),
             state = rememberWindowState(width = 1200.dp, height = 800.dp),
         ) {
-            WritaWindowContent(container, shortcuts)
+            WritaWindowContent(container, shortcuts, windowTitle)
         }
     }
 }
@@ -63,6 +72,7 @@ private fun dispatch(
 internal fun WritaWindowContent(
     container: DesktopContainer,
     shortcuts: Shortcuts = remember { Shortcuts() },
+    windowTitle: WindowTitle = remember { WindowTitle() },
 ) {
     val viewModel =
         viewModel { MainViewModel(container.connectionStore, container.sessionStore, container.settingsStore) }
@@ -73,7 +83,11 @@ internal fun WritaWindowContent(
     // Windows has no battery saver theme switch for apps to follow; "Battery saver" reads as light.
     val darkTheme = current.theme.isDark(isSystemInDarkTheme(), batterySaver = false)
     WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
-        CompositionLocalProvider(LocalAppContainer provides container, LocalShortcuts provides shortcuts) {
+        CompositionLocalProvider(
+            LocalAppContainer provides container,
+            LocalShortcuts provides shortcuts,
+            LocalWindowTitle provides windowTitle,
+        ) {
             CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
                 // Most keys are seen before the focused field gets them, so Ctrl+S and Esc work while typing. Ctrl+A and
                 // Delete go to a focused text field first, and come here only if it didn't use them.
@@ -85,6 +99,9 @@ internal fun WritaWindowContent(
                 ) {
                     WritaNavHost(authState, style = NavigationStyle.Rail)
                 }
+                var showShortcuts by remember { mutableStateOf(false) }
+                OnShortcut(Shortcut.ShowShortcuts) { showShortcuts = true }
+                if (showShortcuts) ShortcutsDialog(onDismiss = { showShortcuts = false })
             }
         }
     }

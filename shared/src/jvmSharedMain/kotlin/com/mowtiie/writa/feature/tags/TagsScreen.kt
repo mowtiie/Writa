@@ -247,8 +247,8 @@ private fun TagRow(
     val description = if (where == null) count else "$count, $where"
     val menu =
         listOf(
-            RightClickItem(rename, Res.drawable.ic_edit, onRename),
-            RightClickItem(delete, Res.drawable.ic_delete, onDelete),
+            RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
+            RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
         )
     RightClickMenu(menu) {
         SwipeToReveal(

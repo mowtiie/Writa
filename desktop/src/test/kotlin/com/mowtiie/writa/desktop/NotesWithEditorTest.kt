@@ -88,7 +88,7 @@ class NotesWithEditorTest {
     @Test
     fun theAddButtonStartsANewNoteInThePaneThatStaysOpenOnceSaved() =
         app(width = 1400) {
-            onNodeWithContentDescription("Add note").performClick()
+            onNodeWithText("New note").performClick()
             awaitDescription("Title")
             onNodeWithText("Save").assertIsDisplayed()
             onNodeWithText("Groceries").assertIsDisplayed()

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -89,7 +90,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -100,6 +100,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.InWindowTitle
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -114,6 +115,7 @@ import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_content_placeholder
@@ -297,6 +299,13 @@ fun EditorScreen(
     BackHandler(enabled = !tagsOpen, onBack = requestClose)
     val currentRequestClose by rememberUpdatedState(requestClose)
     LaunchedEffect(closeRequests) { if (closeRequests > 0) currentRequestClose() }
+    // The desktop window's title names the note, as typed (nothing on the phone).
+    val newNote = stringResource(Res.string.editor_title_new)
+    InWindowTitle(
+        state.draft.title
+            .trim()
+            .ifEmpty { if (state.isNew) newNote else null },
+    )
     // The desktop's keys (nothing on the phone): Esc is Back, so unsaved changes are still asked about.
     val editable = state.load == EditorLoad.Ready && !tagsOpen && !showDiscard && !showTrash
     OnShortcut(Shortcut.Save, enabled = editable && !state.isSaving) { actions.onSave() }
@@ -381,6 +390,10 @@ private fun EditorScaffold(
         if (mode == EditorMode.Preview) focus.clearFocus()
         actions.onModeChange(mode)
     }
+    val markdown = LocalRenderMarkdown.current
+    OnShortcut(Shortcut.NextView, enabled = desktop && markdown && state.load == EditorLoad.Ready) {
+        onModeSelect(EditorMode.entries[(state.mode.ordinal + 1) % EditorMode.entries.size])
+    }
     Scaffold(
         topBar = {
             if (desktop) {
@@ -400,6 +413,7 @@ private fun EditorScaffold(
         // The pages reach the bottom edge: the format toolbar's colour runs behind the navigation bar, and each page
         // keeps its own content clear of it.
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        bottomBar = { if (desktop && state.load == EditorLoad.Ready) EditorStatusLine(state) },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (state.load) {
@@ -625,30 +639,36 @@ internal fun WritePage(
 
     if (floatingToolbar) {
         Box(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-                    // Room to scroll the end of the text above the toolbar.
-                    .padding(bottom = if (markdown) FloatingToolbarRoom else 0.dp),
-            ) {
-                val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
-                TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
-                if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                    modifier = Modifier.padding(vertical = 16.dp),
-                )
-                ContentField(
-                    content = content,
-                    markdown = markdown,
-                    modifier =
-                        Modifier
-                            .onFocusChanged { contentFocused = it.hasFocus }
-                            .focusRequester(contentFocus)
-                            .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
-                )
+            // A column of at most WritingWidth, centred, so long lines stay readable on a wide window.
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .widthIn(max = WritingWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = 32.dp, vertical = 24.dp)
+                        // Room to scroll the end of the text above the toolbar.
+                        .padding(bottom = if (markdown) FloatingToolbarRoom else 0.dp),
+                ) {
+                    val emptyTitle = stringResource(Res.string.editor_error_empty_title)
+                    val titleError = if (state.titleMissing) emptyTitle else null
+                    TitleField(
+                        title = state.draft.title,
+                        onTitleChange = actions.onTitleChange,
+                        error = titleError,
+                        modifier = Modifier.focusRequester(titleFocus),
+                    )
+                    TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
+                    ContentField(
+                        content = content,
+                        markdown = markdown,
+                        modifier =
+                            Modifier
+                                .onFocusChanged { contentFocused = it.hasFocus }
+                                .focusRequester(contentFocus)
+                                .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
+                    )
+                }
             }
             if (showToolbar) {
                 val headingLevel by remember(content) {
@@ -755,7 +775,7 @@ private fun TitleField(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(Res.string.editor_hint_title)
-    val style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif)
+    val style = MaterialTheme.typography.headlineSmall.copy(fontFamily = LocalSerifFont.current)
     BasicTextField(
         value = title,
         onValueChange = onTitleChange,
@@ -1061,6 +1081,7 @@ private val PhoneModes = listOf(EditorMode.Write, EditorMode.Preview)
 internal fun NotePreview(
     state: EditorUiState,
     content: TextFieldState,
+    modifier: Modifier = Modifier,
 ) {
     val draft = state.draft
     val text = content.text.toString()
@@ -1068,7 +1089,7 @@ internal fun NotePreview(
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     MarkdownPreview(
         content = text,
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + navigationBar),
         onTaskToggle = content::toggleTask,
     ) {
@@ -1077,7 +1098,7 @@ internal fun NotePreview(
                 Text(
                     text = draft.title,
                     style = MaterialTheme.typography.headlineMedium,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalSerifFont.current,
                     modifier = Modifier.semantics { heading() },
                 )
             }

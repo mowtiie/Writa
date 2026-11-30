@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,6 +50,7 @@ import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
 import com.mowtiie.writa.core.ui.NavigateUpButton
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.app_slogan
@@ -140,7 +140,7 @@ fun LoginScreen(
                 Text(
                     text = stringResource(Res.string.app_name),
                     style = MaterialTheme.typography.displayMedium,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalSerifFont.current,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     softWrap = false,
@@ -151,7 +151,7 @@ fun LoginScreen(
                 Text(
                     text = stringResource(Res.string.app_slogan),
                     style = MaterialTheme.typography.titleMedium,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = LocalSerifFont.current,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 12.dp, bottom = 24.dp).fillMaxWidth(),

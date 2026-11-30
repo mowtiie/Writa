@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.mowtiie.writa.core.ui.WindowTitle
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.allPluralStringResources
 import com.mowtiie.writa.shared.generated.resources.allStringResources
@@ -37,11 +38,14 @@ import javax.imageio.ImageIO
  * offscreen test does not.
  */
 @Composable
-internal fun TestWindowContent(container: DesktopContainer) {
+internal fun TestWindowContent(
+    container: DesktopContainer,
+    windowTitle: WindowTitle = remember { WindowTitle() },
+) {
     val owner = remember { TestOwner() }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
-        WritaWindowContent(container)
+        WritaWindowContent(container, windowTitle = windowTitle)
     }
 }
 
@@ -58,6 +62,7 @@ internal fun runApp(
     dir: File,
     width: Int,
     seed: suspend DesktopContainer.() -> Unit = {},
+    windowTitle: WindowTitle = WindowTitle(),
     checks: ComposeUiTest.() -> Unit,
 ) {
     Dispatchers.setMain(Dispatchers.Unconfined)
@@ -68,7 +73,7 @@ internal fun runApp(
             container.seed()
         }
         runDesktopComposeUiTest(width = width, height = 800) {
-            setContent { TestWindowContent(container) }
+            setContent { TestWindowContent(container, windowTitle) }
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Notes").fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             checks()

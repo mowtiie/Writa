@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 
 /**
  * A top bar's title: in serif, like the note titles, and announced as the screen's heading. The size comes from the
@@ -16,5 +16,5 @@ fun TopBarTitle(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    Text(text, fontFamily = FontFamily.Serif, modifier = modifier.semantics { heading() })
+    Text(text, fontFamily = LocalSerifFont.current, modifier = modifier.semantics { heading() })
 }
