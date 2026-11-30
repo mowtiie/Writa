@@ -74,6 +74,7 @@
     <string name="notes_sort_title_az">Title (A-Z)</string>
     <string name="notes_sort_title_za">Title (Z-A)</string>
     <string name="notes_empty">No notes yet. Tap + to add one</string>
+    <string name="notes_pane_empty">Select a note to read or edit it</string>
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>
     <string name="notes_tag_title">#%1$s</string>

@@ -103,6 +103,14 @@ fun WritaNavHost(
             onBack = { navController.popBackStack() },
         )
 
+    /** The notes list: on its own (the phone), or with the editor in a pane beside it (the desktop's rail). */
+    val notesScreen: @Composable (NotesNavigation, String?) -> Unit = { navigation, tag ->
+        when (style) {
+            NavigationStyle.Drawer -> notes(navigation)
+            NavigationStyle.Rail -> NotesWithEditor(navigation, tag, notes)
+        }
+    }
+
     val onSelect: (Place) -> Unit = { target ->
         scope.launch { drawerState.close() }
         // Tags is selected in a tag view too; picking it there goes back to the list of tags below.
@@ -116,8 +124,11 @@ fun WritaNavHost(
     val screens: @Composable () -> Unit = {
         NavHost(navController = navController, startDestination = NotesRoute) {
             composable<LoginRoute> { login { navController.popBackStack() } }
-            composable<NotesRoute> { notes(notesNavigation()) }
-            composable<TagRoute> { entry -> notes(notesNavigation(entry.toRoute<TagRoute>().tag)) }
+            composable<NotesRoute> { notesScreen(notesNavigation(), null) }
+            composable<TagRoute> { entry ->
+                val tag = entry.toRoute<TagRoute>().tag
+                notesScreen(notesNavigation(tag), tag)
+            }
             composable<EditorRoute> { editor { navController.popBackStack() } }
             composable<ArchiveRoute> {
                 archive(
