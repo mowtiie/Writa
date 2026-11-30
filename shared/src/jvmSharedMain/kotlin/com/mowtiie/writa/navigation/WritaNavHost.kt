@@ -11,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.window.DialogProperties
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -113,12 +114,44 @@ fun WritaNavHost(
             onBack = { navController.popBackStack() },
         )
 
-    /** The notes list: on its own (the phone), or with the editor in a pane beside it (the desktop's rail). */
-    val notesScreen: @Composable (NotesNavigation, String?) -> Unit = { navigation, tag ->
+    /**
+     * The notes list: on its own (the phone), or with the editor in a pane beside it (the desktop's rail), where the
+     * rail's New note asks it, through [entry], for a new note.
+     */
+    val notesScreen: @Composable (NotesNavigation, String?, NavBackStackEntry) -> Unit = { navigation, tag, entry ->
         when (style) {
-            NavigationStyle.Drawer -> notes(navigation)
-            NavigationStyle.Rail -> NotesWithEditor(navigation, tag, notes)
+            NavigationStyle.Drawer -> {
+                notes(navigation)
+            }
+
+            NavigationStyle.Rail -> {
+                val newNoteRequested by entry.savedStateHandle.getStateFlow(NEW_NOTE, false).collectAsState()
+                NotesWithEditor(
+                    navigation = navigation,
+                    tag = tag,
+                    notes = notes,
+                    newNoteRequested = newNoteRequested,
+                    onNewNoteHandled = { entry.savedStateHandle[NEW_NOTE] = false },
+                )
+            }
         }
+    }
+
+    /**
+     * The rail's New note: in the notes list or a tag view, a note there (with the tag); anywhere else, in Notes, the
+     * bottom of every back stack.
+     */
+    val onNewNote: () -> Unit = {
+        val inList =
+            current?.takeIf {
+                it.destination.hasRoute(NotesRoute::class) || it.destination.hasRoute(TagRoute::class)
+            }
+        val entry =
+            inList ?: run {
+                navController.open(Place.Notes)
+                navController.getBackStackEntry<NotesRoute>()
+            }
+        entry.savedStateHandle[NEW_NOTE] = true
     }
 
     val onSelect: (Place) -> Unit = { target ->
@@ -146,10 +179,10 @@ fun WritaNavHost(
                     ) { LoginDialogContent(onBack = { navController.popBackStack() }) }
                 }
             }
-            composable<NotesRoute> { notesScreen(notesNavigation(), null) }
+            composable<NotesRoute> { entry -> notesScreen(notesNavigation(), null, entry) }
             composable<TagRoute> { entry ->
                 val tag = entry.toRoute<TagRoute>().tag
-                notesScreen(notesNavigation(tag), tag)
+                notesScreen(notesNavigation(tag), tag, entry)
             }
             composable<EditorRoute> { editor { navController.popBackStack() } }
             composable<ArchiveRoute> {
@@ -212,6 +245,7 @@ fun WritaNavHost(
                     selected = showing,
                     onSelect = onSelect,
                     syncStatus = collectSyncStatus(),
+                    onNewNote = onNewNote,
                     collapsed = rail.collapsed,
                     onCollapsedChange = rail.onCollapsedChange,
                     content = screens,
@@ -277,3 +311,6 @@ private fun NavController.follow(state: AuthState) {
 
 /** Set on the settings' entry when they should open the setup sheet. */
 private const val OPEN_SETUP = "open_setup"
+
+/** Set on the notes list's entry when the rail's New note is clicked. */
+private const val NEW_NOTE = "new_note"

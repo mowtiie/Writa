@@ -7,21 +7,30 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalWideNavigationRail
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,8 +47,10 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_close
 import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.editor_title_new
 import com.mowtiie.writa.shared.generated.resources.ic_menu
 import com.mowtiie.writa.shared.generated.resources.ic_menu_open
+import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.rail_collapse
 import com.mowtiie.writa.shared.generated.resources.rail_expand
 import kotlinx.coroutines.launch
@@ -97,6 +108,8 @@ internal fun AppRail(
     onSelect: (Place) -> Unit,
     /** What the sync card at the foot of the docked rail says; null while it is not known yet. */
     syncStatus: SyncStatus? = null,
+    /** New note, at the top of the rail under ≡; none when null. */
+    onNewNote: (() -> Unit)? = null,
     /** The user keeps the rail to icons in a wide window. */
     collapsed: Boolean = false,
     onCollapsedChange: (Boolean) -> Unit = {},
@@ -133,25 +146,29 @@ internal fun AppRail(
                             ),
                         // ≡ alone at the top (the window's title names the app): in a wide window it switches the
                         // rail between labels and icons; narrower, it opens the expanded rail over the screen.
+                        // Under it, New note: the rail's one action, there whatever the screen.
                         header = {
-                            when {
-                                mode != RailMode.Expanded -> {
-                                    RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
-                                        scope.launch { modalState.expand() }
+                            Column {
+                                when {
+                                    mode != RailMode.Expanded -> {
+                                        RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
+                                            scope.launch { modalState.expand() }
+                                        }
                                     }
-                                }
 
-                                expanded -> {
-                                    RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
-                                        onCollapsedChange(true)
+                                    expanded -> {
+                                        RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
+                                            onCollapsedChange(true)
+                                        }
                                     }
-                                }
 
-                                else -> {
-                                    RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
-                                        onCollapsedChange(false)
+                                    else -> {
+                                        RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
+                                            onCollapsedChange(false)
+                                        }
                                     }
                                 }
+                                onNewNote?.let { NewNoteButton(expanded, it) }
                             }
                         },
                     ) {
@@ -194,8 +211,16 @@ internal fun AppRail(
                 state = modalState,
                 hideOnCollapse = true,
                 header = {
-                    RailMenuButton(Res.string.drawer_close, Res.drawable.ic_menu_open) {
-                        scope.launch { modalState.collapse() }
+                    Column {
+                        RailMenuButton(Res.string.drawer_close, Res.drawable.ic_menu_open) {
+                            scope.launch { modalState.collapse() }
+                        }
+                        onNewNote?.let { newNote ->
+                            NewNoteButton(expanded = true) {
+                                scope.launch { modalState.collapse() }
+                                newNote()
+                            }
+                        }
                     }
                 },
                 // Settings at the foot, as in the docked rail.
@@ -220,6 +245,39 @@ private fun RailMenuButton(
     val text = stringResource(label)
     TooltipIconButton(label = text, onClick = onClick, modifier = Modifier.padding(start = 24.dp)) {
         Icon(painterResource(icon), contentDescription = text)
+    }
+}
+
+/**
+ * New note under ≡: an extended button with its label in the expanded rail, the + alone in the icon-only one (its
+ * label read out and shown on hover), lined up with the items.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewNoteButton(
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(Res.string.editor_title_new)
+    val modifier = Modifier.padding(start = 20.dp, top = 12.dp)
+    if (expanded) {
+        // The content form, so the label is the button's text (the icon-and-text form hides it from screen readers).
+        ExtendedFloatingActionButton(onClick = onClick, modifier = modifier) {
+            Icon(painterResource(Res.drawable.ic_plus), contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Text(label)
+        }
+    } else {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Right),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState(),
+            modifier = modifier,
+        ) {
+            FloatingActionButton(onClick = onClick) {
+                Icon(painterResource(Res.drawable.ic_plus), contentDescription = label)
+            }
+        }
     }
 }
 

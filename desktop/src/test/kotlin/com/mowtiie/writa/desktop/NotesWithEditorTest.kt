@@ -101,6 +101,34 @@ class NotesWithEditorTest {
         }
 
     @Test
+    fun theRailsNewNoteGoesToTheNotesFromAnotherPlace() =
+        app(width = 1400) {
+            onNodeWithText("Archive").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Groceries").fetchSemanticsNodes().isEmpty() }
+
+            onNodeWithText("New note").performClick()
+
+            awaitDescription("Title")
+            awaitText("Groceries") // the notes list, beside the new note
+            screenshot("rail-new-note")
+        }
+
+    @Test
+    fun theIconOnlyRailHasNewNoteToo() =
+        app(width = 1000) {
+            onNodeWithContentDescription("New note").performClick()
+            awaitDescription("Title")
+        }
+
+    @Test
+    fun narrowWindowsHaveNewNoteOverTheList() =
+        app(width = 700) {
+            // No rail beside the list: its + is there instead.
+            onNodeWithContentDescription("Add note").performClick()
+            awaitDescription("Title")
+        }
+
+    @Test
     fun splitShowsTheTextAndThePreviewSideBySide() =
         app(width = 1400) {
             openNote("Holiday plans")

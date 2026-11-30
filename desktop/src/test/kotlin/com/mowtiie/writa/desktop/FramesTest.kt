@@ -84,9 +84,10 @@ class FramesTest {
     // ---------------------------- the list ----------------------------
 
     @Test
-    fun theHeaderHasNewNoteAndASearchFieldThatOpensTheSearch() =
+    fun theHeaderHasASearchFieldThatOpensTheSearchAndNewNoteIsInTheRail() =
         app {
-            onNodeWithText("New note").assertIsDisplayed()
+            // One New note, the rail's; no + over the list.
+            assertEquals(1, onAllNodesWithText("New note").fetchSemanticsNodes().size)
             assertEquals(0, onAllNodesWithContentDescription("Add note").fetchSemanticsNodes().size)
 
             onNodeWithContentDescription("Search notes").performClick()
