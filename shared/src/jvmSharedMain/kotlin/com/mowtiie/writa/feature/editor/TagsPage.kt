@@ -37,6 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
+import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -77,6 +79,7 @@ internal fun TagsPage(
         actions.onTagInputChange("")
     }
     BackHandler(onBack = { if (searching) closeSearch() else onClose() })
+    OnShortcut(Shortcut.Close) { if (searching) closeSearch() else onClose() }
     val creatable = state.creatableTag
     // The order is fixed when the page opens, so a row does not jump away from the finger that ticked it.
     val opened = rememberSaveable { ArrayList(TagEntry.choices(state.knownTags, state.draft.tags, "").map(Tags::key)) }
