@@ -67,8 +67,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -195,9 +199,11 @@ fun NoteListItem(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // Regular weight and a step quieter than the text, so the title and the text lead.
             Text(
                 text = footerOf(note, dates),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
@@ -239,7 +245,11 @@ fun NoteListItem(
             colors = if (open) openNoteListItemColors() else noteListItemColors(),
             modifier =
                 modifier.fillMaxWidth().hoverable(hover).then(
-                    if (open) Modifier.semantics { this.selected = true } else Modifier,
+                    if (open) {
+                        Modifier.openMark(MaterialTheme.colorScheme.primary).semantics { this.selected = true }
+                    } else {
+                        Modifier
+                    },
                 ),
             overlineContent = overline,
             supportingContent = supporting,
@@ -299,6 +309,26 @@ internal fun noteListItemColors() =
             },
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     )
+
+/**
+ * The open note's mark: a short bar in [color] at the item's start, so the note beside the list is plain to see in
+ * light themes too, where its container is close to the others'.
+ */
+private fun Modifier.openMark(color: Color): Modifier =
+    drawWithContent {
+        drawContent()
+        val inset = OpenMarkInset.toPx()
+        val width = OpenMarkWidth.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(0f, inset),
+            size = Size(width, size.height - 2 * inset),
+            cornerRadius = CornerRadius(width / 2),
+        )
+    }
+
+private val OpenMarkWidth = 4.dp
+private val OpenMarkInset = 16.dp
 
 /** The hover actions: small icon buttons, each read out by its label. */
 @Composable
