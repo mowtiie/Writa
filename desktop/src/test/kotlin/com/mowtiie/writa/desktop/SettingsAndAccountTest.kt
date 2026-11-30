@@ -1,0 +1,117 @@
+package com.mowtiie.writa.desktop
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** The desktop's settings, the server setup and sign-in, through the shared screens. */
+@OptIn(ExperimentalTestApi::class)
+class SettingsAndAccountTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Before
+    fun onWindows() = assumeTrue(System.getProperty("os.name").startsWith("Windows"))
+
+    @Test
+    fun theThemeCanBeChosen() =
+        app {
+            openSettings()
+
+            onNodeWithText("Theme").performClick()
+            awaitText("Dark")
+            onAllNodesWithText("Light").onLast().performClick()
+
+            waitUntil("the theme reads Light", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Light").fetchSemanticsNodes().size == 1 // the row's value, the dialog gone
+            }
+            screenshot("settings")
+        }
+
+    @Test
+    fun turningMarkdownOffShowsNotesAsPlainText() =
+        app {
+            openSettings()
+            onNodeWithText("Render Markdown").performScrollTo().performClick()
+            waitForIdle()
+
+            onAllNodesWithText("Notes").onFirst().performClick()
+            onAllNodesWithText("Groceries").onLast().performClick()
+
+            awaitText("Plain text") // the status line
+            assertEquals(0, onAllNodesWithText("Split").fetchSemanticsNodes().size) // nothing to preview
+        }
+
+    @Test
+    fun theServerSetupChecksWhatIsTyped() =
+        app {
+            openSettings()
+            onNodeWithText("Connect a server").performScrollTo().performClick()
+            awaitText("Server Setup")
+
+            onAllNodesWithText("Server URL").onFirst().performTextReplacement("http://example.com")
+            onAllNodesWithText("Publishable key").onFirst().performTextReplacement("sb_publishable_test")
+            onNodeWithText("Connect").performClick()
+
+            awaitText("URL must start with https://")
+            screenshot("setup")
+        }
+
+    @Test
+    fun signInChecksTheEmailAndBackReturnsToTheSettings() =
+        app(connected = true) {
+            openSettings()
+            onAllNodesWithText("Sign in").onFirst().performScrollTo().performClick()
+            awaitText("Email")
+
+            onAllNodesWithText("Email").onFirst().performTextReplacement("nope")
+            onAllNodesWithText("Password").onFirst().performTextReplacement("secret123")
+            onAllNodesWithText("Sign in").onLast().performClick()
+
+            awaitText("Enter a valid email address")
+            screenshot("login")
+
+            onNodeWithContentDescription("Navigate up").performClick()
+            awaitText("Appearance")
+        }
+
+    private fun ComposeUiTest.openSettings() {
+        onNodeWithText("Settings").performClick()
+        awaitText("Appearance")
+    }
+
+    private fun ComposeUiTest.awaitText(text: String) =
+        waitUntil("\"$text\" shows", UI_TIMEOUT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    @Suppress("unused")
+    private fun ComposeUiTest.count(description: String) =
+        onAllNodesWithContentDescription(description).fetchSemanticsNodes().size
+
+    private fun app(
+        connected: Boolean = false,
+        checks: ComposeUiTest.() -> Unit,
+    ) = runApp(
+        folder.root,
+        width = 1400,
+        seed = {
+            noteRepository.create("Groceries", "**Milk**, eggs", emptyList(), pinned = false)
+            if (connected) connectionStore.save("https://example.supabase.co", "sb_publishable_test")
+        },
+        checks = checks,
+    )
+}
