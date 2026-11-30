@@ -133,12 +133,22 @@ fun WritaNavHost(
             }
             composable<EditorRoute> { editor { navController.popBackStack() } }
             composable<ArchiveRoute> {
-                archive(
-                    ArchiveNavigation(
-                        onOpenNote = { navController.navigate(EditorRoute(it)) },
-                        onOpenDrawer = openDrawer,
-                    ),
-                )
+                when (style) {
+                    NavigationStyle.Drawer -> {
+                        archive(
+                            ArchiveNavigation(
+                                onOpenNote = { navController.navigate(EditorRoute(it)) },
+                                onOpenDrawer = openDrawer,
+                            ),
+                        )
+                    }
+
+                    NavigationStyle.Rail -> {
+                        ListWithEditor(newNoteTag = null) { openers ->
+                            archive(ArchiveNavigation(onOpenNote = openers.onOpenNote, onOpenDrawer = openDrawer))
+                        }
+                    }
+                }
             }
             composable<TrashRoute> { trash(openDrawer) }
             composable<TagsRoute> {

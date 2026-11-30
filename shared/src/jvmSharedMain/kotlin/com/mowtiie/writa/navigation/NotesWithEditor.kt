@@ -33,6 +33,7 @@ import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.EditorViewModel
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
+import com.mowtiie.writa.feature.notes.ui.LocalOpenNote
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.notes_pane_empty
 import org.jetbrains.compose.resources.stringResource
@@ -43,21 +44,47 @@ private val TwoPaneMinWidth = 720.dp
 /** The list's width beside the editor: Material's list pane width. */
 private val ListPaneWidth = 360.dp
 
-/**
- * The desktop's notes list with the editor in a pane of its own, instead of the editor replacing the list as it does
- * on the phone. In a window at least [TwoPaneMinWidth] wide the two sit side by side, with a hint where no note is
- * open; narrower, the open note fills the window and Back returns to the list.
- *
- * Opening another note while one is open asks the open editor to close first, as Back does, so unsaved changes are
- * still asked about; choosing to keep editing cancels the switch. Saving, trashing or closing the note empties the
- * pane. [tag] is the tag view's tag, which a new note starts with.
- */
+/** How a list opens notes into the pane beside it. */
+internal class PaneOpeners(
+    val onOpenNote: (Long) -> Unit,
+    val onCreateNote: () -> Unit,
+)
+
+/** The desktop's notes list (or a tag view) with the editor in a pane beside it. [tag] is the tag view's. */
 @Composable
 internal fun NotesWithEditor(
     navigation: NotesNavigation,
     tag: String?,
     notes: @Composable (NotesNavigation) -> Unit,
+) = ListWithEditor(newNoteTag = tag) { openers ->
+    val listNavigation =
+        remember(navigation, openers) {
+            NotesNavigation(
+                onOpenNote = openers.onOpenNote,
+                onCreateNote = openers.onCreateNote,
+                onOpenDrawer = navigation.onOpenDrawer,
+                onBack = navigation.onBack,
+            )
+        }
+    notes(listNavigation)
+}
+
+/**
+ * A desktop list of notes with the editor in a pane of its own, instead of the editor replacing the list as it does
+ * on the phone. In a window at least [TwoPaneMinWidth] wide the two sit side by side, with a hint where no note is
+ * open, and the open note is highlighted in the list ([LocalOpenNote]); narrower, the open note fills the window and
+ * Back returns to the list.
+ *
+ * Opening another note while one is open asks the open editor to close first, as Back does, so unsaved changes are
+ * still asked about; choosing to keep editing cancels the switch. Closing the note, or anything that takes it out of
+ * the list (archiving, trashing, unarchiving), empties the pane. A new note starts with [newNoteTag].
+ */
+@Composable
+internal fun ListWithEditor(
+    newNoteTag: String?,
+    list: @Composable (PaneOpeners) -> Unit,
 ) {
+    val tag = newNoteTag
     // The open note (or EditorRoute.NEW_NOTE), and a count that gives each opening an editor of its own.
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openTag by rememberSaveable { mutableStateOf<String?>(null) }
@@ -99,13 +126,11 @@ internal fun NotesWithEditor(
         }
     }
 
-    val listNavigation =
-        remember(navigation, tag) {
-            NotesNavigation(
+    val openers =
+        remember(tag) {
+            PaneOpeners(
                 onOpenNote = { show(it, null) },
                 onCreateNote = { show(EditorRoute.NEW_NOTE, tag) },
-                onOpenDrawer = navigation.onOpenDrawer,
-                onBack = navigation.onBack,
             )
         }
 
@@ -117,7 +142,7 @@ internal fun NotesWithEditor(
             // The list keeps its place whether or not the editor is beside it, so it keeps its scroll and search.
             if (twoPane || noteId == null) {
                 Box(if (twoPane) Modifier.width(ListPaneWidth).fillMaxHeight() else Modifier.weight(1f)) {
-                    notes(listNavigation)
+                    CompositionLocalProvider(LocalOpenNote provides noteId) { list(openers) }
                 }
             }
             if (twoPane) VerticalDivider()

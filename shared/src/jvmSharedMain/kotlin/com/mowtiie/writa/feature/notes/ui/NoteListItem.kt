@@ -56,6 +56,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
@@ -128,6 +130,9 @@ internal fun ConfirmDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
+
+/** The note open in the editor beside the list (the desktop's), highlighted there; null when none is. */
+val LocalOpenNote = compositionLocalOf<Long?> { null }
 
 /**
  * A note in a list, as a Material segmented list item: its tags as the overline, its title as the headline, and a
@@ -209,13 +214,18 @@ fun NoteListItem(
         )
     }
     if (selected == null) {
+        // The note open beside the list stands out, and screen readers hear it as the selected one.
+        val open = LocalOpenNote.current == note.id
         SegmentedListItem(
             onClick = onClick,
             onLongClick = onLongClick,
             onLongClickLabel = onLongClickLabel,
             shapes = shapes,
-            colors = noteListItemColors(),
-            modifier = modifier.fillMaxWidth(),
+            colors = if (open) openNoteListItemColors() else noteListItemColors(),
+            modifier =
+                modifier.fillMaxWidth().then(
+                    if (open) Modifier.semantics { this.selected = true } else Modifier,
+                ),
             overlineContent = overline,
             supportingContent = supporting,
             trailingContent = trailing,
@@ -266,6 +276,14 @@ private val SelectionMarkSize = 24.dp
 internal fun noteListItemColors() =
     ListItemDefaults.segmentedColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    )
+
+/** The open note's colours: the same container as a selected note, without the selection's tick. */
+@Composable
+private fun openNoteListItemColors() =
+    ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     )
 
