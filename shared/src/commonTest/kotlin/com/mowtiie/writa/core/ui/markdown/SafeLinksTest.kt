@@ -1,10 +1,10 @@
 package com.mowtiie.writa.core.ui.markdown
 
 import androidx.compose.ui.platform.UriHandler
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class SafeLinksTest {
     @Test
@@ -14,7 +14,7 @@ class SafeLinksTest {
             "http://example.com/path?q=1#x",
             "HTTPS://EXAMPLE.COM",
             "mailto:someone@example.com",
-        ).forEach { assertTrue(it, SafeLinks.isAllowed(it)) }
+        ).forEach { assertTrue(SafeLinks.isAllowed(it), it) }
     }
 
     @Test
@@ -41,7 +41,7 @@ class SafeLinksTest {
             "https://exa mple.com",
             "https://example.com\u0000",
             "ja​vascript:alert(1)",
-        ).forEach { assertFalse("should block <$it>", SafeLinks.isAllowed(it)) }
+        ).forEach { assertFalse(SafeLinks.isAllowed(it), "should block <$it>") }
     }
 
     @Test

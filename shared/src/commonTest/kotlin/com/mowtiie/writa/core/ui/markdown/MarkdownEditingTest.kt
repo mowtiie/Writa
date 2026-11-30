@@ -1,8 +1,8 @@
 package com.mowtiie.writa.core.ui.markdown
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** Text is written with the selection marked: `|` for a cursor, `«…»` for a range. */
 class MarkdownEditingTest {

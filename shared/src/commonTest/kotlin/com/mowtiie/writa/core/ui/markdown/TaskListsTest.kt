@@ -4,16 +4,16 @@ import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.parser.MarkdownParser
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Uses the same GFM parser the renderer uses, so the offsets are the ones a tap in preview would send. */
 class TaskListsTest {
     private fun checkboxOffsets(content: String): List<Int> {
-        val tree = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(content)
+        val tree = parseMarkdown(content)
         val found = mutableListOf<Int>()
 
         fun walk(node: ASTNode) {

@@ -18,6 +18,8 @@ kotlin {
             version = release(37) { minorApiLevel = 1 }
         }
         minSdk = 29
+        // Compose resources (strings) are packaged as Android assets.
+        androidResources { enable = true }
 
         withHostTest {}
     }
@@ -30,6 +32,9 @@ kotlin {
             implementation(libs.compose.mp.foundation)
             implementation(libs.compose.mp.material3)
             implementation(libs.compose.mp.ui)
+            api(libs.compose.mp.resources)
+            implementation(libs.jetbrains.markdown)
+            implementation(libs.markdown.renderer.m3)
             implementation(libs.kotlinx.serialization.json)
             // The backup codec streams through kotlinx-io, whose Source and Sink are part of its API.
             api(libs.kotlinx.io.core)
@@ -74,4 +79,10 @@ dependencies {
 
 room {
     schemaDirectory("$projectDir/schemas")
+}
+
+// Text shown to users lives in src/commonMain/composeResources. :app reads it too, so Res is public.
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "com.mowtiie.writa.shared.generated.resources"
 }

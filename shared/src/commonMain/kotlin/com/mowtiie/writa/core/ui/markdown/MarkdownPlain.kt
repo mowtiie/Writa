@@ -66,7 +66,7 @@ object MarkdownPlain {
     /** [content] without Markdown syntax. Lines are trimmed and blank lines dropped. */
     fun strip(content: String): String {
         if (content.isBlank()) return ""
-        val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(content)
+        val root = parseMarkdown(content)
         val out = StringBuilder(content.length)
         append(root, content, out)
         return out

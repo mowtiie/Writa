@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -45,10 +44,12 @@ import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.utils.resolveImageAlt
-import com.mowtiie.writa.R
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.markdown.MarkdownElementTypes
+import org.jetbrains.compose.resources.stringResource
 
 /*
  * Every use of the third-party renderer goes through this file, so it can be swapped out.
@@ -140,7 +141,7 @@ private fun PlainPreview(
         header()
         item(contentType = "notice") {
             Text(
-                text = stringResource(R.string.markdown_shown_as_plain_text),
+                text = stringResource(Res.string.markdown_shown_as_plain_text),
                 style = MaterialTheme.typography.bodyMedium,
                 fontStyle = FontStyle.Italic,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -2,15 +2,15 @@ package com.mowtiie.writa.core.ui.markdown
 
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class MarkdownLimitsTest {
     private fun mayFormat(content: String) =
         MarkdownLimits.mayFormat(content) &&
-            MarkdownLimits.mayFormat(MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(content))
+            MarkdownLimits.mayFormat(parseMarkdown(content))
 
     @Test
     fun ordinaryNotesAreFormatted() {
