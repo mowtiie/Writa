@@ -40,22 +40,12 @@ class TagsTest {
     fun onWindows() = assumeTrue(System.getProperty("os.name").startsWith("Windows"))
 
     @Test
-    fun aTagMadeOnTheTagsPageIsSavedWithTheNote() =
+    fun aTagTypedUnderTheTitleIsSavedWithTheNote() =
         app {
             openNote("Holiday plans")
             onNodeWithText("Tag").performClick()
-            awaitDescription("Search")
 
-            onNodeWithContentDescription("Search").performClick()
-            awaitText("Search or create a tag")
-            onAllNodesWithText("Search or create a tag").onFirst().performTextInput("travel")
-            awaitText("Create “travel”")
-            onNodeWithText("Create “travel”").performClick()
-            // Esc closes the page's search, then the page.
-            press(Key.Escape)
-            // The search field had the focus and went with the search; offscreen there is no window to take keys.
-            onNodeWithContentDescription("Navigate up").requestFocus()
-            press(Key.Escape)
+            onNodeWithContentDescription("Add a tag").performTextInput("travel,")
 
             awaitText("#travel") // the chip
             onNodeWithText("Save").performClick()

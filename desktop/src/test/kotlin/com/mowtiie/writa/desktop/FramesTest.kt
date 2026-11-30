@@ -149,7 +149,7 @@ class FramesTest {
             screenshot("frames-editor")
 
             onNodeWithText("Tag").performClick()
-            awaitText("home") // the tags page lists the note's tag
+            awaitDescription("Add a tag") // the field, in place under the title
         }
 
     @Test
