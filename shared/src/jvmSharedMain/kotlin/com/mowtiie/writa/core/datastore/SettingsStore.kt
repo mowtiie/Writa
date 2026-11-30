@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.Sort
@@ -33,6 +34,8 @@ class SettingsStore(
 
     suspend fun setRailCollapsed(collapsed: Boolean) = write { it[RAIL_COLLAPSED] = collapsed }
 
+    suspend fun setListPaneWidth(width: Int) = write { it[LIST_PANE_WIDTH] = width }
+
     private suspend fun write(change: (MutablePreferences) -> Unit) {
         dataStore.edit(change)
     }
@@ -48,6 +51,7 @@ class SettingsStore(
             tagSort = TagSort.entries.firstOrNull { it.name == preferences[TAG_SORT_MODE] } ?: defaults.tagSort,
             renderMarkdown = preferences[RENDER_MARKDOWN] ?: defaults.renderMarkdown,
             railCollapsed = preferences[RAIL_COLLAPSED] ?: defaults.railCollapsed,
+            listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
         )
     }
 
@@ -60,5 +64,6 @@ class SettingsStore(
         val TAG_SORT_MODE = stringPreferencesKey("tag_sort_mode")
         val RENDER_MARKDOWN = booleanPreferencesKey("render_markdown")
         val RAIL_COLLAPSED = booleanPreferencesKey("rail_collapsed")
+        val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")
     }
 }

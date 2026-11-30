@@ -22,6 +22,7 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.writa.core.ui.LocalListPaneWidth
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.feature.archive.ArchiveDestination
@@ -254,8 +255,12 @@ fun WritaNavHost(
             // Ctrl+N anywhere does what the rail's New note does; the notes list answers it itself while it shows.
             OnShortcut(Shortcut.NewNote) { onNewNote() }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
-            CompositionLocalProvider(LocalDesktopEditor provides true) {
-                val rail = collectRailPreference()
+            val rail = collectRailPreference()
+            CompositionLocalProvider(
+                LocalDesktopEditor provides true,
+                // The list's width beside a note, as the user dragged it, in Notes, Archive and Trash alike.
+                LocalListPaneWidth provides rail.listPaneWidth,
+            ) {
                 AppRail(
                     modalState = railState,
                     selected = showing,

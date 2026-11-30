@@ -149,6 +149,7 @@
     <string name="sync_card_just_now">just now</string>
     <string name="sync_card_minutes_ago">%1$d min ago</string>
     <string name="sync_card_at">at %1$s</string>
+    <string name="list_pane_resize">List width</string>
     <string name="notes_pane_empty">Select a note to read or edit it</string>
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>

@@ -5,12 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_export
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_import
 import org.jetbrains.compose.resources.stringResource
+import java.awt.Cursor
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.Toolkit
@@ -21,6 +23,8 @@ import java.io.File
 actual fun FilterObscuredTouches() = Unit
 
 actual val dynamicColorAvailable: Boolean = false
+
+actual val ResizeHorizontalPointerIcon: PointerIcon = PointerIcon(Cursor(Cursor.E_RESIZE_CURSOR))
 
 actual val batterySaverAvailable: Boolean = false
 

@@ -38,4 +38,6 @@ data class AppSettings(
     val renderMarkdown: Boolean = true,
     /** The desktop's rail kept to icons in a wide window, where it would otherwise show its labels. */
     val railCollapsed: Boolean = false,
+    /** The desktop's list pane width beside a note, in dp; 0 for the standard width. */
+    val listPaneWidth: Int = 0,
 )
