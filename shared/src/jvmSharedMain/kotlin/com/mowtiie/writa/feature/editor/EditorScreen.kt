@@ -212,16 +212,20 @@ class EditorActions(
     val onTrash: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
     val onClose: () -> Unit = {},
+    /** The user chose to keep editing after being asked to close (see [EditorScreen]'s `closeRequests`). */
+    val onCloseCancelled: () -> Unit = {},
 )
 
 @Composable
 fun EditorDestination(
     onClose: () -> Unit,
     viewModel: EditorViewModel = appViewModel { app -> EditorViewModel(createSavedStateHandle(), app.noteRepository) },
+    closeRequests: Int = 0,
+    onCloseCancelled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =
-        remember(viewModel, onClose) {
+        remember(viewModel, onClose, onCloseCancelled) {
             EditorActions(
                 onTitleChange = viewModel::onTitleChange,
                 onContentChange = viewModel::onContentChange,
@@ -238,9 +242,10 @@ fun EditorDestination(
                 onTrash = viewModel::onTrash,
                 onMessageShown = viewModel::onMessageShown,
                 onClose = onClose,
+                onCloseCancelled = onCloseCancelled,
             )
         }
-    EditorScreen(state, actions, viewModel.events)
+    EditorScreen(state, actions, viewModel.events, closeRequests)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -249,6 +254,11 @@ fun EditorScreen(
     state: EditorUiState,
     actions: EditorActions,
     events: Flow<EditorEvent> = emptyFlow(),
+    /**
+     * Raised by a host that wants the editor gone (the desktop's list opening another note in its place): each new
+     * value is handled as Back is, so unsaved changes are still asked about first.
+     */
+    closeRequests: Int = 0,
 ) {
     CollectEvents(events) { event ->
         when (event) {
@@ -270,6 +280,8 @@ fun EditorScreen(
     var tagsOpen by rememberSaveable { mutableStateOf(false) }
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
     BackHandler(enabled = !tagsOpen, onBack = requestClose)
+    val currentRequestClose by rememberUpdatedState(requestClose)
+    LaunchedEffect(closeRequests) { if (closeRequests > 0) currentRequestClose() }
     val openTags = {
         actions.onTagPickerOpened()
         tagsOpen = true
@@ -294,7 +306,10 @@ fun EditorScreen(
 
     if (showDiscard) {
         AlertDialog(
-            onDismissRequest = { showDiscard = false },
+            onDismissRequest = {
+                showDiscard = false
+                actions.onCloseCancelled()
+            },
             title = { Text(stringResource(Res.string.editor_discard_title)) },
             text = { DialogContent { Text(stringResource(Res.string.editor_discard_message)) } },
             confirmButton = {
@@ -304,7 +319,10 @@ fun EditorScreen(
                 }) { Text(stringResource(Res.string.editor_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDiscard = false }) { Text(stringResource(Res.string.editor_keep_editing)) }
+                TextButton(onClick = {
+                    showDiscard = false
+                    actions.onCloseCancelled()
+                }) { Text(stringResource(Res.string.editor_keep_editing)) }
             },
         )
     }
