@@ -90,11 +90,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
@@ -156,7 +157,16 @@ class NotesActions(
 @Composable
 fun NotesDestination(
     navigation: NotesNavigation,
-    viewModel: NoteListViewModel = hiltViewModel(),
+    viewModel: NoteListViewModel =
+        appViewModel { app ->
+            NoteListViewModel(
+                createSavedStateHandle(),
+                app.noteRepository,
+                app.settingsStore,
+                app.applicationScope,
+                app.defaultDispatcher,
+            )
+        },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenStopped() }

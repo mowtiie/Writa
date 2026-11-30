@@ -5,9 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
@@ -23,7 +23,7 @@ class ArchiveActions(
 fun ArchiveDestination(
     onOpenNote: (Long) -> Unit,
     onOpenDrawer: () -> Unit,
-    viewModel: ArchiveViewModel = hiltViewModel(),
+    viewModel: ArchiveViewModel = appViewModel { app -> ArchiveViewModel(app.noteRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =

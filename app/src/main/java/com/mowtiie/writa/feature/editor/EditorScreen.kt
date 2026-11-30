@@ -101,9 +101,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
@@ -146,7 +147,7 @@ class EditorActions(
 @Composable
 fun EditorDestination(
     onClose: () -> Unit,
-    viewModel: EditorViewModel = hiltViewModel(),
+    viewModel: EditorViewModel = appViewModel { app -> EditorViewModel(createSavedStateHandle(), app.noteRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =

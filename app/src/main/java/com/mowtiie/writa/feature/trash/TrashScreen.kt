@@ -16,9 +16,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.Confirmation
@@ -36,7 +36,7 @@ class TrashActions(
 @Composable
 fun TrashDestination(
     onOpenDrawer: () -> Unit,
-    viewModel: TrashViewModel = hiltViewModel(),
+    viewModel: TrashViewModel = appViewModel { app -> TrashViewModel(app.noteRepository) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =

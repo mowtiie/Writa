@@ -20,9 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
@@ -32,7 +32,12 @@ private const val REPORT_MIME_TYPE = "text/plain"
 
 /** Offers the report of the last crash, when there is one, above whatever screen the app is showing. */
 @Composable
-fun CrashReportHost(viewModel: CrashReportViewModel = hiltViewModel()) {
+fun CrashReportHost(
+    viewModel: CrashReportViewModel =
+        appViewModel { app ->
+            CrashReportViewModel(app.crashReportStore, app.documents, app.clock, app.ioDispatcher)
+        },
+) {
     val hasReport by viewModel.hasReport.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val saveFile =

@@ -13,7 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 
-/** The real activity with the real Hilt graph: the app as a user finds it right after installing. */
+/** The real activity with the real app container: the app as a user finds it right after installing. */
 class MainActivityTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()

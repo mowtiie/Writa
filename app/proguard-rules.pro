@@ -13,4 +13,4 @@
 }
 
 # Re-test release builds once these exist: kotlinx.serialization models (R8 full mode),
-# Room entities and converters, Hilt-injected classes created reflectively, Navigation type-safe routes.
+# Room entities and converters, Navigation type-safe routes.

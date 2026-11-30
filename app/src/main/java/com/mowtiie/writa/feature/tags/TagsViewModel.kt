@@ -7,7 +7,6 @@ import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.Tags
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +18,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
-import javax.inject.Inject
 
 data class TagsUiState(
     /** The tags shown: searched and sorted. */
@@ -40,90 +38,87 @@ data class TagsUiState(
  * across launches. Renaming and deleting change every note that has the tag; they answer false if nothing could be
  * written.
  */
-@HiltViewModel
-class TagsViewModel
-    @Inject
-    constructor(
-        private val savedState: SavedStateHandle,
-        private val repository: NoteRepository,
-        private val settingsStore: SettingsStore,
-    ) : ViewModel() {
-        private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
-        private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
+class TagsViewModel(
+    private val savedState: SavedStateHandle,
+    private val repository: NoteRepository,
+    private val settingsStore: SettingsStore,
+) : ViewModel() {
+    private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
+    private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
 
-        private val everyTag: Flow<List<TagSummary>> =
-            combine(repository.observeActive(), repository.observeArchived(), repository.observeTrashed()) {
-                active,
-                archived,
-                trashed,
-                ->
-                TagSummary.of(active, archived, trashed)
-            }
-
-        private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
-
-        val state: StateFlow<TagsUiState> =
-            combine(everyTag, search, searchOpen, sort) { all, search, searchOpen, sort ->
-                val shown = all.shown(search, sort)
-                TagsUiState(
-                    tags = shown,
-                    isLoaded = true,
-                    allTags = all.map { it.name },
-                    search = search,
-                    isSearchOpen = searchOpen,
-                    sort = sort,
-                    empty = emptyReason(isLoaded = true, all.size, shown.size, search),
-                )
-            }.distinctUntilChanged()
-                .stateIn(
-                    viewModelScope,
-                    SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-                    TagsUiState(search = search.value, isSearchOpen = searchOpen.value),
-                )
-
-        fun onSearchOpen() {
-            savedState[KEY_SEARCH_OPEN] = true
-            searchOpen.value = true
+    private val everyTag: Flow<List<TagSummary>> =
+        combine(repository.observeActive(), repository.observeArchived(), repository.observeTrashed()) {
+            active,
+            archived,
+            trashed,
+            ->
+            TagSummary.of(active, archived, trashed)
         }
 
-        fun onSearchChange(text: String) {
-            savedState[KEY_SEARCH] = text
-            search.value = text
-        }
+    private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
 
-        /** Closing the search forgets what was typed. */
-        fun onSearchClose() {
-            savedState[KEY_SEARCH_OPEN] = false
-            savedState[KEY_SEARCH] = ""
-            searchOpen.value = false
-            search.value = ""
-        }
+    val state: StateFlow<TagsUiState> =
+        combine(everyTag, search, searchOpen, sort) { all, search, searchOpen, sort ->
+            val shown = all.shown(search, sort)
+            TagsUiState(
+                tags = shown,
+                isLoaded = true,
+                allTags = all.map { it.name },
+                search = search,
+                isSearchOpen = searchOpen,
+                sort = sort,
+                empty = emptyReason(isLoaded = true, all.size, shown.size, search),
+            )
+        }.distinctUntilChanged()
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                TagsUiState(search = search.value, isSearchOpen = searchOpen.value),
+            )
 
-        fun onSortSelected(sort: TagSort) {
-            viewModelScope.launch { settingsStore.setTagSort(sort) }
-        }
-
-        suspend fun rename(
-            from: String,
-            to: String,
-        ): Boolean = written { repository.renameTag(from, to) }
-
-        suspend fun delete(tag: String): Boolean = written { repository.deleteTag(tag) }
-
-        /** The repository throws when the device's storage or its key fails; nothing is written then. */
-        private suspend fun written(block: suspend () -> Unit): Boolean =
-            try {
-                block()
-                true
-            } catch (_: IOException) {
-                false
-            } catch (_: GeneralSecurityException) {
-                false
-            }
-
-        private companion object {
-            const val STOP_TIMEOUT_MS = 5_000L
-            const val KEY_SEARCH = "search"
-            const val KEY_SEARCH_OPEN = "searchOpen"
-        }
+    fun onSearchOpen() {
+        savedState[KEY_SEARCH_OPEN] = true
+        searchOpen.value = true
     }
+
+    fun onSearchChange(text: String) {
+        savedState[KEY_SEARCH] = text
+        search.value = text
+    }
+
+    /** Closing the search forgets what was typed. */
+    fun onSearchClose() {
+        savedState[KEY_SEARCH_OPEN] = false
+        savedState[KEY_SEARCH] = ""
+        searchOpen.value = false
+        search.value = ""
+    }
+
+    fun onSortSelected(sort: TagSort) {
+        viewModelScope.launch { settingsStore.setTagSort(sort) }
+    }
+
+    suspend fun rename(
+        from: String,
+        to: String,
+    ): Boolean = written { repository.renameTag(from, to) }
+
+    suspend fun delete(tag: String): Boolean = written { repository.deleteTag(tag) }
+
+    /** The repository throws when the device's storage or its key fails; nothing is written then. */
+    private suspend fun written(block: suspend () -> Unit): Boolean =
+        try {
+            block()
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: GeneralSecurityException) {
+            false
+        }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+        const val KEY_SEARCH = "search"
+        const val KEY_SEARCH_OPEN = "searchOpen"
+    }
+}

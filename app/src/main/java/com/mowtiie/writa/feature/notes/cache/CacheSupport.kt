@@ -7,34 +7,27 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /** Who the cache currently belongs to: an account on a server, or [CacheOwner.LOCAL] when nobody is signed in. */
 interface CacheOwnerSource {
     val owner: Flow<String>
 }
 
-@Singleton
-class SessionCacheOwnerSource
-    @Inject
-    constructor(
-        connectionStore: ConnectionStore,
-        sessionStore: SessionStore,
-    ) : CacheOwnerSource {
-        override val owner: Flow<String> =
-            combine(connectionStore.connection, sessionStore.session) { connection, session ->
-                val email = session?.email
-                if (connection == null || email == null) CacheOwner.LOCAL else CacheOwner.of(connection.baseUrl, email)
-            }.distinctUntilChanged()
-    }
+class SessionCacheOwnerSource(
+    connectionStore: ConnectionStore,
+    sessionStore: SessionStore,
+) : CacheOwnerSource {
+    override val owner: Flow<String> =
+        combine(connectionStore.connection, sessionStore.session) { connection, session ->
+            val email = session?.email
+            if (connection == null || email == null) CacheOwner.LOCAL else CacheOwner.of(connection.baseUrl, email)
+        }.distinctUntilChanged()
+}
 
 fun interface ClientIdGenerator {
     fun next(): String
 }
 
-class UuidClientIdGenerator
-    @Inject
-    constructor() : ClientIdGenerator {
-        override fun next(): String = UUID.randomUUID().toString()
-    }
+class UuidClientIdGenerator : ClientIdGenerator {
+    override fun next(): String = UUID.randomUUID().toString()
+}

@@ -2,26 +2,13 @@ package com.mowtiie.writa
 
 import android.app.Application
 import android.content.Context
-import com.mowtiie.writa.core.di.ApplicationScope
-import com.mowtiie.writa.core.security.SessionStore
+import com.mowtiie.writa.core.di.AppContainer
 import com.mowtiie.writa.feature.crash.CrashHandler
-import com.mowtiie.writa.feature.notes.sync.ReconnectSync
-import dagger.hilt.android.HiltAndroidApp
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-@HiltAndroidApp
 class WritaApp : Application() {
-    @Inject
-    lateinit var sessionStore: SessionStore
-
-    @Inject
-    lateinit var reconnectSync: ReconnectSync
-
-    @Inject
-    @ApplicationScope
-    lateinit var applicationScope: CoroutineScope
+    /** Everything the app shares; nothing in it is built until something asks for it. */
+    val container: AppContainer by lazy { AppContainer(this) }
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
@@ -30,7 +17,7 @@ class WritaApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        applicationScope.launch { sessionStore.warmUp() }
-        reconnectSync.start()
+        container.applicationScope.launch { container.sessionStore.warmUp() }
+        container.reconnectSync.start()
     }
 }
