@@ -10,6 +10,7 @@ import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
 import com.mowtiie.writa.feature.notes.ui.NoteSearchActions
+import com.mowtiie.writa.feature.notes.ui.NoteTagging
 import com.mowtiie.writa.feature.notes.ui.TagFilterActions
 import com.mowtiie.writa.feature.notes.ui.emptyText
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -29,6 +30,7 @@ class ArchiveActions(
     val onUnarchive: (List<Long>) -> Unit = {},
     val onMoveToTrash: (List<Long>) -> Unit = {},
     val onMessageShown: () -> Unit = {},
+    val onSetTag: (ids: Collection<Long>, tag: String, add: Boolean) -> Unit = { _, _, _ -> },
 )
 
 @Composable
@@ -41,7 +43,12 @@ fun ArchiveDestination(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val actions =
         remember(viewModel) {
-            ArchiveActions(viewModel::onUnarchive, viewModel::onMoveToTrash, viewModel::onMessageShown)
+            ArchiveActions(
+                viewModel::onUnarchive,
+                viewModel::onMoveToTrash,
+                viewModel::onMessageShown,
+                viewModel::onSetTag,
+            )
         }
     ArchiveScreen(state, actions, onOpenNote, onOpenDrawer, viewModel.searchActions, viewModel.tagFilterActions)
 }
@@ -63,6 +70,7 @@ fun ArchiveScreen(
         searchActions = searchActions,
         tagFilter = state.tagFilter,
         tagFilterActions = tagFilterActions,
+        tagging = NoteTagging(state.knownTags, actions.onSetTag),
         notes = state.notes,
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,

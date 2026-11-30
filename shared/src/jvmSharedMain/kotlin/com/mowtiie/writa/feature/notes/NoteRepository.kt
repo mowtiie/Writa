@@ -170,6 +170,17 @@ class NoteRepository(
 
     suspend fun restore(ids: Collection<Long>): Int = changeAll(ids) { it.copy(deletedAt = null) }
 
+    /** Puts [tag] on the notes [ids] that lack it, or takes it off every one of them ([add] false). */
+    suspend fun setTag(
+        ids: Collection<Long>,
+        tag: String,
+        add: Boolean,
+    ): Int =
+        changeAll(ids) { note ->
+            val tags = if (add) Tags.add(note.tags, tag) else note.tags.filterNot { Tags.key(it) == Tags.key(tag) }
+            note.copy(tags = tags)
+        }
+
     /** Deletes [ids] for good, as [deletePermanently] does each. Returns how many were deleted. */
     suspend fun deletePermanently(ids: Collection<Long>): Int {
         val deleted = ids.distinct().count { cache.deleteLocal(it) }

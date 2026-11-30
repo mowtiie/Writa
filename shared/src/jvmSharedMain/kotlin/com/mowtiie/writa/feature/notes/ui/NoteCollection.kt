@@ -55,12 +55,14 @@ import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
 import com.mowtiie.writa.feature.notes.list.SortDialog
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_failed
 import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_action_tags
 import com.mowtiie.writa.shared.generated.resources.notes_copied
 import com.mowtiie.writa.shared.generated.resources.notes_menu_open
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
@@ -121,8 +123,16 @@ internal fun NoteCollection(
     /** The list's tag filter; none when null. */
     tagFilter: TagFilterState? = null,
     tagFilterActions: TagFilterActions = TagFilterActions(),
+    /** "Tags…" in the menus and the selection bar; none when null (the trash's notes are not changed). */
+    tagging: NoteTagging? = null,
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
+    // The notes (by id) "Tags…" was asked for; null while its dialog is closed.
+    var taggingIds by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    val tagsLabel = stringResource(Res.string.notes_action_tags)
+    val tagsAction: (List<Note>) -> NoteAction? = { chosen ->
+        tagging?.let { NoteAction(tagsLabel, Res.drawable.ic_label) { taggingIds = chosen.map { it.id } } }
+    }
     val snackbarHost = remember { SnackbarHostState() }
     val failedText = stringResource(Res.string.notes_action_failed)
     LaunchedEffect(actionFailed) {
@@ -194,6 +204,7 @@ internal fun NoteCollection(
                     val single = selected.singleOrNull()
                     val actions =
                         actionsFor(selected) +
+                            listOfNotNull(tagsAction(selected)) +
                             buildList {
                                 if (canShare && noteText.canShare && single != null) {
                                     add(
@@ -279,7 +290,10 @@ internal fun NoteCollection(
                             onOpen?.let { open ->
                                 RightClickItem(openLabel, Res.drawable.ic_notes, shortcut = "Enter") { open(note) }
                             },
-                        ) + actions.map { action -> RightClickItem(action.label, action.icon) { request(action) } }
+                        ) +
+                            (actions + listOfNotNull(tagsAction(listOf(note)))).map { action ->
+                                RightClickItem(action.label, action.icon) { request(action) }
+                            }
                     RightClickMenu(menu) {
                         NoteListItem(
                             note = note,
@@ -338,6 +352,14 @@ internal fun NoteCollection(
                 },
                 onDismiss = { confirming = null },
             )
+        }
+    }
+    val taggingNotes = taggingIds?.let { ids -> notes.filter { it.id in ids } }
+    if (tagging != null && taggingNotes != null) {
+        if (taggingNotes.isEmpty()) {
+            taggingIds = null
+        } else {
+            TagNotesDialog(taggingNotes, tagging, onDismiss = { taggingIds = null })
         }
     }
     if (showSort && search != null) {

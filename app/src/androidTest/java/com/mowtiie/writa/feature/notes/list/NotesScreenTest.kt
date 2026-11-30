@@ -59,6 +59,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_action_failed
 import com.mowtiie.writa.shared.generated.resources.notes_action_pin
 import com.mowtiie.writa.shared.generated.resources.notes_action_retry
 import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_action_tags
 import com.mowtiie.writa.shared.generated.resources.notes_action_trash
 import com.mowtiie.writa.shared.generated.resources.notes_action_unpin
 import com.mowtiie.writa.shared.generated.resources.notes_add_note
@@ -105,6 +106,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_undo
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out
 import com.mowtiie.writa.shared.generated.resources.tag_filter_clear
 import com.mowtiie.writa.shared.generated.resources.tag_filter_match_all
+import com.mowtiie.writa.shared.generated.resources.tags_dialog_done
 import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -608,6 +610,21 @@ class NotesScreenTest {
 
         assertTrue(calls.isEmpty())
         rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
+    }
+
+    @Test
+    fun tagsInTheSelectionBarOpensTheTagsOfTheSelectedNotes() {
+        show(
+            stateWith(note(1, tags = listOf("work")), note(2)) {
+                it.copy(selected = setOf(1L, 2L), knownTags = listOf("work"))
+            },
+        )
+
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_tags)).performClick()
+
+        rule.onNodeWithText(text(Res.string.tags_dialog_done)).assertIsDisplayed()
+        rule.onNodeWithText("#work").assertIsDisplayed()
+        assertTrue("clearSelection" in calls)
     }
 
     @Test

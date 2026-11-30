@@ -57,6 +57,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -119,11 +121,13 @@ import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteListItem
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
+import com.mowtiie.writa.feature.notes.ui.NoteTagging
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.TagFilterActions
 import com.mowtiie.writa.feature.notes.ui.TagFilterRow
+import com.mowtiie.writa.feature.notes.ui.TagNotesDialog
 import com.mowtiie.writa.feature.notes.ui.rememberClickKeys
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_archive
@@ -132,6 +136,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_close
 import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit_square
+import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_offline
 import com.mowtiie.writa.shared.generated.resources.ic_pin
@@ -146,6 +151,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_action_failed
 import com.mowtiie.writa.shared.generated.resources.notes_action_pin
 import com.mowtiie.writa.shared.generated.resources.notes_action_retry
 import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_action_tags
 import com.mowtiie.writa.shared.generated.resources.notes_action_trash
 import com.mowtiie.writa.shared.generated.resources.notes_action_unpin
 import com.mowtiie.writa.shared.generated.resources.notes_add_note
@@ -234,6 +240,8 @@ class NotesActions(
     val onRetrySelected: () -> Unit = {},
     val onDiscardSelected: () -> Unit = {},
     val tagFilter: TagFilterActions = TagFilterActions(),
+    /** "Tags…": puts a tag on notes (by id) or takes it off them. */
+    val onSetTag: (ids: Collection<Long>, tag: String, add: Boolean) -> Unit = { _, _, _ -> },
 )
 
 @Composable
@@ -277,6 +285,7 @@ fun NotesDestination(
                 onRetrySelected = viewModel::retrySelected,
                 onDiscardSelected = viewModel::discardSelected,
                 tagFilter = viewModel.tagFilterActions,
+                onSetTag = viewModel::setTag,
             )
         }
     if (state.schemaOutdated) {
@@ -310,6 +319,17 @@ fun NotesScreen(
     OnShortcut(Shortcut.SelectAll, enabled = state.items.isNotEmpty()) { actions.onSelectAll() }
     OnShortcut(Shortcut.Delete, enabled = state.isSelecting) { actions.onTrashSelected() }
 
+    // The notes (by id) "Tags…" was asked for; null while its dialog is closed.
+    var tagging by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    val openTagging: (List<Long>) -> Unit = { tagging = it }
+    val openTags: (Long?) -> Unit = { id ->
+        if (id != null) {
+            openTagging(listOf(id))
+        } else {
+            openTagging(state.selectedNotes.map { it.id })
+            actions.onClearSelection()
+        }
+    }
     val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.notes_copied)
@@ -333,6 +353,10 @@ fun NotesScreen(
                                         if (noteText.copy(note)) scope.launch { snackbarHost.showSnackbar(copied) }
                                     },
                                     onDiscard = { confirmDiscard = true },
+                                    onTags = {
+                                        openTagging(state.selectedNotes.map { it.id })
+                                        actions.onClearSelection()
+                                    },
                                 ),
                             onAction = { it.run() },
                             onClose = actions.onClearSelection,
@@ -391,13 +415,13 @@ fun NotesScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 enabled = !state.isSelecting,
             ) {
-                NoteList(state, actions, navigation)
+                CompositionLocalProvider(LocalOpenTags provides openTags) { NoteList(state, actions, navigation) }
                 if (desktop && state.isSelecting) SelectionHint()
             }
         } else {
             // Nothing to download without an account.
             Box(Modifier.fillMaxSize().padding(padding)) {
-                NoteList(state, actions, navigation)
+                CompositionLocalProvider(LocalOpenTags provides openTags) { NoteList(state, actions, navigation) }
                 if (desktop && state.isSelecting) SelectionHint()
             }
         }
@@ -405,6 +429,15 @@ fun NotesScreen(
 
     if (showSort) {
         SortDialog(current = state.sort, onSelected = { actions.onSortSelected(it) }, onDismiss = { showSort = false })
+    }
+    // "Tags…" for the notes it was asked for (by id), as long as they are listed.
+    tagging?.let { ids ->
+        val notes = state.items.map { it.note }.filter { it.id in ids }
+        if (notes.isEmpty()) {
+            tagging = null
+        } else {
+            TagNotesDialog(notes, NoteTagging(state.knownTags, actions.onSetTag), onDismiss = { tagging = null })
+        }
     }
     if (confirmDiscard && state.isSelecting) {
         val failed = state.selectedNotes.count { it.syncState == SyncState.Failed }
@@ -422,6 +455,9 @@ fun NotesScreen(
 }
 
 // ---------------------------- the bars ----------------------------
+
+/** Opens "Tags…" for a note (its id), or for the selection (null). */
+internal val LocalOpenTags = staticCompositionLocalOf<(Long?) -> Unit> { {} }
 
 /** The desktop's header over the notes list, or a tag view's (with ← back to the Tags screen). */
 @Composable
@@ -589,6 +625,7 @@ private fun selectionActions(
     onShare: ((Note) -> Unit)?,
     onCopy: (Note) -> Unit,
     onDiscard: () -> Unit,
+    onTags: () -> Unit,
 ): List<NoteAction> {
     val notes = state.selectedNotes
     val single = notes.singleOrNull()
@@ -607,6 +644,7 @@ private fun selectionActions(
         add(NoteAction(archive, Res.drawable.ic_archive, run = actions.onArchiveSelected))
         val trash = stringResource(Res.string.notes_action_trash)
         add(NoteAction(trash, Res.drawable.ic_delete, run = actions.onTrashSelected))
+        add(NoteAction(stringResource(Res.string.notes_action_tags), Res.drawable.ic_label, run = onTags))
         if (single != null) {
             if (onShare != null) {
                 add(
@@ -1031,6 +1069,9 @@ private fun SwipeableNote(
     val failed = note.syncState == SyncState.Failed
     val selecting = selected != null
     val noteText = rememberNoteTextActions()
+    val tagsLabel = stringResource(Res.string.notes_action_tags)
+    // "Tags…" for this note, or (null) for the selection.
+    val openTags = LocalOpenTags.current
     val pinIcon = if (note.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline
     val pinItem = RightClickItem(pin, pinIcon) { actions.onSetPinned(note.id, !note.pinned) }
     val archiveItem = RightClickItem(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) }
@@ -1050,6 +1091,7 @@ private fun SwipeableNote(
                     pluralStringResource(Res.plurals.notes_menu_archive_many, selectionSize, selectionSize),
                     Res.drawable.ic_archive,
                 ) { actions.onArchiveSelected() },
+                RightClickItem(tagsLabel, Res.drawable.ic_label) { openTags(null) },
                 RightClickItem(
                     stringResource(Res.string.notes_menu_copy_one_only),
                     Res.drawable.ic_copy,
@@ -1074,6 +1116,7 @@ private fun SwipeableNote(
                 )
                 add(pinItem)
                 add(archiveItem)
+                add(RightClickItem(tagsLabel, Res.drawable.ic_label) { openTags(note.id) })
                 add(
                     RightClickItem(
                         stringResource(Res.string.notes_action_copy),

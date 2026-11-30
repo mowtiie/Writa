@@ -156,6 +156,13 @@
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>
     <string name="notes_empty_tags">No notes have these tags</string>
+    <string name="tags_dialog_title">Tags</string>
+    <plurals name="tags_dialog_title_many">
+        <item quantity="one">Tags for %1$d note</item>
+        <item quantity="other">Tags for %1$d notes</item>
+    </plurals>
+    <string name="tags_dialog_done">Done</string>
+    <string name="notes_action_tags">Tags…</string>
     <string name="tag_filter_clear">Clear</string>
     <string name="tag_filter_more">More (%1$d)</string>
     <string name="tag_filter_match_all">Match all</string>

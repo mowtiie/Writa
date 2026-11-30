@@ -70,6 +70,8 @@ data class NoteListUiState(
     val message: NoteListMessage? = null,
     /** Someone is signed in, so there is something to refresh. */
     val isSyncing: Boolean = false,
+    /** Every tag in use, for "Tags…". */
+    val knownTags: List<String> = emptyList(),
     /** The tag filter row (none in a tag view, already about one tag). */
     val tagFilter: TagFilterState = TagFilterState(),
     /** The keys ([NoteListItem.key]) of the selected notes, all of them listed. Empty when not selecting. */
@@ -162,7 +164,13 @@ class NoteListViewModel(
         )
 
     val state: StateFlow<NoteListUiState> =
-        combine(listing, chrome, sync, selection) { listing, chrome, sync, selection ->
+        combine(listing, chrome, sync, selection, repository.observeKnownTags()) {
+            listing,
+            chrome,
+            sync,
+            selection,
+            knownTags,
+            ->
             val refresh = sync.refresh
             val pendingChanges = sync.pendingChanges
             NoteListUiState(
@@ -191,6 +199,7 @@ class NoteListViewModel(
                 isSyncing = sync.isSyncing,
                 selected = listing.items.mapNotNullTo(LinkedHashSet()) { it.key.takeIf(selection::contains) },
                 tagFilter = listing.tagFilter ?: TagFilterState(),
+                knownTags = knownTags,
             )
         }.stateIn(
             viewModelScope,
@@ -243,6 +252,15 @@ class NoteListViewModel(
         setSelection(emptySet())
         searchOpen.value = false
         search.value = ""
+    }
+
+    /** "Tags…": puts [tag] on the notes [ids], or takes it off them ([add] false). */
+    fun setTag(
+        ids: Collection<Long>,
+        tag: String,
+        add: Boolean,
+    ) {
+        viewModelScope.launch { repository.setTag(ids, tag, add) }
     }
 
     fun onSortSelected(sort: Sort) {
