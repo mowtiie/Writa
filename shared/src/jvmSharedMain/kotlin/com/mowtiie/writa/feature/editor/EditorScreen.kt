@@ -115,6 +115,7 @@ import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
+import com.mowtiie.writa.core.ui.markdown.setHeading
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.menuItemEnd
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -645,9 +646,12 @@ internal fun WritePage(
     var contentFocused by remember { mutableStateOf(false) }
     var toolbarFocused by remember { mutableStateOf(false) }
     val showToolbar = markdown && (contentFocused || toolbarFocused)
-    // The toolbar's three most used, from the keyboard, while the note's text has the focus.
+    // The formatting from the keyboard (the desktop's), while the note's text has the focus.
     for ((shortcut, action) in FormatKeys) {
         OnShortcut(shortcut, enabled = markdown && contentFocused) { content.format(action) }
+    }
+    for ((level, shortcut) in Shortcut.TextStyles.withIndex()) {
+        OnShortcut(shortcut, enabled = markdown && contentFocused) { content.setHeading(level) }
     }
 
     if (desktop) {
@@ -1018,12 +1022,19 @@ internal fun ToolbarDivider() {
     )
 }
 
-/** The formatting the keyboard reaches (Ctrl+B, Ctrl+I, Ctrl+K). */
+/** The formatting the keyboard reaches, besides the text styles. */
 private val FormatKeys =
     listOf(
         Shortcut.Bold to FormatAction.Bold,
         Shortcut.Italic to FormatAction.Italic,
         Shortcut.Link to FormatAction.Link,
+        Shortcut.Strikethrough to FormatAction.Strikethrough,
+        Shortcut.Code to FormatAction.Code,
+        Shortcut.NumberedList to FormatAction.NumberedList,
+        Shortcut.BulletList to FormatAction.BulletList,
+        Shortcut.Checklist to FormatAction.Checklist,
+        Shortcut.Outdent to FormatAction.Outdent,
+        Shortcut.Indent to FormatAction.Indent,
     )
 
 /** The toolbar's buttons in their order on screen, each with the group it belongs to. */

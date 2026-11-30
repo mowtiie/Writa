@@ -263,6 +263,37 @@ class NotesWithEditorTest {
             onNodeWithContentDescription("Bulleted list").assertIsOn()
         }
 
+    @Test
+    fun theFormattingKeysWorkInTheText() =
+        app(width = 1400) {
+            openNote("Holiday plans")
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Eight) } } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "- Beach, then mountains" }
+            onNodeWithContentDescription("Bulleted list").assertIsOn()
+
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.RightBracket) } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "  - Beach, then mountains" }
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.LeftBracket) } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "- Beach, then mountains" }
+
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Eight) } } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "Beach, then mountains" }
+
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.AltLeft) { pressKey(Key.Two) } } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "## Beach, then mountains" }
+            onNodeWithContentDescription("Text style").assert(hasStateDescription("Heading 2"))
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.AltLeft) { pressKey(Key.Zero) } } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText() == "Beach, then mountains" }
+
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.E) } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("``") }
+            text.performKeyInput { withKeyDown(Key.CtrlLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.X) } } }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { contentText().contains("`~~~~`") }
+        }
+
     private fun hasStateDescription(text: String) =
         SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
 

@@ -14,63 +14,121 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 
-/** The desktop's keyboard shortcuts. */
-enum class Shortcut {
-    /** Ctrl+N */
-    NewNote,
+/** The desktop's keyboard shortcuts, each with its [keys] as tooltips, menus and the keyboard map show them. */
+enum class Shortcut(
+    val keys: String,
+) {
+    NewNote("Ctrl+N"),
+    Search("Ctrl+F"),
+    Save("Ctrl+S"),
 
-    /** Ctrl+F */
-    Search,
+    /** Close what was opened last (the note, the search, the selection). */
+    Close("Esc"),
 
-    /** Ctrl+S */
-    Save,
+    /** Select every note listed. A text field with focus selects its text instead. */
+    SelectAll("Ctrl+A"),
 
-    /** Esc: close what was opened last (the note, the search, the selection). */
-    Close,
+    /** Move the selected notes to the trash (or, in the trash, delete them). A text field deletes a letter. */
+    Delete("Delete"),
 
-    /** Ctrl+A: select every note listed. A text field with focus selects its text instead. */
-    SelectAll,
+    /** The editor's next view, Write → Preview → Split. */
+    NextView("Ctrl+Shift+P"),
 
-    /** Delete: move the selected notes to the trash (or, in the trash, delete them). A text field deletes a letter. */
-    Delete,
+    /** Formatting in the note's text, as the format bar does. */
+    Bold("Ctrl+B"),
+    Italic("Ctrl+I"),
+    Link("Ctrl+K"),
+    Strikethrough("Ctrl+Shift+X"),
+    Code("Ctrl+E"),
+    NumberedList("Ctrl+Shift+7"),
+    BulletList("Ctrl+Shift+8"),
+    Checklist("Ctrl+Shift+9"),
+    Outdent("Ctrl+["),
+    Indent("Ctrl+]"),
 
-    /** Ctrl+Shift+P: the editor's next view, Write → Preview → Split. */
-    NextView,
+    /** The text style of the note's lines: normal text, or a heading of level 1 to 3. */
+    NormalText("Ctrl+Alt+0"),
+    Heading1("Ctrl+Alt+1"),
+    Heading2("Ctrl+Alt+2"),
+    Heading3("Ctrl+Alt+3"),
 
-    /** Ctrl+B, Ctrl+I, Ctrl+K: bold, italic and a link, in the note's text (as the formatting toolbar does). */
-    Bold,
-    Italic,
-    Link,
-
-    /** Ctrl+1 … 4: the notes, the archive, the trash, the tags. */
-    GoToNotes,
-    GoToArchive,
-    GoToTrash,
-    GoToTags,
-
-    /** Ctrl+, */
-    GoToSettings,
-
-    /** Ctrl+/ */
-    ShowShortcuts,
+    /** The notes, the archive, the trash, the tags. */
+    GoToNotes("Ctrl+1"),
+    GoToArchive("Ctrl+2"),
+    GoToTrash("Ctrl+3"),
+    GoToTags("Ctrl+4"),
+    GoToSettings("Ctrl+,"),
+    ShowShortcuts("Ctrl+/"),
     ;
 
     /** Whether a focused text field has its own use for the key and gets it first. */
     val textFieldsFirst: Boolean get() = this == SelectAll || this == Delete
 
     companion object {
+        /** The text styles, in order of their level (0 for normal text). */
+        val TextStyles = listOf(NormalText, Heading1, Heading2, Heading3)
+
         /** The shortcut [event] is, if any. Only key presses count, and only with exactly the modifiers listed. */
-        fun of(event: KeyEvent): Shortcut? {
-            if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isMetaPressed) return null
-            if (event.isCtrlPressed && event.isShiftPressed) return if (event.key == Key.P) NextView else null
-            if (event.isShiftPressed) return null
-            return if (event.isCtrlPressed) {
-                when (event.key) {
+        fun of(event: KeyEvent): Shortcut? =
+            if (event.type != KeyEventType.KeyDown) {
+                null
+            } else {
+                of(
+                    key = event.key,
+                    ctrl = event.isCtrlPressed,
+                    shift = event.isShiftPressed,
+                    alt = event.isAltPressed,
+                    meta = event.isMetaPressed,
+                    typed = event.utf16CodePoint,
+                )
+            }
+
+        /**
+         * The shortcut a key press is, from its [key], modifiers and the character it [typed] (0 for none). Ctrl+Alt
+         * counts only when the key types nothing else: on many keyboards AltGr reaches the app as Ctrl+Alt, and
+         * AltGr+0, 2 or 3 types `}`, `²` or `³`, which stays typing.
+         */
+        internal fun of(
+            key: Key,
+            ctrl: Boolean,
+            shift: Boolean,
+            alt: Boolean,
+            meta: Boolean,
+            typed: Int = 0,
+        ): Shortcut? {
+            if (meta) return null
+            if (alt) {
+                if (!ctrl || shift || !typesNothingElse(key, typed)) return null
+                return when (key) {
+                    Key.Zero -> NormalText
+                    Key.One -> Heading1
+                    Key.Two -> Heading2
+                    Key.Three -> Heading3
+                    else -> null
+                }
+            }
+            if (ctrl && shift) {
+                return when (key) {
+                    Key.P -> NextView
+                    Key.X -> Strikethrough
+                    Key.Seven -> NumberedList
+                    Key.Eight -> BulletList
+                    Key.Nine -> Checklist
+                    else -> null
+                }
+            }
+            if (shift) return null
+            return if (ctrl) {
+                when (key) {
                     Key.N -> NewNote
                     Key.B -> Bold
                     Key.I -> Italic
                     Key.K -> Link
+                    Key.E -> Code
+                    Key.LeftBracket -> Outdent
+                    Key.RightBracket -> Indent
                     Key.F -> Search
                     Key.S -> Save
                     Key.A -> SelectAll
@@ -83,13 +141,28 @@ enum class Shortcut {
                     else -> null
                 }
             } else {
-                when (event.key) {
+                when (key) {
                     Key.Escape -> Close
                     Key.Delete -> Delete
                     else -> null
                 }
             }
         }
+
+        /** No character, a control character, or the digit on the key itself. */
+        private fun typesNothingElse(
+            key: Key,
+            typed: Int,
+        ): Boolean {
+            if (typed == 0 || typed == UNDEFINED_CHAR || typed < ' '.code) return true
+            val digit = DigitKeys.indexOf(key)
+            return digit >= 0 && typed == '0'.code + digit
+        }
+
+        private val DigitKeys = listOf(Key.Zero, Key.One, Key.Two, Key.Three)
+
+        /** What a key press with no character carries on the desktop (AWT's CHAR_UNDEFINED). */
+        private const val UNDEFINED_CHAR = 0xFFFF
     }
 }
 
