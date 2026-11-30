@@ -36,4 +36,6 @@ data class AppSettings(
     val tagSort: TagSort = TagSort.MOST_USED,
     /** Format notes as Markdown. Off keeps them plain text everywhere, for people who write literal `*` and `#`. */
     val renderMarkdown: Boolean = true,
+    /** The desktop's rail kept to icons in a wide window, where it would otherwise show its labels. */
+    val railCollapsed: Boolean = false,
 )

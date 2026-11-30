@@ -1,6 +1,7 @@
 package com.mowtiie.writa.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,20 +29,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.TooltipIconButton
-import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.app_name
+import com.mowtiie.writa.shared.generated.resources.drawer_close
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.ic_menu
+import com.mowtiie.writa.shared.generated.resources.ic_menu_open
+import com.mowtiie.writa.shared.generated.resources.rail_collapse
+import com.mowtiie.writa.shared.generated.resources.rail_expand
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,8 +54,8 @@ enum class NavigationStyle {
     Drawer,
 
     /**
-     * The desktop's navigation rail: expanded with labels from 1200dp, icons only from 840dp, and a modal rail
-     * behind ☰ below that.
+     * The desktop's navigation rail: expanded with labels from 1200dp (≡ keeps it to icons), icons only from 840dp,
+     * and a modal rail behind ☰ below that.
      */
     Rail,
 }
@@ -81,10 +84,11 @@ private val CollapsedRailMinWidth = 840.dp
  * The desktop's navigation rail, around every screen as [AppDrawer] is on the phone. [selected] is the top-level place
  * showing, or null on any other screen (the editor, sign-in), which then fills the window with no rail at all.
  *
- * From 1200dp the rail stays beside the top-level screens, expanded with labels and counts. From 840dp it stays as
- * icons with small labels under them, and ≡ at its top opens the expanded rail over the screen ([modalState]).
- * Narrower, the screens' ☰ opens that rail. A pick, Esc or a click outside closes it. [content] keeps its place in every case, so
- * resizing the window keeps the screens and their state.
+ * From 1200dp the rail stays beside the top-level screens, expanded with labels, and ≡ at its top keeps it to icons
+ * ([collapsed], remembered) or brings the labels back. From 840dp it stays as icons with small labels under them, and
+ * ≡ opens the expanded rail over the screen ([modalState]). Narrower, the screens' ☰ opens that rail. A pick, ≡, Esc
+ * or a click outside closes it. [content] keeps its place in every case, so resizing the window keeps the screens and
+ * their state.
  */
 @Composable
 internal fun AppRail(
@@ -93,29 +97,24 @@ internal fun AppRail(
     onSelect: (Place) -> Unit,
     /** What the sync card at the foot of the docked rail says; null while it is not known yet. */
     syncStatus: SyncStatus? = null,
+    /** The user keeps the rail to icons in a wide window. */
+    collapsed: Boolean = false,
+    onCollapsedChange: (Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val mode = RailMode.forWidth(maxWidth)
         val docked = mode != RailMode.Modal && selected != null
+        val expanded = mode == RailMode.Expanded && !collapsed
         val dockedState = rememberWideNavigationRailState(WideNavigationRailValue.Collapsed)
-        LaunchedEffect(mode) {
-            dockedState.snapTo(
-                if (mode ==
-                    RailMode.Expanded
-                ) {
-                    WideNavigationRailValue.Expanded
-                } else {
-                    WideNavigationRailValue.Collapsed
-                },
-            )
+        LaunchedEffect(expanded) {
+            dockedState.snapTo(if (expanded) WideNavigationRailValue.Expanded else WideNavigationRailValue.Collapsed)
         }
         LaunchedEffect(mode) { if (mode == RailMode.Expanded) modalState.snapTo(WideNavigationRailValue.Collapsed) }
         val scope = rememberCoroutineScope()
 
         Row(Modifier.fillMaxSize()) {
             if (docked) {
-                val expanded = mode == RailMode.Expanded
                 // The places at the top; Settings (and, under it, the sync status) pinned at the bottom.
                 // As wide as the rail itself, so what sits under it can fill that width.
                 Column(
@@ -132,12 +131,29 @@ internal fun AppRail(
                             WideNavigationRailDefaults.colors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             ),
-                        header =
-                            if (expanded) {
-                                { RailTitle() }
-                            } else {
-                                { RailMenuButton { scope.launch { modalState.expand() } } }
-                            },
+                        // ≡ alone at the top (the window's title names the app): in a wide window it switches the
+                        // rail between labels and icons; narrower, it opens the expanded rail over the screen.
+                        header = {
+                            when {
+                                mode != RailMode.Expanded -> {
+                                    RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
+                                        scope.launch { modalState.expand() }
+                                    }
+                                }
+
+                                expanded -> {
+                                    RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
+                                        onCollapsedChange(true)
+                                    }
+                                }
+
+                                else -> {
+                                    RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
+                                        onCollapsedChange(false)
+                                    }
+                                }
+                            }
+                        },
                     ) {
                         RailItems(Place.content, selected, expanded, onSelect)
                     }
@@ -177,7 +193,13 @@ internal fun AppRail(
             ModalWideNavigationRail(
                 state = modalState,
                 hideOnCollapse = true,
-                header = { RailTitle() },
+                header = {
+                    RailMenuButton(Res.string.drawer_close, Res.drawable.ic_menu_open) {
+                        scope.launch { modalState.collapse() }
+                    }
+                },
+                // Settings at the foot, as in the docked rail.
+                arrangement = PinLastToBottom,
             ) {
                 RailItems(Place.content + Place.Settings, selected, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
@@ -188,23 +210,35 @@ internal fun AppRail(
     }
 }
 
-/** ≡ at the top of the medium window's rail: opens the expanded rail over the screen. */
+/** ≡ at the top of the rail, lined up with the items' icons. */
 @Composable
-private fun RailMenuButton(onClick: () -> Unit) {
-    val label = stringResource(Res.string.drawer_open)
-    TooltipIconButton(label = label, onClick = onClick, modifier = Modifier.padding(start = 20.dp)) {
-        Icon(painterResource(Res.drawable.ic_menu), contentDescription = label)
+private fun RailMenuButton(
+    label: StringResource,
+    icon: DrawableResource,
+    onClick: () -> Unit,
+) {
+    val text = stringResource(label)
+    TooltipIconButton(label = text, onClick = onClick, modifier = Modifier.padding(start = 24.dp)) {
+        Icon(painterResource(icon), contentDescription = text)
     }
 }
 
-@Composable
-private fun RailTitle() {
-    Text(
-        text = stringResource(Res.string.app_name),
-        style = MaterialTheme.typography.titleLarge,
-        fontFamily = LocalSerifFont.current,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics { heading() },
-    )
+/** The places from the top, the last (Settings) at the foot. */
+private object PinLastToBottom : Arrangement.Vertical {
+    override fun Density.arrange(
+        totalSize: Int,
+        sizes: IntArray,
+        outPositions: IntArray,
+    ) {
+        var y = 0
+        sizes.forEachIndexed { index, size ->
+            outPositions[index] = y
+            y += size
+        }
+        if (sizes.isNotEmpty()) {
+            outPositions[sizes.lastIndex] = maxOf(y - sizes.last(), totalSize - sizes.last())
+        }
+    }
 }
 
 @Composable

@@ -206,7 +206,16 @@ fun WritaNavHost(
             OnShortcut(Shortcut.GoToSettings) { onSelect(Place.Settings) }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             CompositionLocalProvider(LocalDesktopEditor provides true) {
-                AppRail(railState, showing, onSelect, collectSyncStatus(), screens)
+                val rail = collectRailPreference()
+                AppRail(
+                    modalState = railState,
+                    selected = showing,
+                    onSelect = onSelect,
+                    syncStatus = collectSyncStatus(),
+                    collapsed = rail.collapsed,
+                    onCollapsedChange = rail.onCollapsedChange,
+                    content = screens,
+                )
             }
         }
     }

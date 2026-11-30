@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,8 +45,18 @@ class SettingsStoreTest {
             store.setScreenPrivacy(true)
             store.setSort(Sort.TITLE_ZA)
             store.setRenderMarkdown(false)
+            store.setRailCollapsed(true)
 
-            val expected = AppSettings(Theme.Dark, Contrast.High, true, true, Sort.TITLE_ZA, renderMarkdown = false)
+            val expected =
+                AppSettings(
+                    Theme.Dark,
+                    Contrast.High,
+                    true,
+                    true,
+                    Sort.TITLE_ZA,
+                    renderMarkdown = false,
+                    railCollapsed = true,
+                )
             assertEquals(expected, store.settings.first())
         }
 
@@ -84,5 +95,13 @@ class SettingsStoreTest {
             val store = SettingsStore(dataStore())
 
             assertTrue(store.settings.first().renderMarkdown)
+        }
+
+    @Test
+    fun theRailShowsItsLabelsUntilCollapsed() =
+        runTest {
+            val store = SettingsStore(dataStore())
+
+            assertFalse(store.settings.first().railCollapsed)
         }
 }

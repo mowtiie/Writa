@@ -31,6 +31,8 @@ class SettingsStore(
 
     suspend fun setRenderMarkdown(enabled: Boolean) = write { it[RENDER_MARKDOWN] = enabled }
 
+    suspend fun setRailCollapsed(collapsed: Boolean) = write { it[RAIL_COLLAPSED] = collapsed }
+
     private suspend fun write(change: (MutablePreferences) -> Unit) {
         dataStore.edit(change)
     }
@@ -45,6 +47,7 @@ class SettingsStore(
             sort = Sort.entries.firstOrNull { it.name == preferences[SORT_MODE] } ?: defaults.sort,
             tagSort = TagSort.entries.firstOrNull { it.name == preferences[TAG_SORT_MODE] } ?: defaults.tagSort,
             renderMarkdown = preferences[RENDER_MARKDOWN] ?: defaults.renderMarkdown,
+            railCollapsed = preferences[RAIL_COLLAPSED] ?: defaults.railCollapsed,
         )
     }
 
@@ -56,5 +59,6 @@ class SettingsStore(
         val SORT_MODE = stringPreferencesKey("sort_mode")
         val TAG_SORT_MODE = stringPreferencesKey("tag_sort_mode")
         val RENDER_MARKDOWN = booleanPreferencesKey("render_markdown")
+        val RAIL_COLLAPSED = booleanPreferencesKey("rail_collapsed")
     }
 }
