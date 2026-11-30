@@ -26,6 +26,11 @@ import kotlinx.coroutines.launch
 class EditorViewModel(
     private val savedState: SavedStateHandle,
     private val repository: NoteRepository,
+    /**
+     * Whether Save leaves the note open, showing it as saved (the desktop), rather than closing the editor (the
+     * phone). Archiving and trashing close it either way: the note leaves the list it was opened from.
+     */
+    private val keepOpenOnSave: Boolean = false,
 ) : ViewModel() {
     private var noteId = savedState.get<Long>(EditorRoute.NOTE_ID_KEY) ?: EditorRoute.NEW_NOTE
     private val hasDraft = savedState.get<Boolean>(KEY_EDITED) == true
@@ -190,14 +195,23 @@ class EditorViewModel(
         }
         _state.update { it.copy(isSaving = true, titleMissing = false) }
         val draft = current.draft
+        val stayOpen = keepOpenOnSave && archived == current.archived
         viewModelScope.launch {
             val saved = attempt { if (current.isNew) create(draft) else update(draft, archived) }
-            finish(saved, EditorMessage.SaveFailed)
+            if (saved && stayOpen) {
+                // What was saved is the note now; anything typed while it was saving is still unsaved.
+                _state.update { it.copy(isSaving = false, isNew = false, original = draft) }
+            } else {
+                finish(saved, EditorMessage.SaveFailed)
+            }
         }
     }
 
     private suspend fun create(draft: NoteDraft): Boolean {
-        repository.create(draft.title.trim(), draft.content.trim().ifEmpty { null }, draft.tags, draft.pinned)
+        val created =
+            repository.create(draft.title.trim(), draft.content.trim().ifEmpty { null }, draft.tags, draft.pinned)
+        // Later saves of a note kept open update the note just made.
+        noteId = created.id
         return true
     }
 

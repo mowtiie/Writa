@@ -285,6 +285,9 @@
     <string name="editor_menu_save">Save</string>
     <string name="editor_mode_preview">Preview</string>
     <string name="editor_mode_write">Write</string>
+    <string name="editor_mode_split">Split</string>
+    <string name="editor_view">View</string>
+    <string name="editor_saved">Saved</string>
     <string name="editor_format_bold">Bold</string>
     <string name="editor_format_italic">Italic</string>
     <string name="editor_undo">Undo</string>

@@ -5,6 +5,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,6 +23,7 @@ import com.mowtiie.writa.feature.about.AboutDestination
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
 import com.mowtiie.writa.feature.editor.EditorDestination
+import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -167,7 +169,10 @@ fun WritaNavHost(
         }
 
         NavigationStyle.Rail -> {
-            AppRail(railState, showing, drawerData(), onSelect, screens)
+            // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
+            CompositionLocalProvider(LocalDesktopEditor provides true) {
+                AppRail(railState, showing, drawerData(), onSelect, screens)
+            }
         }
     }
     LaunchedEffect(authState) { navController.follow(authState) }
