@@ -266,6 +266,8 @@
     <string name="settings_import">Import</string>
     <string name="settings_import_summary">Add notes from a Writa JSON backup file</string>
     <string name="settings_export">Export</string>
+    <string name="backup_dialog_export">Export notes</string>
+    <string name="backup_dialog_import">Import notes</string>
     <string name="settings_export_summary">Save your notes to a JSON backup file (not encrypted)</string>
     <string name="settings_sync">Sync</string>
     <string name="settings_signed_in">Signed in</string>

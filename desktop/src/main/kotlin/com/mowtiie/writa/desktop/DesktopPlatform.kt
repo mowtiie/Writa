@@ -52,7 +52,7 @@ class ResourceAssetReader(
         }
 }
 
-/** Backup files on disk: the "uri" is a file path, from the native file dialog (Phase 3). */
+/** Backup files on disk: the "uri" is a file path, from the native file dialog. */
 class FileDocuments(
     private val ioDispatcher: CoroutineDispatcher,
 ) : DocumentOpener {

@@ -42,6 +42,33 @@ class DesktopContainerTest {
     }
 
     @Test
+    fun aBackupExportedToAFileImportsOnAnotherComputer() {
+        val file = File(folder.newFolder("chosen"), "writa_backup.json")
+        val first = DesktopContainer(folder.newFolder("first"))
+        runBlocking {
+            first.noteRepository.create("Packing list", "Passport, charger", listOf("travel"), pinned = true)
+            first.noteRepository.create("Recipe", "Flour, water", emptyList(), pinned = false)
+            // What Settings does with the path the Save dialog gives.
+            first.documents.write(file.path) { first.backupService.export(it) }
+        }
+        first.close()
+
+        val second = DesktopContainer(folder.newFolder("second"))
+        val notes =
+            runBlocking {
+                val backup = second.documents.read(file.path) { second.backupService.read(it) }
+                second.backupService.import(backup)
+                second.noteRepository.observeActive().first()
+            }
+        second.close()
+
+        assertEquals(setOf("Packing list", "Recipe"), notes.map { it.title }.toSet())
+        val packing = notes.single { it.title == "Packing list" }
+        assertEquals(listOf("travel"), packing.tags)
+        assertTrue(packing.pinned)
+    }
+
+    @Test
     fun settingsAreKeptAcrossRestarts() {
         val first = DesktopContainer(folder.root)
         runBlocking { first.settingsStore.setDynamicColor(true) }
