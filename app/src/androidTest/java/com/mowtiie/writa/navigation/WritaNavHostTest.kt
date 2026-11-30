@@ -51,8 +51,18 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_about
+import com.mowtiie.writa.shared.generated.resources.drawer_archive
+import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.drawer_notes
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.drawer_settings
+import com.mowtiie.writa.shared.generated.resources.drawer_tags
+import com.mowtiie.writa.shared.generated.resources.drawer_trash
+import com.mowtiie.writa.text
+import org.jetbrains.compose.resources.StringResource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -64,11 +74,6 @@ class WritaNavHostTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
 
     private var authState by mutableStateOf<AuthState?>(null)
     private var wide by mutableStateOf(false)
@@ -256,12 +261,12 @@ class WritaNavHostTest {
     }
 
     private fun openSettings() {
-        goTo(R.string.drawer_settings)
+        goTo(Res.string.drawer_settings)
         assertOnly(SETTINGS)
     }
 
     /** Opens the drawer from the screen showing and picks [label] in it. */
-    private fun goTo(label: Int) {
+    private fun goTo(label: StringResource) {
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
         rule.onNodeWithText(text(label)).performClick()
         rule.waitForIdle()
@@ -273,7 +278,7 @@ class WritaNavHostTest {
     }
 
     private fun assertDrawerOpen(open: Boolean) {
-        val item = rule.onNodeWithText(text(R.string.drawer_settings))
+        val item = rule.onNodeWithText(text(Res.string.drawer_settings))
         if (open) item.assertIsDisplayed() else item.assertIsNotDisplayed()
     }
 
@@ -358,7 +363,7 @@ class WritaNavHostTest {
     fun theArchiveOpensFromTheDrawerAndBackReturnsToTheNotes() {
         show(AuthState.SignedIn)
 
-        goTo(R.string.drawer_archive)
+        goTo(Res.string.drawer_archive)
         assertOnly(ARCHIVE)
         assertDrawerOpen(false)
 
@@ -369,7 +374,7 @@ class WritaNavHostTest {
     @Test
     fun aNoteOpenedFromTheArchiveShowsTheEditorAndClosingReturnsToTheArchive() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_archive)
+        goTo(Res.string.drawer_archive)
 
         rule.onNodeWithTag(OPEN_NOTE).performClick()
         assertOnly(EDITOR)
@@ -382,7 +387,7 @@ class WritaNavHostTest {
     fun theTrashOpensFromTheDrawerAndBackReturnsToTheNotes() {
         show(AuthState.SignedIn)
 
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
         assertOnly(TRASH)
 
         pressBack()
@@ -393,9 +398,9 @@ class WritaNavHostTest {
     fun switchingBetweenArchiveAndTrashKeepsOnlyOneAboveTheNotes() {
         show(AuthState.SignedIn)
 
-        goTo(R.string.drawer_archive)
-        goTo(R.string.drawer_trash)
-        goTo(R.string.drawer_archive)
+        goTo(Res.string.drawer_archive)
+        goTo(Res.string.drawer_trash)
+        goTo(Res.string.drawer_archive)
         assertOnly(ARCHIVE)
 
         pressBack()
@@ -405,9 +410,9 @@ class WritaNavHostTest {
     @Test
     fun notesInTheDrawerGoesBackToTheNotes() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
 
-        goTo(R.string.drawer_notes)
+        goTo(Res.string.drawer_notes)
 
         assertOnly(NOTES)
         pressBack()
@@ -426,7 +431,7 @@ class WritaNavHostTest {
     @Test
     fun backClosesTheDrawerFirst() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
         assertDrawerOpen(true)
 
@@ -439,12 +444,12 @@ class WritaNavHostTest {
     @Test
     fun theDrawerShowsWhereTheUserIs() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.onNodeWithText(text(R.string.drawer_trash)).assertIsSelected()
-        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsNotSelected()
+        rule.onNodeWithText(text(Res.string.drawer_trash)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_notes)).assertIsNotSelected()
     }
 
     @Test
@@ -452,7 +457,7 @@ class WritaNavHostTest {
         show(AuthState.SignedIn)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.onNodeWithText(text(R.string.drawer_notes)).performClick()
+        rule.onNodeWithText(text(Res.string.drawer_notes)).performClick()
         rule.waitForIdle()
 
         assertDrawerOpen(false)
@@ -485,7 +490,7 @@ class WritaNavHostTest {
     @Test
     fun aSessionThatEndsInTheTrashStaysThere() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
 
         change(AuthState.SignedOut)
 
@@ -495,13 +500,13 @@ class WritaNavHostTest {
     @Test
     fun theSettingsAreATopLevelPlaceThatBackLeavesForTheNotes() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_archive)
+        goTo(Res.string.drawer_archive)
 
-        goTo(R.string.drawer_settings)
+        goTo(Res.string.drawer_settings)
         assertOnly(SETTINGS)
         assertDrawerOpen(false)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.onNodeWithText(text(R.string.drawer_settings)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_settings)).assertIsSelected()
         pressBack()
         assertDrawerOpen(false)
 
@@ -512,9 +517,9 @@ class WritaNavHostTest {
     @Test
     fun aPlaceFromTheSettingsReplacesThem() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_settings)
+        goTo(Res.string.drawer_settings)
 
-        goTo(R.string.drawer_about)
+        goTo(Res.string.drawer_about)
         assertOnly(ABOUT)
 
         pressBack()
@@ -534,12 +539,12 @@ class WritaNavHostTest {
     @Test
     fun theAboutScreenIsATopLevelPlaceThatBackLeavesForTheNotes() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
 
-        goTo(R.string.drawer_about)
+        goTo(Res.string.drawer_about)
         assertOnly(ABOUT)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.onNodeWithText(text(R.string.drawer_about)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_about)).assertIsSelected()
         pressBack()
 
         pressBack()
@@ -559,7 +564,7 @@ class WritaNavHostTest {
         }
         // Buttons only take focus from a keyboard; touch users have nothing to return to.
         rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
-        val button = rule.onNodeWithContentDescription(text(R.string.drawer_open))
+        val button = rule.onNodeWithContentDescription(text(Res.string.drawer_open))
         button.performClick()
         assertDrawerOpen(true)
 
@@ -573,7 +578,7 @@ class WritaNavHostTest {
 
     /** Opens the Tags screen from the drawer and picks [tag] on it. */
     private fun goToTag(tag: String) {
-        goTo(R.string.drawer_tags)
+        goTo(Res.string.drawer_tags)
         rule.onNodeWithTag(openTag(tag)).performClick()
         rule.waitForIdle()
     }
@@ -587,19 +592,19 @@ class WritaNavHostTest {
     fun theDrawerHasOneTagsItemThatOpensTheTagsScreen() {
         show(AuthState.SignedIn)
 
-        goTo(R.string.drawer_tags)
+        goTo(Res.string.drawer_tags)
 
         assertOnly(TAGS)
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
-        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_tags)).assertIsSelected()
         rule.onAllNodesWithText("home").assertCountEquals(0)
     }
 
     @Test
     fun backFromTheTagsScreenReturnsToTheNotes() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_archive)
-        goTo(R.string.drawer_tags)
+        goTo(Res.string.drawer_archive)
+        goTo(Res.string.drawer_tags)
 
         pressBack()
 
@@ -634,13 +639,13 @@ class WritaNavHostTest {
     fun inATagViewTheDrawerShowsTagsAndPickingItReturnsToTheScreen() {
         wide = true
         show(AuthState.SignedIn)
-        rule.onNodeWithText(text(R.string.drawer_tags)).performClick()
+        rule.onNodeWithText(text(Res.string.drawer_tags)).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(openTag("home")).performClick()
         rule.waitForIdle()
 
-        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsSelected()
-        rule.onNodeWithText(text(R.string.drawer_tags)).performClick()
+        rule.onNodeWithText(text(Res.string.drawer_tags)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_tags)).performClick()
         rule.waitForIdle()
 
         assertOnly(TAGS)
@@ -655,7 +660,7 @@ class WritaNavHostTest {
 
         // The tag view has no ☰; the drawer is reached from a wide window or the Tags screen.
         rule.onNodeWithTag(UP).performClick()
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
         assertOnly(TRASH)
 
         pressBack()
@@ -711,7 +716,7 @@ class WritaNavHostTest {
     private fun countText(
         label: String,
         count: Int,
-    ) = context.resources.getQuantityString(R.plurals.drawer_item_with_count, count, label, count)
+    ) = text(Res.plurals.drawer_item_with_count, count, label, count)
 
     @Test
     fun notesShowTheirCountAndAreReadWithIt() {
@@ -719,7 +724,7 @@ class WritaNavHostTest {
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 3)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(countText(text(Res.string.drawer_notes), 3)).assertIsDisplayed()
         assertEquals("work, 1 note", countText("work", 1))
         rule.onNodeWithText("3").assertIsDisplayed()
     }
@@ -730,7 +735,7 @@ class WritaNavHostTest {
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        for (label in listOf(R.string.drawer_archive, R.string.drawer_trash, R.string.drawer_tags)) {
+        for (label in listOf(Res.string.drawer_archive, Res.string.drawer_trash, Res.string.drawer_tags)) {
             rule.onNode(hasText(text(label)) and hasContentDescriptionPrefix()).assertDoesNotExist()
         }
     }
@@ -742,7 +747,7 @@ class WritaNavHostTest {
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        rule.onNode(hasText(text(R.string.drawer_notes)) and hasContentDescriptionPrefix()).assertDoesNotExist()
+        rule.onNode(hasText(text(Res.string.drawer_notes)) and hasContentDescriptionPrefix()).assertDoesNotExist()
         rule.onAllNodesWithText("0").assertCountEquals(0)
     }
 
@@ -754,12 +759,12 @@ class WritaNavHostTest {
         rule.runOnUiThread { drawer = DrawerData(noteCount = 4) }
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription(countText(text(R.string.drawer_notes), 4)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(countText(text(Res.string.drawer_notes), 4)).assertIsDisplayed()
     }
 
     // ---------------------------- wide windows ----------------------------
 
-    private fun pick(label: Int) {
+    private fun pick(label: StringResource) {
         rule.onNodeWithText(text(label)).performClick()
         rule.waitForIdle()
     }
@@ -771,8 +776,8 @@ class WritaNavHostTest {
 
         assertDrawerOpen(true)
         assertOnly(NOTES)
-        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsSelected()
-        rule.onNodeWithText(text(R.string.drawer_tags)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.drawer_notes)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_tags)).assertIsDisplayed()
     }
 
     @Test
@@ -780,9 +785,9 @@ class WritaNavHostTest {
         wide = true
         show(AuthState.SignedIn)
 
-        pick(R.string.drawer_archive)
+        pick(Res.string.drawer_archive)
         assertOnly(ARCHIVE)
-        rule.onNodeWithText(text(R.string.drawer_archive)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_archive)).assertIsSelected()
         assertDrawerOpen(true)
 
         pressBack()
@@ -799,19 +804,19 @@ class WritaNavHostTest {
         assertDrawerOpen(false)
         rule.onNodeWithTag(CLOSE_EDITOR).performClick()
 
-        pick(R.string.drawer_settings)
+        pick(Res.string.drawer_settings)
         assertOnly(SETTINGS)
-        rule.onNodeWithText(text(R.string.drawer_settings)).assertIsDisplayed().assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_settings)).assertIsDisplayed().assertIsSelected()
 
         rule.onNodeWithTag(SIGN_IN).performClick()
         assertOnly(LOGIN)
-        rule.onNodeWithText(text(R.string.drawer_notes)).assertIsNotDisplayed()
+        rule.onNodeWithText(text(Res.string.drawer_notes)).assertIsNotDisplayed()
     }
 
     @Test
     fun theWindowChangingWidthKeepsTheScreenAndTheBackStack() {
         show(AuthState.SignedIn)
-        goTo(R.string.drawer_trash)
+        goTo(Res.string.drawer_trash)
 
         rule.runOnUiThread { wide = true }
         rule.waitForIdle()
@@ -835,7 +840,7 @@ class WritaNavHostTest {
         rule.waitForIdle()
 
         // Only the permanent drawer: the modal one closed rather than covering the screen.
-        rule.onAllNodesWithText(text(R.string.drawer_settings)).assertCountEquals(1)
+        rule.onAllNodesWithText(text(Res.string.drawer_settings)).assertCountEquals(1)
     }
 
     @Test
@@ -849,7 +854,7 @@ class WritaNavHostTest {
             )
         }
 
-        rule.onAllNodesWithContentDescription(text(R.string.drawer_open)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.drawer_open)).assertCountEquals(0)
     }
 
     /** Any content description: drawer items only have one when they carry a count. */

@@ -33,19 +33,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.list.NoteDates
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_action_copy
+import com.mowtiie.writa.shared.generated.resources.notes_action_failed
+import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_copied
+import com.mowtiie.writa.shared.generated.resources.notes_select
+import com.mowtiie.writa.shared.generated.resources.notes_select_all
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Something the user can do to notes, optionally after being asked to confirm. In a selection bar, an action with an
@@ -90,7 +96,7 @@ internal fun NoteCollection(
     topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
     val snackbarHost = remember { SnackbarHostState() }
-    val failedText = stringResource(R.string.notes_action_failed)
+    val failedText = stringResource(Res.string.notes_action_failed)
     LaunchedEffect(actionFailed) {
         if (actionFailed) {
             snackbarHost.showSnackbar(failedText)
@@ -128,7 +134,7 @@ internal fun NoteCollection(
     val dates = remember { NoteDates() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val copied = stringResource(R.string.notes_copied)
+    val copied = stringResource(Res.string.notes_copied)
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -142,11 +148,11 @@ internal fun NoteCollection(
                             if (canShare && single != null) {
                                 add(
                                     NoteAction(
-                                        stringResource(R.string.notes_action_share),
+                                        stringResource(Res.string.notes_action_share),
                                     ) { shareNote(context, single) },
                                 )
                                 add(
-                                    NoteAction(stringResource(R.string.notes_action_copy)) {
+                                    NoteAction(stringResource(Res.string.notes_action_copy)) {
                                         if (copyNote(
                                                 context,
                                                 single,
@@ -159,7 +165,7 @@ internal fun NoteCollection(
                             }
                             if (selected.size < notes.size) {
                                 add(
-                                    NoteAction(stringResource(R.string.notes_select_all), keepsSelection = true) {
+                                    NoteAction(stringResource(Res.string.notes_select_all), keepsSelection = true) {
                                         selection = notes.mapTo(LinkedHashSet()) { it.id }
                                     },
                                 )
@@ -200,7 +206,7 @@ internal fun NoteCollection(
                         shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
                         onClick = { if (selecting || onOpen == null) toggle(note) else onOpen(note) },
                         onLongClick = { toggle(note) },
-                        onLongClickLabel = stringResource(R.string.notes_select),
+                        onLongClickLabel = stringResource(Res.string.notes_select),
                         selected = if (selecting) note.id in selection else null,
                         modifier =
                             Modifier

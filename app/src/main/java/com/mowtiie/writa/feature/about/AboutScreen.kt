@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -39,6 +38,24 @@ import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.about_author
+import com.mowtiie.writa.shared.generated.resources.about_author_name
+import com.mowtiie.writa.shared.generated.resources.about_close
+import com.mowtiie.writa.shared.generated.resources.about_easter_egg
+import com.mowtiie.writa.shared.generated.resources.about_license
+import com.mowtiie.writa.shared.generated.resources.about_license_name
+import com.mowtiie.writa.shared.generated.resources.about_license_unreadable
+import com.mowtiie.writa.shared.generated.resources.about_source_code
+import com.mowtiie.writa.shared.generated.resources.about_source_code_summary
+import com.mowtiie.writa.shared.generated.resources.about_support
+import com.mowtiie.writa.shared.generated.resources.about_support_summary
+import com.mowtiie.writa.shared.generated.resources.about_title
+import com.mowtiie.writa.shared.generated.resources.about_version
+import com.mowtiie.writa.shared.generated.resources.url_author
+import com.mowtiie.writa.shared.generated.resources.url_source_code
+import com.mowtiie.writa.shared.generated.resources.url_support
+import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do on the About screen, apart from going back. */
 class AboutActions(
@@ -78,7 +95,7 @@ fun AboutScreen(
     onOpenDrawer: () -> Unit,
 ) {
     val snackbarHost = remember { SnackbarHostState() }
-    val easterEgg = stringResource(R.string.about_easter_egg)
+    val easterEgg = stringResource(Res.string.about_easter_egg)
     LaunchedEffect(state.easterEgg) {
         if (state.easterEgg) {
             snackbarHost.showSnackbar(easterEgg)
@@ -86,15 +103,15 @@ fun AboutScreen(
         }
     }
 
-    val sourceCode = stringResource(R.string.url_source_code)
-    val support = stringResource(R.string.url_support)
-    val author = stringResource(R.string.url_author)
+    val sourceCode = stringResource(Res.string.url_source_code)
+    val support = stringResource(Res.string.url_support)
+    val author = stringResource(Res.string.url_author)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { TopBarTitle(stringResource(R.string.about_title)) },
+                title = { TopBarTitle(stringResource(Res.string.about_title)) },
                 navigationIcon = { DrawerButton(onOpenDrawer) },
                 scrollBehavior = scrollBehavior,
             )
@@ -114,31 +131,31 @@ fun AboutScreen(
                 items =
                     listOf(
                         Preference.Action(
-                            title = stringResource(R.string.about_license),
-                            summary = stringResource(R.string.about_license_name),
+                            title = stringResource(Res.string.about_license),
+                            summary = stringResource(Res.string.about_license_name),
                             onClick = actions.onLicenseOpen,
                             icon = R.drawable.ic_license,
                         ),
                         Preference.Action(
-                            title = stringResource(R.string.about_source_code),
-                            summary = stringResource(R.string.about_source_code_summary),
+                            title = stringResource(Res.string.about_source_code),
+                            summary = stringResource(Res.string.about_source_code_summary),
                             onClick = { actions.onOpenLink(sourceCode) },
                             icon = R.drawable.ic_source_code,
                         ),
                         Preference.Action(
-                            title = stringResource(R.string.about_support),
-                            summary = stringResource(R.string.about_support_summary),
+                            title = stringResource(Res.string.about_support),
+                            summary = stringResource(Res.string.about_support_summary),
                             onClick = { actions.onOpenLink(support) },
                             icon = R.drawable.ic_donate,
                         ),
                         Preference.Action(
-                            title = stringResource(R.string.about_author),
-                            summary = stringResource(R.string.about_author_name),
+                            title = stringResource(Res.string.about_author),
+                            summary = stringResource(Res.string.about_author_name),
                             onClick = { actions.onOpenLink(author) },
                             icon = R.drawable.ic_author,
                         ),
                         Preference.Action(
-                            title = stringResource(R.string.about_version),
+                            title = stringResource(Res.string.about_version),
                             summary = versionName,
                             onClick = actions.onVersionTap,
                             icon = R.drawable.ic_info,
@@ -159,7 +176,7 @@ fun AboutScreen(
 
         LicenseState.Unreadable -> {
             LicenseDialog(
-                stringResource(R.string.about_license_unreadable),
+                stringResource(Res.string.about_license_unreadable),
                 actions.onLicenseClose,
             )
         }
@@ -174,12 +191,12 @@ private fun LicenseDialog(
     AlertDialog(
         onDismissRequest = onClose,
         icon = { Icon(painterResource(R.drawable.ic_license), contentDescription = null) },
-        title = { Text(stringResource(R.string.about_license)) },
+        title = { Text(stringResource(Res.string.about_license)) },
         text = {
             val paragraphs = remember(text) { reflowLicense(text) }
             Text(paragraphs, modifier = Modifier.verticalScroll(rememberScrollState()))
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.about_close)) } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.about_close)) } },
     )
 }
 

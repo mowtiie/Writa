@@ -47,14 +47,62 @@ import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.editor_discard
+import com.mowtiie.writa.shared.generated.resources.editor_discard_title
+import com.mowtiie.writa.shared.generated.resources.editor_error_empty_title
+import com.mowtiie.writa.shared.generated.resources.editor_format_bold
+import com.mowtiie.writa.shared.generated.resources.editor_format_checklist
+import com.mowtiie.writa.shared.generated.resources.editor_format_code
+import com.mowtiie.writa.shared.generated.resources.editor_format_heading
+import com.mowtiie.writa.shared.generated.resources.editor_format_indent
+import com.mowtiie.writa.shared.generated.resources.editor_format_italic
+import com.mowtiie.writa.shared.generated.resources.editor_format_link
+import com.mowtiie.writa.shared.generated.resources.editor_format_list
+import com.mowtiie.writa.shared.generated.resources.editor_format_numbered_list
+import com.mowtiie.writa.shared.generated.resources.editor_format_outdent
+import com.mowtiie.writa.shared.generated.resources.editor_format_quote
+import com.mowtiie.writa.shared.generated.resources.editor_format_strikethrough
+import com.mowtiie.writa.shared.generated.resources.editor_heading_level
+import com.mowtiie.writa.shared.generated.resources.editor_heading_none
+import com.mowtiie.writa.shared.generated.resources.editor_hint_content
+import com.mowtiie.writa.shared.generated.resources.editor_hint_title
+import com.mowtiie.writa.shared.generated.resources.editor_keep_editing
+import com.mowtiie.writa.shared.generated.resources.editor_loading
+import com.mowtiie.writa.shared.generated.resources.editor_menu_archive
+import com.mowtiie.writa.shared.generated.resources.editor_menu_delete
+import com.mowtiie.writa.shared.generated.resources.editor_menu_pin
+import com.mowtiie.writa.shared.generated.resources.editor_menu_save
+import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
+import com.mowtiie.writa.shared.generated.resources.editor_menu_unarchive
+import com.mowtiie.writa.shared.generated.resources.editor_menu_unpin
+import com.mowtiie.writa.shared.generated.resources.editor_mode_preview
+import com.mowtiie.writa.shared.generated.resources.editor_mode_write
+import com.mowtiie.writa.shared.generated.resources.editor_preview_empty
+import com.mowtiie.writa.shared.generated.resources.editor_redo
+import com.mowtiie.writa.shared.generated.resources.editor_save_failed
+import com.mowtiie.writa.shared.generated.resources.editor_tags_create
+import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
+import com.mowtiie.writa.shared.generated.resources.editor_tags_search
+import com.mowtiie.writa.shared.generated.resources.editor_tags_title
+import com.mowtiie.writa.shared.generated.resources.editor_title_edit
+import com.mowtiie.writa.shared.generated.resources.editor_title_new
+import com.mowtiie.writa.shared.generated.resources.editor_unavailable
+import com.mowtiie.writa.shared.generated.resources.editor_undo
 import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
+import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_search_close
+import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
+import com.mowtiie.writa.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -66,13 +114,6 @@ class EditorScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
-
-    private fun text(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
 
     private var state by mutableStateOf(EditorUiState())
     private val calls = mutableListOf<String>()
@@ -126,18 +167,18 @@ class EditorScreenTest {
      */
     private fun tagSearch(): SemanticsNodeInteraction {
         if (rule.onAllNodes(isTextField).fetchSemanticsNodes().isEmpty()) {
-            rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).performClick()
+            rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).performClick()
         }
         return rule.onAllNodes(isTextField)[0]
     }
 
     /** Opens the tags page from the menu. Opening it is set-up, so the calls it made are cleared. */
     private fun openTagPicker() {
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
-        rule.onNodeWithText(text(R.string.editor_menu_tags)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_menu_tags)).performClick()
         rule
             .onNodeWithText(
-                text(R.string.editor_tags_title),
+                text(Res.string.editor_tags_title),
             ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         assertEquals(listOf("pickerOpened"), calls.takeLast(1))
         calls.clear()
@@ -145,26 +186,26 @@ class EditorScreenTest {
 
     // ---------------------------- what is shown ----------------------------
 
-    private fun openMenu() = rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+    private fun openMenu() = rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
 
-    private fun menuItem(label: Int) = rule.onNodeWithText(text(label))
+    private fun menuItem(label: StringResource) = rule.onNodeWithText(text(label))
 
     @Test
     fun onlySaveAndTheMenuSitInTheTopBar() {
         show(existing)
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).assertIsDisplayed()
-        for (label in listOf(R.string.editor_menu_pin, R.string.editor_menu_delete)) {
+        rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).assertIsDisplayed()
+        for (label in listOf(Res.string.editor_menu_pin, Res.string.editor_menu_delete)) {
             rule.onAllNodesWithContentDescription(text(label)).assertCountEquals(0)
         }
 
         openMenu()
         for (label in listOf(
-            R.string.editor_menu_pin,
-            R.string.editor_menu_tags,
-            R.string.editor_menu_archive,
-            R.string.editor_menu_delete,
+            Res.string.editor_menu_pin,
+            Res.string.editor_menu_tags,
+            Res.string.editor_menu_archive,
+            Res.string.editor_menu_delete,
         )) {
             menuItem(label).assertIsDisplayed()
         }
@@ -174,33 +215,33 @@ class EditorScreenTest {
     fun theTopBarButtonsShowTheirNameOnALongPress() {
         show(existing)
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).performTouchInput { longClick() }
+        rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).performTouchInput { longClick() }
 
-        rule.onNodeWithText(text(R.string.editor_menu_save)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_menu_save)).assertIsDisplayed()
     }
 
     @Test
     fun aNewNoteHasNoDeleteOrArchive() {
         show()
 
-        rule.onNodeWithText(text(R.string.editor_title_new)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_title_new)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).assertIsDisplayed()
         // The menu is there for Pin and Tags, without Archive or Move to trash.
         openMenu()
-        menuItem(R.string.editor_menu_pin).assertIsDisplayed()
-        menuItem(R.string.editor_menu_tags).assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.editor_menu_archive)).assertCountEquals(0)
-        rule.onAllNodesWithText(text(R.string.editor_menu_delete)).assertCountEquals(0)
+        menuItem(Res.string.editor_menu_pin).assertIsDisplayed()
+        menuItem(Res.string.editor_menu_tags).assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.editor_menu_archive)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.editor_menu_delete)).assertCountEquals(0)
     }
 
     @Test
     fun anExistingNoteCanBeDeletedAndArchivedFromTheMenu() {
         show(existing)
 
-        rule.onNodeWithText(text(R.string.editor_title_edit)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_title_edit)).assertIsDisplayed()
         openMenu()
-        menuItem(R.string.editor_menu_delete).assertIsDisplayed()
-        menuItem(R.string.editor_menu_archive).performClick()
+        menuItem(Res.string.editor_menu_delete).assertIsDisplayed()
+        menuItem(Res.string.editor_menu_archive).performClick()
 
         assertEquals(listOf("archive"), calls)
     }
@@ -209,9 +250,9 @@ class EditorScreenTest {
     fun anArchivedNoteOffersUnarchive() {
         show(existing.copy(archived = true))
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_more)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_more)).performClick()
 
-        rule.onNodeWithText(text(R.string.editor_menu_unarchive)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_menu_unarchive)).assertIsDisplayed()
     }
 
     @Test
@@ -227,7 +268,7 @@ class EditorScreenTest {
         show()
 
         rule
-            .onNodeWithText(text(R.string.editor_title_new))
+            .onNodeWithText(text(Res.string.editor_title_new))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
@@ -239,7 +280,7 @@ class EditorScreenTest {
     fun previewShowsTheFormattedNoteAndWriteBringsTheFieldsBack() {
         show(existing.copy(draft = NoteDraft("Seven", "# Plan\n\nSome **bold** text", listOf("work"))))
 
-        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Plan").fetchSemanticsNodes().isNotEmpty() }
 
         rule.onAllNodes(isTextField).assertCountEquals(0)
@@ -249,7 +290,7 @@ class EditorScreenTest {
         rule.onAllNodesWithText("**", substring = true).assertCountEquals(0)
         rule.onNodeWithText("#work").assertIsDisplayed()
 
-        rule.onNodeWithText(text(R.string.editor_mode_write)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_mode_write)).performClick()
 
         contentField().assert(hasText("# Plan", substring = true))
     }
@@ -258,16 +299,16 @@ class EditorScreenTest {
     fun anEmptyNoteSaysThereIsNothingToPreview() {
         show()
 
-        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
 
-        rule.onNodeWithText(text(R.string.editor_preview_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_preview_empty)).assertIsDisplayed()
     }
 
     @Test
     fun aNoteTooDeepToFormatIsShownAsPlainText() {
         show(existing.copy(draft = NoteDraft("Deep", ">".repeat(100) + " bottom")))
 
-        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) {
             rule
                 .onAllNodesWithText(
@@ -321,8 +362,8 @@ class EditorScreenTest {
     fun withMarkdownOffThereIsNoPreviewOrToolbar() {
         showPlain(existing.copy(draft = NoteDraft("Seven", "**not bold**")))
 
-        rule.onAllNodesWithText(text(R.string.editor_mode_preview)).assertCountEquals(0)
-        rule.onAllNodesWithContentDescription(text(R.string.editor_format_bold)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.editor_mode_preview)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.editor_format_bold)).assertCountEquals(0)
         contentField().assert(hasText("**not bold**"))
     }
 
@@ -350,7 +391,7 @@ class EditorScreenTest {
 
     private fun previewWithTasks(content: String) {
         show(existing.copy(draft = NoteDraft("Seven", content), original = NoteDraft("Seven", content)))
-        rule.onNodeWithText(text(R.string.editor_mode_preview)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(checkboxes).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -391,7 +432,7 @@ class EditorScreenTest {
         previewWithTasks("- [ ] milk")
 
         rule.onAllNodes(checkboxes)[0].performClick()
-        rule.onNodeWithText(text(R.string.editor_mode_write)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_mode_write)).performClick()
 
         contentField().assert(hasText("- [x] milk"))
     }
@@ -404,14 +445,14 @@ class EditorScreenTest {
     @Test
     fun theToolbarShowsOnlyWhileTheTextHasFocus() {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk")))
-        rule.onAllNodesWithContentDescription(text(R.string.editor_format_bold)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.editor_format_bold)).assertCountEquals(0)
 
         focusContent()
-        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.editor_undo)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.editor_format_bold)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.editor_undo)).assertIsDisplayed()
 
         rule.onAllNodes(isTextField)[0].requestFocus()
-        rule.onAllNodesWithContentDescription(text(R.string.editor_format_bold)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.editor_format_bold)).assertCountEquals(0)
     }
 
     @Test
@@ -419,10 +460,10 @@ class EditorScreenTest {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
         focusContent()
 
-        format(R.string.editor_format_italic)
+        format(Res.string.editor_format_italic)
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.editor_format_bold)).assertIsDisplayed()
         contentField().assertIsFocused()
     }
 
@@ -438,14 +479,15 @@ class EditorScreenTest {
         rule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
         focusContent()
 
-        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).requestFocus()
+        rule.onNodeWithContentDescription(text(Res.string.editor_format_bold)).requestFocus()
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription(text(R.string.editor_format_bold)).assertIsDisplayed().assertIsFocused()
+        rule.onNodeWithContentDescription(text(Res.string.editor_format_bold)).assertIsDisplayed().assertIsFocused()
     }
 
     // The toolbar scrolls sideways, so a button may need bringing into view first.
-    private fun format(label: Int) = rule.onNodeWithContentDescription(text(label)).performScrollTo().performClick()
+    private fun format(label: StringResource) =
+        rule.onNodeWithContentDescription(text(label)).performScrollTo().performClick()
 
     // The content field reports its text a frame after it changes, so tests wait for idle before reading `state`.
 
@@ -454,7 +496,7 @@ class EditorScreenTest {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
         focusContent()
 
-        format(R.string.editor_format_bold)
+        format(Res.string.editor_format_bold)
         rule.waitForIdle()
 
         assertEquals("Buy **milk** now", state.draft.content)
@@ -466,7 +508,7 @@ class EditorScreenTest {
         show(existing.copy(draft = NoteDraft("Seven", ""), contentSelection = TextRange(0)))
         focusContent()
 
-        format(R.string.editor_format_bold)
+        format(Res.string.editor_format_bold)
         contentField().performTextInput("milk")
         rule.waitForIdle()
 
@@ -477,34 +519,34 @@ class EditorScreenTest {
     fun theHeadingButtonStepsThroughLevelsAndSaysWhichOne() {
         show(existing.copy(draft = NoteDraft("Seven", "Shopping"), contentSelection = TextRange(0)))
         focusContent()
-        val heading = rule.onNodeWithContentDescription(text(R.string.editor_format_heading))
+        val heading = rule.onNodeWithContentDescription(text(Res.string.editor_format_heading))
 
         heading.assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.editor_heading_none)),
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(Res.string.editor_heading_none)),
         )
-        format(R.string.editor_format_heading)
-        format(R.string.editor_format_heading)
+        format(Res.string.editor_format_heading)
+        format(Res.string.editor_format_heading)
         rule.waitForIdle()
 
         assertEquals("## Shopping", state.draft.content)
         heading.assert(
             SemanticsMatcher.expectValue(
                 SemanticsProperties.StateDescription,
-                context.getString(R.string.editor_heading_level, 2),
+                text(Res.string.editor_heading_level, 2),
             ),
         )
     }
 
     // Undo and redo sit outside the scrolling part of the toolbar, so they're tapped without scrolling.
-    private fun history(label: Int) = rule.onNodeWithContentDescription(text(label))
+    private fun history(label: StringResource) = rule.onNodeWithContentDescription(text(label))
 
     @Test
     fun undoAndRedoStartOffWithNoHistory() {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk")))
         focusContent()
 
-        history(R.string.editor_undo).assertIsNotEnabled()
-        history(R.string.editor_redo).assertIsNotEnabled()
+        history(Res.string.editor_undo).assertIsNotEnabled()
+        history(Res.string.editor_redo).assertIsNotEnabled()
     }
 
     @Test
@@ -512,19 +554,19 @@ class EditorScreenTest {
         show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
         focusContent()
 
-        format(R.string.editor_format_bold)
-        history(R.string.editor_undo).performClick()
+        format(Res.string.editor_format_bold)
+        history(Res.string.editor_undo).performClick()
         rule.waitForIdle()
 
         assertEquals("Buy milk now", state.draft.content)
         assertEquals(TextRange(4, 8), state.contentSelection)
-        history(R.string.editor_undo).assertIsNotEnabled()
+        history(Res.string.editor_undo).assertIsNotEnabled()
 
-        history(R.string.editor_redo).performClick()
+        history(Res.string.editor_redo).performClick()
         rule.waitForIdle()
 
         assertEquals("Buy **milk** now", state.draft.content)
-        history(R.string.editor_redo).assertIsNotEnabled()
+        history(Res.string.editor_redo).assertIsNotEnabled()
     }
 
     @Test
@@ -534,7 +576,7 @@ class EditorScreenTest {
 
         contentField().performTextInput(" milk")
         rule.waitForIdle()
-        history(R.string.editor_undo).performClick()
+        history(Res.string.editor_undo).performClick()
         rule.waitForIdle()
 
         assertEquals("Buy", state.draft.content)
@@ -545,8 +587,8 @@ class EditorScreenTest {
         show(existing.copy(draft = NoteDraft("Seven", "plain"), contentSelection = TextRange(2)))
         focusContent()
 
-        rule.onNodeWithContentDescription(text(R.string.editor_format_indent)).assertIsNotEnabled()
-        rule.onNodeWithContentDescription(text(R.string.editor_format_outdent)).assertIsNotEnabled()
+        rule.onNodeWithContentDescription(text(Res.string.editor_format_indent)).assertIsNotEnabled()
+        rule.onNodeWithContentDescription(text(Res.string.editor_format_outdent)).assertIsNotEnabled()
     }
 
     @Test
@@ -571,19 +613,19 @@ class EditorScreenTest {
     fun everyToolbarButtonIsLabelledAndChangesTheContent() {
         val buttons =
             listOf(
-                R.string.editor_format_bold,
-                R.string.editor_format_italic,
-                R.string.editor_format_strikethrough,
-                R.string.editor_format_heading,
-                R.string.editor_format_list,
-                R.string.editor_format_numbered_list,
-                R.string.editor_format_checklist,
+                Res.string.editor_format_bold,
+                Res.string.editor_format_italic,
+                Res.string.editor_format_strikethrough,
+                Res.string.editor_format_heading,
+                Res.string.editor_format_list,
+                Res.string.editor_format_numbered_list,
+                Res.string.editor_format_checklist,
                 // The content is a checklist item by now, so both have a list line to act on.
-                R.string.editor_format_indent,
-                R.string.editor_format_outdent,
-                R.string.editor_format_quote,
-                R.string.editor_format_code,
-                R.string.editor_format_link,
+                Res.string.editor_format_indent,
+                Res.string.editor_format_outdent,
+                Res.string.editor_format_quote,
+                Res.string.editor_format_code,
+                Res.string.editor_format_link,
             )
         show(existing.copy(draft = NoteDraft("Seven", "")))
         focusContent()
@@ -630,9 +672,9 @@ class EditorScreenTest {
     fun saveAndPinDoWhatTheySay() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).performClick()
         openMenu()
-        menuItem(R.string.editor_menu_pin).performClick()
+        menuItem(Res.string.editor_menu_pin).performClick()
 
         assertEquals(listOf("save", "pin"), calls)
     }
@@ -642,24 +684,24 @@ class EditorScreenTest {
         show(EditorUiState(draft = NoteDraft(pinned = true)))
 
         openMenu()
-        menuItem(R.string.editor_menu_unpin).assertIsDisplayed()
+        menuItem(Res.string.editor_menu_unpin).assertIsDisplayed()
     }
 
     @Test
     fun whileSavingTheSaveAndDeleteButtonsAreDisabled() {
         show(existing.copy(isSaving = true))
 
-        rule.onNodeWithContentDescription(text(R.string.editor_menu_save)).assertIsNotEnabled()
+        rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).assertIsNotEnabled()
         openMenu()
-        menuItem(R.string.editor_menu_delete).assertIsNotEnabled()
-        menuItem(R.string.editor_menu_archive).assertIsNotEnabled()
+        menuItem(Res.string.editor_menu_delete).assertIsNotEnabled()
+        menuItem(Res.string.editor_menu_archive).assertIsNotEnabled()
     }
 
     @Test
     fun aMissingTitleShowsOnTheFieldAsTextAndAsASemanticError() {
         show(EditorUiState(titleMissing = true))
 
-        rule.onNodeWithText(text(R.string.editor_error_empty_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_error_empty_title)).assertIsDisplayed()
         titleField().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
     }
 
@@ -672,7 +714,7 @@ class EditorScreenTest {
         rule.onNodeWithText("#home  #work").performClick()
 
         assertEquals(listOf("pickerOpened"), calls)
-        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_tags_title)).assertIsDisplayed()
     }
 
     @Test
@@ -687,8 +729,8 @@ class EditorScreenTest {
     fun theFieldsAreLabelledForScreenReaders() {
         show()
 
-        titleField().assert(hasContentDescription(text(R.string.editor_hint_title)))
-        contentField().assert(hasContentDescription(text(R.string.editor_hint_content)))
+        titleField().assert(hasContentDescription(text(Res.string.editor_hint_title)))
+        contentField().assert(hasContentDescription(text(Res.string.editor_hint_content)))
     }
 
     @Test
@@ -698,10 +740,10 @@ class EditorScreenTest {
         rule.waitForIdle()
 
         openTagPicker()
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
         // Back in the editor, the toolbar is there again once the text is.
         focusContent()
-        rule.onNodeWithContentDescription(text(R.string.editor_undo)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_undo)).performClick()
         rule.waitForIdle()
 
         assertEquals("Buy", state.draft.content)
@@ -724,7 +766,7 @@ class EditorScreenTest {
         openTagPicker()
 
         tagSearch().performTextInput("garden")
-        rule.onNodeWithText(text(R.string.editor_tags_create, "garden")).performClick()
+        rule.onNodeWithText(text(Res.string.editor_tags_create, "garden")).performClick()
 
         assertEquals(listOf("commit"), calls)
     }
@@ -758,15 +800,15 @@ class EditorScreenTest {
         show(EditorUiState(knownTags = listOf("Home")))
         openTagPicker()
         rule.onAllNodes(isTextField).assertCountEquals(0)
-        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_tags_title)).assertIsDisplayed()
 
         tagSearch().performTextInput("gar")
-        rule.onNodeWithText(text(R.string.editor_tags_search)).assertDoesNotExist()
-        rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_tags_search)).assertDoesNotExist()
+        rule.onNodeWithContentDescription(text(Res.string.notes_search_close)).performClick()
 
         rule.onAllNodes(isTextField).assertCountEquals(0)
         assertEquals("", state.tagInput)
-        rule.onNodeWithText(text(R.string.editor_tags_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_tags_title)).assertIsDisplayed()
     }
 
     @Test
@@ -774,7 +816,7 @@ class EditorScreenTest {
         show()
         openTagPicker()
 
-        rule.onNodeWithText(text(R.string.editor_tags_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_tags_empty)).assertIsDisplayed()
     }
 
     @Test
@@ -782,18 +824,13 @@ class EditorScreenTest {
         show()
         openTagPicker()
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
 
         assertTrue(calls.contains("pickerClosed"))
-        rule.onNodeWithText(text(R.string.editor_title_new)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_title_new)).assertIsDisplayed()
         // Leaving the tags page doesn't leave the note.
         assertTrue("close" !in calls)
     }
-
-    private fun text(
-        plural: Int,
-        count: Int,
-    ): String = context.resources.getQuantityString(plural, count, count)
 
     // ---------------------------- leaving ----------------------------
 
@@ -801,7 +838,7 @@ class EditorScreenTest {
     fun leavingWithoutChangesClosesAtOnce() {
         show(existing)
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
 
         assertEquals(listOf("close"), calls)
     }
@@ -810,22 +847,22 @@ class EditorScreenTest {
     fun leavingWithChangesAsksFirstAndKeepEditingStays() {
         show(existing.copy(draft = NoteDraft("Seven!", "body")))
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
-        rule.onNodeWithText(text(R.string.editor_discard_title)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_discard_title)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onNodeWithText(text(R.string.editor_keep_editing)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_keep_editing)).performClick()
 
         assertTrue(calls.isEmpty())
-        rule.onAllNodesWithText(text(R.string.editor_discard_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.editor_discard_title)).assertCountEquals(0)
     }
 
     @Test
     fun discardingTheChangesCloses() {
         show(existing.copy(draft = NoteDraft("Seven!", "body")))
 
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
-        rule.onNodeWithText(text(R.string.editor_discard)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_discard)).performClick()
 
         assertEquals(listOf("close"), calls)
     }
@@ -835,11 +872,11 @@ class EditorScreenTest {
         show(existing)
 
         openMenu()
-        menuItem(R.string.editor_menu_delete).performClick()
-        rule.onNodeWithText(text(R.string.notes_trash_confirm_title)).assertIsDisplayed()
+        menuItem(Res.string.editor_menu_delete).performClick()
+        rule.onNodeWithText(text(Res.string.notes_trash_confirm_title)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onNodeWithText(text(R.string.editor_menu_delete)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_menu_delete)).performClick()
 
         assertEquals(listOf("trash"), calls)
     }
@@ -849,8 +886,8 @@ class EditorScreenTest {
         show(existing)
 
         openMenu()
-        menuItem(R.string.editor_menu_delete).performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        menuItem(Res.string.editor_menu_delete).performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())
     }
@@ -871,17 +908,17 @@ class EditorScreenTest {
     fun whileTheNoteLoadsNoFormIsShown() {
         show(EditorUiState(load = EditorLoad.Loading, isNew = false))
 
-        rule.onNodeWithText(text(R.string.editor_loading)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_loading)).assertIsDisplayed()
         rule.onAllNodes(isTextField).assertCountEquals(0)
-        rule.onAllNodesWithContentDescription(text(R.string.editor_menu_save)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.editor_menu_save)).assertCountEquals(0)
     }
 
     @Test
     fun aNoteThatCannotBeOpenedSaysSoAndCanBeLeft() {
         show(EditorUiState(load = EditorLoad.Unavailable, isNew = false))
 
-        rule.onNodeWithText(text(R.string.editor_unavailable)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.navigate_up)).performClick()
+        rule.onNodeWithText(text(Res.string.editor_unavailable)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
 
         assertEquals(listOf("close"), calls)
     }
@@ -890,7 +927,7 @@ class EditorScreenTest {
     fun aFailureIsAnnouncedOnceAndThenCleared() {
         show(EditorUiState(message = EditorMessage.SaveFailed))
 
-        rule.onNodeWithText(text(R.string.editor_save_failed)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_save_failed)).assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("shown") }
 
         assertEquals(listOf("shown"), calls)

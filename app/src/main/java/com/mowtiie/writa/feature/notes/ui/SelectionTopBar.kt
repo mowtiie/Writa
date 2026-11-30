@@ -25,15 +25,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.notes_selected
+import com.mowtiie.writa.shared.generated.resources.notes_selection_close
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The top bar while notes are selected: ✕ ends the selection ([onClose]) and the title counts the notes. [actions]
@@ -54,14 +57,14 @@ internal fun SelectionTopBar(
     val barColor = MaterialTheme.colorScheme.surfaceContainer
     TopAppBar(
         navigationIcon = {
-            val close = stringResource(R.string.notes_selection_close)
+            val close = stringResource(Res.string.notes_selection_close)
             TooltipIconButton(label = close, onClick = onClose) {
                 Icon(Icons.Default.Close, contentDescription = close)
             }
         },
         title = {
             TopBarTitle(
-                pluralStringResource(R.plurals.notes_selected, count, count),
+                pluralStringResource(Res.plurals.notes_selected, count, count),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         },
@@ -74,7 +77,7 @@ internal fun SelectionTopBar(
             // The menu shares a box with its button so it opens under ⋮.
             if (menu.isNotEmpty()) {
                 Box {
-                    val more = stringResource(R.string.notes_menu_more)
+                    val more = stringResource(Res.string.notes_menu_more)
                     TooltipIconButton(label = more, onClick = { menuOpen = true }) {
                         Icon(Icons.Default.MoreVert, contentDescription = more)
                     }

@@ -20,9 +20,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
-/** Turns a note title into the title of its conflict copy. */
-fun interface ConflictTitle {
-    fun of(title: String): String
+/**
+ * Turns a note title into the title of its conflict copy. Not a `fun interface` on purpose: a lambda for a suspend
+ * fun interface, compiled in another module, fails at run time with AbstractMethodError. Use an object expression.
+ */
+interface ConflictTitle {
+    suspend fun of(title: String): String
 }
 
 /**

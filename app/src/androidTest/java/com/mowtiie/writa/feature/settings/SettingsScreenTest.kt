@@ -20,13 +20,53 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.datastore.AppSettings
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.navigation.AuthState
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.settings_account_summary
+import com.mowtiie.writa.shared.generated.resources.settings_appearance
+import com.mowtiie.writa.shared.generated.resources.settings_backup
+import com.mowtiie.writa.shared.generated.resources.settings_change_server
+import com.mowtiie.writa.shared.generated.resources.settings_change_server_title
+import com.mowtiie.writa.shared.generated.resources.settings_connect_server
+import com.mowtiie.writa.shared.generated.resources.settings_continue
+import com.mowtiie.writa.shared.generated.resources.settings_contrast
+import com.mowtiie.writa.shared.generated.resources.settings_contrast_high
+import com.mowtiie.writa.shared.generated.resources.settings_contrast_medium
+import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color
+import com.mowtiie.writa.shared.generated.resources.settings_export
+import com.mowtiie.writa.shared.generated.resources.settings_export_summary
+import com.mowtiie.writa.shared.generated.resources.settings_exporting
+import com.mowtiie.writa.shared.generated.resources.settings_import
+import com.mowtiie.writa.shared.generated.resources.settings_import_done
+import com.mowtiie.writa.shared.generated.resources.settings_import_message
+import com.mowtiie.writa.shared.generated.resources.settings_import_title
+import com.mowtiie.writa.shared.generated.resources.settings_notes
+import com.mowtiie.writa.shared.generated.resources.settings_render_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_screen_privacy
+import com.mowtiie.writa.shared.generated.resources.settings_security
+import com.mowtiie.writa.shared.generated.resources.settings_sign_in
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out
+import com.mowtiie.writa.shared.generated.resources.settings_sign_out_title
+import com.mowtiie.writa.shared.generated.resources.settings_sync
+import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_offline
+import com.mowtiie.writa.shared.generated.resources.settings_sync_now
+import com.mowtiie.writa.shared.generated.resources.settings_sync_pending
+import com.mowtiie.writa.shared.generated.resources.settings_sync_up_to_date
+import com.mowtiie.writa.shared.generated.resources.settings_syncing
+import com.mowtiie.writa.shared.generated.resources.settings_theme
+import com.mowtiie.writa.shared.generated.resources.settings_theme_battery
+import com.mowtiie.writa.shared.generated.resources.settings_theme_dark
+import com.mowtiie.writa.shared.generated.resources.settings_theme_light
+import com.mowtiie.writa.shared.generated.resources.settings_title
+import com.mowtiie.writa.shared.generated.resources.settings_unsent_changes
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,10 +78,7 @@ class SettingsScreenTest {
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun text(id: Int) = context.getString(id)
-
-    private fun unsent(count: Int) =
-        context.resources.getQuantityString(R.plurals.settings_unsent_changes, count, count)
+    private fun unsent(count: Int) = text(Res.plurals.settings_unsent_changes, count, count)
 
     private var state by mutableStateOf(SettingsUiState())
     private val calls = mutableListOf<String>()
@@ -87,25 +124,25 @@ class SettingsScreenTest {
     fun everySectionAndSettingIsShown() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_title)).assertIsDisplayed()
         for (
         id in
         listOf(
-            R.string.settings_appearance,
-            R.string.settings_theme,
-            R.string.settings_contrast,
-            R.string.settings_dynamic_color,
-            R.string.settings_notes,
-            R.string.settings_render_markdown,
-            R.string.settings_security,
-            R.string.settings_screen_privacy,
-            R.string.settings_backup,
-            R.string.settings_import,
-            R.string.settings_export,
-            R.string.settings_sync,
-            R.string.settings_sync_now,
-            R.string.settings_sign_out,
-            R.string.settings_change_server,
+            Res.string.settings_appearance,
+            Res.string.settings_theme,
+            Res.string.settings_contrast,
+            Res.string.settings_dynamic_color,
+            Res.string.settings_notes,
+            Res.string.settings_render_markdown,
+            Res.string.settings_security,
+            Res.string.settings_screen_privacy,
+            Res.string.settings_backup,
+            Res.string.settings_import,
+            Res.string.settings_export,
+            Res.string.settings_sync,
+            Res.string.settings_sync_now,
+            Res.string.settings_sign_out,
+            Res.string.settings_change_server,
         )
         ) {
             rule.onNodeWithText(text(id)).performScrollTo().assertIsDisplayed()
@@ -117,7 +154,7 @@ class SettingsScreenTest {
         show()
 
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        for (id in listOf(R.string.settings_title, R.string.settings_appearance, R.string.settings_backup)) {
+        for (id in listOf(Res.string.settings_title, Res.string.settings_appearance, Res.string.settings_backup)) {
             rule.onNodeWithText(text(id)).assert(heading)
         }
     }
@@ -126,22 +163,22 @@ class SettingsScreenTest {
     fun theCurrentThemeAndContrastAreShownAsTheSummary() {
         show(SettingsUiState(settings = AppSettings(theme = Theme.Dark, contrast = Contrast.High)))
 
-        rule.onNodeWithText(text(R.string.settings_theme_dark)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.settings_contrast_high)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_theme_dark)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_contrast_high)).assertIsDisplayed()
     }
 
     @Test
     fun dynamicColorIsOfferedOnlyWhereTheSystemHasIt() {
         show(dynamicColorAvailable = false)
 
-        rule.onAllNodesWithText(text(R.string.settings_dynamic_color)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_dynamic_color)).assertCountEquals(0)
     }
 
     @Test
     fun theMenuButtonOpensTheDrawer() {
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
 
         assertEquals(listOf("drawer"), calls)
     }
@@ -152,29 +189,29 @@ class SettingsScreenTest {
     fun choosingAThemeOffersAllOfThemAndAppliesTheChoice() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_theme)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_theme)).performClick()
         for (
         id in
         listOf(
-            R.string.settings_theme_battery,
-            R.string.settings_theme_light,
-            R.string.settings_theme_dark,
+            Res.string.settings_theme_battery,
+            Res.string.settings_theme_light,
+            Res.string.settings_theme_dark,
         )
         ) {
             rule.onNodeWithText(text(id)).assertIsDisplayed()
         }
-        rule.onNodeWithText(text(R.string.settings_theme_dark)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_theme_dark)).performClick()
 
         assertEquals(listOf("theme:dark"), calls)
-        rule.onAllNodesWithText(text(R.string.settings_theme_light)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_theme_light)).assertCountEquals(0)
     }
 
     @Test
     fun choosingAContrastAppliesTheChoice() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_contrast)).performClick()
-        rule.onNodeWithText(text(R.string.settings_contrast_medium)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_contrast)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_contrast_medium)).performClick()
 
         assertEquals(listOf("contrast:contrast_medium"), calls)
     }
@@ -183,9 +220,9 @@ class SettingsScreenTest {
     fun theSwitchesShowAndChangeTheirSetting() {
         show(SettingsUiState(settings = AppSettings(screenPrivacy = true)))
 
-        rule.onNodeWithText(text(R.string.settings_screen_privacy)).assertIsOn()
-        rule.onNodeWithText(text(R.string.settings_screen_privacy)).performClick()
-        rule.onNodeWithText(text(R.string.settings_dynamic_color)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_screen_privacy)).assertIsOn()
+        rule.onNodeWithText(text(Res.string.settings_screen_privacy)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_dynamic_color)).performClick()
 
         assertEquals(listOf("privacy:false", "dynamic:true"), calls)
     }
@@ -194,8 +231,8 @@ class SettingsScreenTest {
     fun renderMarkdownIsOnByDefaultAndCanBeTurnedOff() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_render_markdown)).performScrollTo().assertIsOn()
-        rule.onNodeWithText(text(R.string.settings_render_markdown)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_render_markdown)).performScrollTo().assertIsOn()
+        rule.onNodeWithText(text(Res.string.settings_render_markdown)).performClick()
 
         assertEquals(listOf("markdown:false"), calls)
     }
@@ -205,7 +242,7 @@ class SettingsScreenTest {
         show()
 
         rule
-            .onNodeWithText(text(R.string.settings_dynamic_color))
+            .onNodeWithText(text(Res.string.settings_dynamic_color))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
     }
 
@@ -215,8 +252,8 @@ class SettingsScreenTest {
     fun exportAndImportStartTheirFlows() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_export)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.settings_import)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_export)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_import)).performScrollTo().performClick()
 
         assertEquals(listOf("export", "import"), calls)
     }
@@ -225,20 +262,20 @@ class SettingsScreenTest {
     fun theExportSaysItIsNotEncrypted() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_export_summary)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_export_summary)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun aChosenBackupAsksBeforeImporting() {
         show(SettingsUiState(importCount = 3))
 
-        rule.onNodeWithText(text(R.string.settings_import_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_import_title)).assertIsDisplayed()
         rule
-            .onNodeWithText(context.resources.getQuantityString(R.plurals.settings_import_message, 3, 3))
+            .onNodeWithText(text(Res.plurals.settings_import_message, 3, 3))
             .assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onAllNodesWithText(text(R.string.settings_import)).onLast().performClick()
+        rule.onAllNodesWithText(text(Res.string.settings_import)).onLast().performClick()
 
         assertEquals(listOf("importConfirm"), calls)
     }
@@ -247,7 +284,7 @@ class SettingsScreenTest {
     fun decliningTheImportDismissesIt() {
         show(SettingsUiState(importCount = 3))
 
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
 
         assertEquals(listOf("importDismiss"), calls)
     }
@@ -256,7 +293,7 @@ class SettingsScreenTest {
     fun whileWorkingAProgressMessageIsShown() {
         show(SettingsUiState(busy = Busy.Exporting))
 
-        rule.onNodeWithText(text(R.string.settings_exporting)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_exporting)).assertIsDisplayed()
     }
 
     @Test
@@ -264,7 +301,7 @@ class SettingsScreenTest {
         show(SettingsUiState(message = SettingsMessage.ImportDone(2)))
 
         rule
-            .onNodeWithText(context.resources.getQuantityString(R.plurals.settings_import_done, 2, 2))
+            .onNodeWithText(text(Res.plurals.settings_import_done, 2, 2))
             .assertIsDisplayed()
         rule.waitUntil(timeoutMillis = SNACKBAR_WAIT_MS) { calls == listOf("shown") }
     }
@@ -275,22 +312,22 @@ class SettingsScreenTest {
     fun withoutAServerTheSettingsOfferToConnectOne() {
         show(SettingsUiState(account = AuthState.NotConfigured))
 
-        rule.onNodeWithText(text(R.string.settings_connect_server)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_connect_server)).performScrollTo().performClick()
 
         assertEquals(listOf("connect"), calls)
-        rule.onAllNodesWithText(text(R.string.settings_change_server)).assertCountEquals(0)
-        rule.onAllNodesWithText(text(R.string.settings_sign_in)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_change_server)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_sign_in)).assertCountEquals(0)
     }
 
     @Test
     fun signedOutTheSettingsOfferToSignInOrChangeTheServer() {
         show(SettingsUiState(account = AuthState.SignedOut))
 
-        rule.onNodeWithText(text(R.string.settings_sign_in)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_sign_in)).performScrollTo().performClick()
 
         assertEquals(listOf("signIn"), calls)
-        rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.settings_connect_server)).assertCountEquals(0)
+        rule.onNodeWithText(text(Res.string.settings_change_server)).performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.settings_connect_server)).assertCountEquals(0)
     }
 
     // ---------------------------- signed in ----------------------------
@@ -302,50 +339,50 @@ class SettingsScreenTest {
         rule.onNodeWithText("me@example.com").performScrollTo().assertIsDisplayed()
         rule
             .onNodeWithText(
-                context.getString(R.string.settings_account_summary, "demo.supabase.co"),
+                text(Res.string.settings_account_summary, "demo.supabase.co"),
             ).performScrollTo()
             .assertIsDisplayed()
-        rule.onAllNodesWithText(text(R.string.settings_sign_in)).assertCountEquals(0)
-        rule.onAllNodesWithText(text(R.string.settings_connect_server)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_sign_in)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_connect_server)).assertCountEquals(0)
     }
 
     @Test
     fun syncNowShowsTheSyncStatus() {
         show(SettingsUiState(account = AuthState.SignedIn))
-        rule.onNodeWithText(text(R.string.settings_sync_up_to_date)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_sync_up_to_date)).performScrollTo().assertIsDisplayed()
 
         state = SettingsUiState(account = AuthState.SignedIn, pendingChanges = 2)
-        val pending = context.resources.getQuantityString(R.plurals.settings_sync_pending, 2, 2)
+        val pending = text(Res.plurals.settings_sync_pending, 2, 2)
         rule.onNodeWithText(pending).performScrollTo().assertIsDisplayed()
 
         state = SettingsUiState(account = AuthState.SignedIn, pendingChanges = 2, syncFailure = RefreshFailure.Offline)
-        rule.onNodeWithText(text(R.string.settings_sync_failed_offline)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_sync_failed_offline)).performScrollTo().assertIsDisplayed()
 
         state = SettingsUiState(account = AuthState.SignedIn, syncing = true)
-        rule.onNodeWithText(text(R.string.settings_syncing)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_syncing)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun syncNowStartsASyncButNotASecondOne() {
         show(SettingsUiState(account = AuthState.SignedIn))
 
-        rule.onNodeWithText(text(R.string.settings_sync_now)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_sync_now)).performScrollTo().performClick()
         assertEquals(listOf("syncNow"), calls)
 
         state = SettingsUiState(account = AuthState.SignedIn, syncing = true)
-        rule.onNodeWithText(text(R.string.settings_sync_now)).performScrollTo().assertHasNoClickAction()
+        rule.onNodeWithText(text(Res.string.settings_sync_now)).performScrollTo().assertHasNoClickAction()
     }
 
     @Test
     fun signingOutAsksFirstAndWarnsAboutUnsentChanges() {
         show(SettingsUiState(account = AuthState.SignedIn, pendingChanges = 3))
 
-        rule.onNodeWithText(text(R.string.settings_sign_out)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.settings_sign_out_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_sign_out)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_sign_out_title)).assertIsDisplayed()
         rule.onNodeWithText(unsent(3), substring = true).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onAllNodesWithText(text(R.string.settings_sign_out)).onLast().performClick()
+        rule.onAllNodesWithText(text(Res.string.settings_sign_out)).onLast().performClick()
 
         assertEquals(listOf("signOut"), calls)
     }
@@ -354,19 +391,19 @@ class SettingsScreenTest {
     fun cancellingTheSignOutDoesNothing() {
         show(SettingsUiState(account = AuthState.SignedIn))
 
-        rule.onNodeWithText(text(R.string.settings_sign_out)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_sign_out)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())
-        rule.onAllNodesWithText(text(R.string.settings_sign_out_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_sign_out_title)).assertCountEquals(0)
     }
 
     @Test
     fun signedOutThereIsNoAccountToSignOutOrSync() {
         show(SettingsUiState(account = AuthState.SignedOut))
 
-        rule.onAllNodesWithText(text(R.string.settings_sign_out)).assertCountEquals(0)
-        rule.onAllNodesWithText(text(R.string.settings_sync_now)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_sign_out)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_sync_now)).assertCountEquals(0)
     }
 
     // ---------------------------- change server ----------------------------
@@ -375,11 +412,11 @@ class SettingsScreenTest {
     fun changingTheServerAsksFirst() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.settings_change_server_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_change_server)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_change_server_title)).assertIsDisplayed()
         assertTrue(calls.isEmpty())
 
-        rule.onNodeWithText(text(R.string.settings_continue)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_continue)).performClick()
 
         assertEquals(listOf("changeServer"), calls)
     }
@@ -388,7 +425,7 @@ class SettingsScreenTest {
     fun theWarningCountsTheChangesThatWouldBeLost() {
         show(SettingsUiState(pendingChanges = 4, account = AuthState.SignedIn))
 
-        rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_change_server)).performScrollTo().performClick()
 
         rule.onNodeWithText(unsent(4), substring = true).assertIsDisplayed()
     }
@@ -397,11 +434,11 @@ class SettingsScreenTest {
     fun cancellingTheServerChangeDoesNothing() {
         show()
 
-        rule.onNodeWithText(text(R.string.settings_change_server)).performScrollTo().performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_change_server)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
 
         assertTrue(calls.isEmpty())
-        rule.onAllNodesWithText(text(R.string.settings_change_server_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.settings_change_server_title)).assertCountEquals(0)
     }
 
     private companion object {

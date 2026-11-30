@@ -17,15 +17,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.tag_change_failed
+import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_delete_message
+import com.mowtiie.writa.shared.generated.resources.tag_delete_title
+import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
+import com.mowtiie.writa.shared.generated.resources.tag_merge_message
+import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_rename
+import com.mowtiie.writa.shared.generated.resources.tag_rename_label
+import com.mowtiie.writa.shared.generated.resources.tag_rename_title
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Renames [tag]. A name that another tag in [existing] already has (whatever its case) merges the two, after asking;
@@ -69,10 +80,10 @@ internal fun RenameTagDialog(
     if (target != null) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.tag_merge_title, target)) },
+            title = { Text(stringResource(Res.string.tag_merge_title, target)) },
             text = {
                 DialogContent {
-                    Text(stringResource(R.string.tag_merge_message, tag, target))
+                    Text(stringResource(Res.string.tag_merge_message, tag, target))
                     if (failed) FailedText()
                 }
             },
@@ -80,9 +91,13 @@ internal fun RenameTagDialog(
                 TextButton(
                     onClick = { run(target) },
                     enabled = !busy,
-                ) { Text(stringResource(R.string.tag_merge_confirm)) }
+                ) { Text(stringResource(Res.string.tag_merge_confirm)) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismiss,
+                ) { Text(stringResource(Res.string.notes_confirm_cancel)) }
+            },
         )
         return
     }
@@ -91,13 +106,13 @@ internal fun RenameTagDialog(
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tag_rename_title)) },
+        title = { Text(stringResource(Res.string.tag_rename_title)) },
         text = {
             DialogContent {
                 OutlinedTextField(
                     value = field,
                     onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
-                    label = { Text(stringResource(R.string.tag_rename_label)) },
+                    label = { Text(stringResource(Res.string.tag_rename_label)) },
                     prefix = { Text("#") },
                     singleLine = true,
                     enabled = !busy,
@@ -109,9 +124,9 @@ internal fun RenameTagDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = submit, enabled = canSave) { Text(stringResource(R.string.tag_rename)) }
+            TextButton(onClick = submit, enabled = canSave) { Text(stringResource(Res.string.tag_rename)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
@@ -127,10 +142,10 @@ internal fun DeleteTagDialog(
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tag_delete_title, tag)) },
+        title = { Text(stringResource(Res.string.tag_delete_title, tag)) },
         text = {
             DialogContent {
-                Text(stringResource(R.string.tag_delete_message))
+                Text(stringResource(Res.string.tag_delete_message))
                 if (failed) FailedText()
             }
         },
@@ -149,16 +164,16 @@ internal fun DeleteTagDialog(
                     }
                 },
                 enabled = !busy,
-            ) { Text(stringResource(R.string.tag_delete), color = MaterialTheme.colorScheme.error) }
+            ) { Text(stringResource(Res.string.tag_delete), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
 @Composable
 private fun FailedText() {
     Text(
-        stringResource(R.string.tag_change_failed),
+        stringResource(Res.string.tag_change_failed),
         color = MaterialTheme.colorScheme.error,
         style = MaterialTheme.typography.bodyMedium,
     )

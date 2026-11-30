@@ -20,7 +20,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_tags
+import com.mowtiie.writa.shared.generated.resources.drawer_trash
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -124,7 +127,7 @@ class NavigationRestorationTest {
                 },
             )
         }
-        val tags = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.drawer_tags)
+        val tags = text(Res.string.drawer_tags)
         rule.onNodeWithTag("drawer").performClick()
         rule.onNodeWithText(tags).performClick()
         rule.onNodeWithTag("home").performClick()
@@ -157,13 +160,13 @@ class NavigationRestorationTest {
             )
         }
         rule.onNodeWithTag("drawer").performClick()
-        rule.onNodeWithText(context.getString(R.string.drawer_trash)).performClick()
+        rule.onNodeWithText(text(Res.string.drawer_trash)).performClick()
         rule.onNodeWithTag("trash").assertIsDisplayed()
 
         tester.emulateSavedInstanceStateRestore()
 
         rule.onNodeWithTag("trash").assertIsDisplayed()
         rule.onNodeWithTag("drawer").performClick()
-        rule.onNodeWithText(context.getString(R.string.drawer_trash)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_trash)).assertIsSelected()
     }
 }

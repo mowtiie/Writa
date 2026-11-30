@@ -14,8 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
@@ -24,6 +22,19 @@ import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.Confirmation
 import com.mowtiie.writa.feature.notes.ui.NoteAction
 import com.mowtiie.writa.feature.notes.ui.NoteCollection
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notes_menu_more
+import com.mowtiie.writa.shared.generated.resources.trash_delete_forever
+import com.mowtiie.writa.shared.generated.resources.trash_delete_forever_message_many
+import com.mowtiie.writa.shared.generated.resources.trash_delete_forever_title_many
+import com.mowtiie.writa.shared.generated.resources.trash_empty
+import com.mowtiie.writa.shared.generated.resources.trash_empty_message
+import com.mowtiie.writa.shared.generated.resources.trash_empty_title
+import com.mowtiie.writa.shared.generated.resources.trash_menu_empty
+import com.mowtiie.writa.shared.generated.resources.trash_restore
+import com.mowtiie.writa.shared.generated.resources.trash_title
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** What the user can do in the trash. */
 class TrashActions(
@@ -61,8 +72,8 @@ fun TrashScreen(
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
 
     NoteCollection(
-        title = stringResource(R.string.trash_title),
-        emptyText = stringResource(R.string.trash_empty),
+        title = stringResource(Res.string.trash_title),
+        emptyText = stringResource(Res.string.trash_empty),
         notes = state.notes,
         isLoaded = state.isLoaded,
         actionFailed = state.actionFailed,
@@ -72,15 +83,15 @@ fun TrashScreen(
             val ids = notes.map { it.id }
             val count = notes.size
             listOf(
-                NoteAction(stringResource(R.string.trash_restore), R.drawable.ic_restore_from_trash) {
+                NoteAction(stringResource(Res.string.trash_restore), R.drawable.ic_restore_from_trash) {
                     actions.onRestore(ids)
                 },
                 NoteAction(
-                    stringResource(R.string.trash_delete_forever),
+                    stringResource(Res.string.trash_delete_forever),
                     R.drawable.ic_delete,
                     Confirmation(
-                        title = pluralStringResource(R.plurals.trash_delete_forever_title_many, count, count),
-                        message = pluralStringResource(R.plurals.trash_delete_forever_message_many, count, count),
+                        title = pluralStringResource(Res.plurals.trash_delete_forever_title_many, count, count),
+                        message = pluralStringResource(Res.plurals.trash_delete_forever_message_many, count, count),
                     ),
                 ) { actions.onDeleteForever(ids) },
             )
@@ -88,13 +99,13 @@ fun TrashScreen(
         topBarActions = {
             // The menu shares a box with its button so it opens under ⋮.
             Box {
-                val more = stringResource(R.string.notes_menu_more)
+                val more = stringResource(Res.string.notes_menu_more)
                 TooltipIconButton(label = more, onClick = { menuOpen = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = more)
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.trash_menu_empty)) },
+                        text = { Text(stringResource(Res.string.trash_menu_empty)) },
                         enabled = state.notes.isNotEmpty(),
                         onClick = {
                             menuOpen = false
@@ -108,9 +119,9 @@ fun TrashScreen(
 
     if (confirmEmpty) {
         ConfirmDialog(
-            title = stringResource(R.string.trash_empty_title),
-            message = stringResource(R.string.trash_empty_message),
-            confirmLabel = stringResource(R.string.trash_menu_empty),
+            title = stringResource(Res.string.trash_empty_title),
+            message = stringResource(Res.string.trash_empty_message),
+            confirmLabel = stringResource(Res.string.trash_menu_empty),
             onConfirm = {
                 confirmEmpty = false
                 actions.onEmptyTrash()

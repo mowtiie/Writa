@@ -36,8 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -61,6 +59,27 @@ import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.noteListItemColors
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
+import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_rename
+import com.mowtiie.writa.shared.generated.resources.tags_archived
+import com.mowtiie.writa.shared.generated.resources.tags_empty
+import com.mowtiie.writa.shared.generated.resources.tags_empty_search
+import com.mowtiie.writa.shared.generated.resources.tags_search_hint
+import com.mowtiie.writa.shared.generated.resources.tags_sort_least_used
+import com.mowtiie.writa.shared.generated.resources.tags_sort_most_used
+import com.mowtiie.writa.shared.generated.resources.tags_sort_name_az
+import com.mowtiie.writa.shared.generated.resources.tags_sort_name_za
+import com.mowtiie.writa.shared.generated.resources.tags_sort_title
+import com.mowtiie.writa.shared.generated.resources.tags_title
+import com.mowtiie.writa.shared.generated.resources.tags_trashed
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Where the Tags screen can lead. */
 class TagsNavigation(
@@ -133,18 +152,18 @@ fun TagsScreen(
                         onChange = actions.onSearchChange,
                         onClose = actions.onSearchClose,
                         scrollBehavior = scrollBehavior,
-                        hint = stringResource(R.string.tags_search_hint),
+                        hint = stringResource(Res.string.tags_search_hint),
                     )
                 } else {
                     TopAppBar(
-                        title = { TopBarTitle(stringResource(R.string.tags_title)) },
+                        title = { TopBarTitle(stringResource(Res.string.tags_title)) },
                         navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                         actions = {
-                            val search = stringResource(R.string.notes_menu_search)
+                            val search = stringResource(Res.string.notes_menu_search)
                             TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
                                 Icon(painterResource(R.drawable.ic_search), contentDescription = search)
                             }
-                            val sort = stringResource(R.string.notes_menu_sort)
+                            val sort = stringResource(Res.string.notes_menu_sort)
                             TooltipIconButton(label = sort, onClick = { showSort = true }) {
                                 Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
                             }
@@ -215,10 +234,10 @@ private fun TagRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val rename = stringResource(R.string.tag_rename)
-    val delete = stringResource(R.string.tag_delete)
+    val rename = stringResource(Res.string.tag_rename)
+    val delete = stringResource(Res.string.tag_delete)
     val where = whereText(tag)
-    val count = pluralStringResource(R.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
+    val count = pluralStringResource(Res.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
     val description = if (where == null) count else "$count, $where"
     SwipeToReveal(
         actions = listOf(RevealAction(rename, R.drawable.ic_edit, onRename)),
@@ -261,8 +280,8 @@ private fun TagRow(
 private fun whereText(tag: TagSummary): String? {
     val parts =
         listOfNotNull(
-            tag.archived.takeIf { it > 0 }?.let { stringResource(R.string.tags_archived, it) },
-            tag.trashed.takeIf { it > 0 }?.let { stringResource(R.string.tags_trashed, it) },
+            tag.archived.takeIf { it > 0 }?.let { stringResource(Res.string.tags_archived, it) },
+            tag.trashed.takeIf { it > 0 }?.let { stringResource(Res.string.tags_trashed, it) },
         )
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
@@ -275,7 +294,7 @@ private fun SortDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tags_sort_title)) },
+        title = { Text(stringResource(Res.string.tags_sort_title)) },
         text = {
             DialogContent(Modifier.selectableGroup()) {
                 for (sort in TagSort.entries) {
@@ -291,16 +310,16 @@ private fun SortDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
-private fun sortLabel(sort: TagSort): Int =
+private fun sortLabel(sort: TagSort): StringResource =
     when (sort) {
-        TagSort.MOST_USED -> R.string.tags_sort_most_used
-        TagSort.NAME_AZ -> R.string.tags_sort_name_az
-        TagSort.NAME_ZA -> R.string.tags_sort_name_za
-        TagSort.LEAST_USED -> R.string.tags_sort_least_used
+        TagSort.MOST_USED -> Res.string.tags_sort_most_used
+        TagSort.NAME_AZ -> Res.string.tags_sort_name_az
+        TagSort.NAME_ZA -> Res.string.tags_sort_name_za
+        TagSort.LEAST_USED -> Res.string.tags_sort_least_used
     }
 
 @Composable
@@ -308,11 +327,11 @@ private fun EmptyTags(reason: TagsEmpty) {
     val text =
         when (reason) {
             TagsEmpty.NoTags -> {
-                stringResource(R.string.tags_empty)
+                stringResource(Res.string.tags_empty)
             }
 
             is TagsEmpty.NoMatchForSearch -> {
-                stringResource(R.string.tags_empty_search, reason.search)
+                stringResource(Res.string.tags_empty_search, reason.search)
             }
         }
     Column(

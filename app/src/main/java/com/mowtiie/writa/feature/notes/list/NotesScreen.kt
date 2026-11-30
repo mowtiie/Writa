@@ -72,8 +72,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -118,7 +116,58 @@ import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.copyNote
 import com.mowtiie.writa.feature.notes.ui.shareNote
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notes_action_archive
+import com.mowtiie.writa.shared.generated.resources.notes_action_copy
+import com.mowtiie.writa.shared.generated.resources.notes_action_discard
+import com.mowtiie.writa.shared.generated.resources.notes_action_failed
+import com.mowtiie.writa.shared.generated.resources.notes_action_pin
+import com.mowtiie.writa.shared.generated.resources.notes_action_retry
+import com.mowtiie.writa.shared.generated.resources.notes_action_share
+import com.mowtiie.writa.shared.generated.resources.notes_action_trash
+import com.mowtiie.writa.shared.generated.resources.notes_action_unpin
+import com.mowtiie.writa.shared.generated.resources.notes_add_note
+import com.mowtiie.writa.shared.generated.resources.notes_added_to_account
+import com.mowtiie.writa.shared.generated.resources.notes_banner_offline
+import com.mowtiie.writa.shared.generated.resources.notes_banner_other
+import com.mowtiie.writa.shared.generated.resources.notes_banner_secure
+import com.mowtiie.writa.shared.generated.resources.notes_banner_server
+import com.mowtiie.writa.shared.generated.resources.notes_banner_unavailable
+import com.mowtiie.writa.shared.generated.resources.notes_banner_unsent
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_copied
+import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_many
+import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_message
+import com.mowtiie.writa.shared.generated.resources.notes_discard_confirm_title
+import com.mowtiie.writa.shared.generated.resources.notes_empty
+import com.mowtiie.writa.shared.generated.resources.notes_empty_offline
+import com.mowtiie.writa.shared.generated.resources.notes_empty_search
+import com.mowtiie.writa.shared.generated.resources.notes_empty_tag
+import com.mowtiie.writa.shared.generated.resources.notes_loading
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
+import com.mowtiie.writa.shared.generated.resources.notes_retry
+import com.mowtiie.writa.shared.generated.resources.notes_search_clear
+import com.mowtiie.writa.shared.generated.resources.notes_search_close
+import com.mowtiie.writa.shared.generated.resources.notes_search_hint
+import com.mowtiie.writa.shared.generated.resources.notes_section_pinned
+import com.mowtiie.writa.shared.generated.resources.notes_section_unpinned
+import com.mowtiie.writa.shared.generated.resources.notes_select
+import com.mowtiie.writa.shared.generated.resources.notes_select_all
+import com.mowtiie.writa.shared.generated.resources.notes_sort_newest
+import com.mowtiie.writa.shared.generated.resources.notes_sort_oldest
+import com.mowtiie.writa.shared.generated.resources.notes_sort_title
+import com.mowtiie.writa.shared.generated.resources.notes_sort_title_az
+import com.mowtiie.writa.shared.generated.resources.notes_sort_title_za
+import com.mowtiie.writa.shared.generated.resources.notes_tag_title
+import com.mowtiie.writa.shared.generated.resources.notes_title
+import com.mowtiie.writa.shared.generated.resources.notes_trashed
+import com.mowtiie.writa.shared.generated.resources.notes_undo
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Where the list can take the user. */
 class NotesNavigation(
@@ -220,7 +269,7 @@ fun NotesScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val copied = stringResource(R.string.notes_copied)
+    val copied = stringResource(Res.string.notes_copied)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -252,7 +301,7 @@ fun NotesScreen(
 
                     else -> {
                         NotesTopBar(
-                            title = state.tag?.let { stringResource(R.string.notes_tag_title, it) },
+                            title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
                             onSearch = actions.onSearchOpen,
                             onSort = { showSort = true },
                             navigation = navigation,
@@ -268,7 +317,7 @@ fun NotesScreen(
                 FloatingActionButton(onClick = navigation.onCreateNote) {
                     Icon(
                         painterResource(R.drawable.ic_plus),
-                        contentDescription = stringResource(R.string.notes_add_note),
+                        contentDescription = stringResource(Res.string.notes_add_note),
                     )
                 }
             }
@@ -297,9 +346,9 @@ fun NotesScreen(
     if (confirmDiscard && state.isSelecting) {
         val failed = state.selectedNotes.count { it.syncState == SyncState.Failed }
         ConfirmDialog(
-            title = stringResource(R.string.notes_discard_confirm_title),
-            message = pluralStringResource(R.plurals.notes_discard_confirm_many, failed, failed),
-            confirmLabel = stringResource(R.string.notes_action_discard),
+            title = stringResource(Res.string.notes_discard_confirm_title),
+            message = pluralStringResource(Res.plurals.notes_discard_confirm_many, failed, failed),
+            confirmLabel = stringResource(Res.string.notes_action_discard),
             onConfirm = {
                 confirmDiscard = false
                 actions.onDiscardSelected()
@@ -322,11 +371,11 @@ private fun NotesTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
-        title = { TopBarTitle(title ?: stringResource(R.string.notes_title)) },
+        title = { TopBarTitle(title ?: stringResource(Res.string.notes_title)) },
         // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
         navigationIcon = {
             if (title != null) {
-                val up = stringResource(R.string.navigate_up)
+                val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = up)
                 }
@@ -336,11 +385,11 @@ private fun NotesTopBar(
         },
         scrollBehavior = scrollBehavior,
         actions = {
-            val search = stringResource(R.string.notes_menu_search)
+            val search = stringResource(Res.string.notes_menu_search)
             TooltipIconButton(label = search, onClick = onSearch) {
                 Icon(painterResource(R.drawable.ic_search), contentDescription = search)
             }
-            val sort = stringResource(R.string.notes_menu_sort)
+            val sort = stringResource(Res.string.notes_menu_sort)
             TooltipIconButton(label = sort, onClick = onSort) {
                 Icon(painterResource(R.drawable.ic_sort), contentDescription = sort)
             }
@@ -369,35 +418,35 @@ private fun selectionActions(
         // As in the editor, the pin is filled when the notes are pinned.
         add(
             NoteAction(
-                stringResource(if (allPinned) R.string.notes_action_unpin else R.string.notes_action_pin),
+                stringResource(if (allPinned) Res.string.notes_action_unpin else Res.string.notes_action_pin),
                 if (allPinned) R.drawable.ic_pin else R.drawable.ic_pin_outline,
                 run = actions.onPinSelected,
             ),
         )
-        val archive = stringResource(R.string.notes_action_archive)
+        val archive = stringResource(Res.string.notes_action_archive)
         add(NoteAction(archive, R.drawable.ic_archive, run = actions.onArchiveSelected))
-        val trash = stringResource(R.string.notes_action_trash)
+        val trash = stringResource(Res.string.notes_action_trash)
         add(NoteAction(trash, R.drawable.ic_delete, run = actions.onTrashSelected))
         if (single != null) {
             add(
-                NoteAction(stringResource(R.string.notes_action_share)) {
+                NoteAction(stringResource(Res.string.notes_action_share)) {
                     actions.onClearSelection()
                     onShare(single)
                 },
             )
             add(
-                NoteAction(stringResource(R.string.notes_action_copy)) {
+                NoteAction(stringResource(Res.string.notes_action_copy)) {
                     actions.onClearSelection()
                     onCopy(single)
                 },
             )
         }
         if (state.selected.size < state.items.size) {
-            add(NoteAction(stringResource(R.string.notes_select_all), run = actions.onSelectAll))
+            add(NoteAction(stringResource(Res.string.notes_select_all), run = actions.onSelectAll))
         }
         if (allFailed) {
-            add(NoteAction(stringResource(R.string.notes_action_retry), run = actions.onRetrySelected))
-            add(NoteAction(stringResource(R.string.notes_action_discard), run = onDiscard))
+            add(NoteAction(stringResource(Res.string.notes_action_retry), run = actions.onRetrySelected))
+            add(NoteAction(stringResource(Res.string.notes_action_discard), run = onDiscard))
         }
     }
 }
@@ -413,7 +462,7 @@ internal fun SearchTopBar(
     onChange: (String) -> Unit,
     onClose: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
-    hint: String = stringResource(R.string.notes_search_hint),
+    hint: String = stringResource(Res.string.notes_search_hint),
     onSubmit: (() -> Unit)? = null,
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
 ) {
@@ -424,7 +473,7 @@ internal fun SearchTopBar(
     if (field.text != search) field = TextFieldValue(search, TextRange(search.length))
     TopAppBar(
         navigationIcon = {
-            val close = stringResource(R.string.notes_search_close)
+            val close = stringResource(Res.string.notes_search_close)
             TooltipIconButton(label = close, onClick = onClose) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = close)
             }
@@ -462,7 +511,7 @@ internal fun SearchTopBar(
         },
         actions = {
             if (search.isNotEmpty()) {
-                val clear = stringResource(R.string.notes_search_clear)
+                val clear = stringResource(Res.string.notes_search_clear)
                 TooltipIconButton(label = clear, onClick = { onChange("") }) {
                     Icon(Icons.Default.Close, contentDescription = clear)
                 }
@@ -482,7 +531,7 @@ private fun SavedNotesBanner(
         when (banner) {
             is NotesBanner.UnsentChanges -> {
                 pluralStringResource(
-                    R.plurals.notes_banner_unsent,
+                    Res.plurals.notes_banner_unsent,
                     banner.count,
                     banner.count,
                 )
@@ -508,13 +557,13 @@ private fun SavedNotesBanner(
     )
 }
 
-private fun bannerText(reason: RefreshFailure): Int =
+private fun bannerText(reason: RefreshFailure): StringResource =
     when (reason) {
-        RefreshFailure.Offline -> R.string.notes_banner_offline
-        RefreshFailure.Server -> R.string.notes_banner_server
-        RefreshFailure.SecureConnection -> R.string.notes_banner_secure
-        RefreshFailure.Unavailable -> R.string.notes_banner_unavailable
-        RefreshFailure.SchemaOutdated, RefreshFailure.Other -> R.string.notes_banner_other
+        RefreshFailure.Offline -> Res.string.notes_banner_offline
+        RefreshFailure.Server -> Res.string.notes_banner_server
+        RefreshFailure.SecureConnection -> Res.string.notes_banner_secure
+        RefreshFailure.Unavailable -> Res.string.notes_banner_unavailable
+        RefreshFailure.SchemaOutdated, RefreshFailure.Other -> Res.string.notes_banner_other
     }
 
 @Composable
@@ -525,7 +574,7 @@ private fun SortDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.notes_sort_title)) },
+        title = { Text(stringResource(Res.string.notes_sort_title)) },
         text = {
             DialogContent(Modifier.selectableGroup()) {
                 for (sort in Sort.entries) {
@@ -541,16 +590,16 @@ private fun SortDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_confirm_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
 
-private fun sortLabel(sort: Sort): Int =
+private fun sortLabel(sort: Sort): StringResource =
     when (sort) {
-        Sort.NEWEST -> R.string.notes_sort_newest
-        Sort.OLDEST -> R.string.notes_sort_oldest
-        Sort.TITLE_AZ -> R.string.notes_sort_title_az
-        Sort.TITLE_ZA -> R.string.notes_sort_title_za
+        Sort.NEWEST -> Res.string.notes_sort_newest
+        Sort.OLDEST -> Res.string.notes_sort_oldest
+        Sort.TITLE_AZ -> Res.string.notes_sort_title_az
+        Sort.TITLE_ZA -> Res.string.notes_sort_title_za
     }
 
 // ---------------------------- snackbars ----------------------------
@@ -562,8 +611,8 @@ private fun UndoSnackbar(
     onUndo: () -> Unit,
 ) {
     val count = pending?.noteIds?.size ?: 1
-    val message = pluralStringResource(R.plurals.notes_trashed, count, count)
-    val undo = stringResource(R.string.notes_undo)
+    val message = pluralStringResource(Res.plurals.notes_trashed, count, count)
+    val undo = stringResource(Res.string.notes_undo)
     LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
         // The ViewModel decides when the period ends; the snackbar only has to stay until then.
@@ -586,11 +635,11 @@ private fun MessageSnackbar(
     val text =
         when (message) {
             NoteListMessage.ActionFailed -> {
-                stringResource(R.string.notes_action_failed)
+                stringResource(Res.string.notes_action_failed)
             }
 
             is NoteListMessage.AddedToAccount -> {
-                pluralStringResource(R.plurals.notes_added_to_account, message.count, message.count)
+                pluralStringResource(Res.plurals.notes_added_to_account, message.count, message.count)
             }
 
             null -> {
@@ -651,11 +700,11 @@ private fun NoteList(
             item(
                 key = "header_pinned",
                 contentType = "header",
-            ) { SectionHeader(R.string.notes_section_pinned, top = 8.dp) }
+            ) { SectionHeader(Res.string.notes_section_pinned, top = 8.dp) }
             group(pinned)
             if (unpinned.isNotEmpty()) {
                 item(key = "header_unpinned", contentType = "header") {
-                    SectionHeader(R.string.notes_section_unpinned, top = 24.dp)
+                    SectionHeader(Res.string.notes_section_unpinned, top = 24.dp)
                 }
             }
         }
@@ -670,7 +719,7 @@ private fun NoteList(
 /** A group's heading, styled like the section headings in the settings and announced as a heading. */
 @Composable
 private fun SectionHeader(
-    title: Int,
+    title: StringResource,
     top: Dp,
 ) {
     Text(
@@ -695,7 +744,7 @@ private fun LoadingState() {
     ) {
         CircularProgressIndicator()
         Text(
-            text = stringResource(R.string.notes_loading),
+            text = stringResource(Res.string.notes_loading),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
@@ -711,10 +760,10 @@ private fun EmptyState(
 ) {
     val text =
         when (reason) {
-            EmptyReason.NoNotes -> stringResource(R.string.notes_empty)
-            is EmptyReason.NoMatchForSearch -> stringResource(R.string.notes_empty_search, reason.search)
-            is EmptyReason.NoMatchForTag -> stringResource(R.string.notes_empty_tag, reason.tag)
-            EmptyReason.LoadFailed -> stringResource(R.string.notes_empty_offline)
+            EmptyReason.NoNotes -> stringResource(Res.string.notes_empty)
+            is EmptyReason.NoMatchForSearch -> stringResource(Res.string.notes_empty_search, reason.search)
+            is EmptyReason.NoMatchForTag -> stringResource(Res.string.notes_empty_tag, reason.tag)
+            EmptyReason.LoadFailed -> stringResource(Res.string.notes_empty_offline)
         }
     val icon = if (reason == EmptyReason.LoadFailed) R.drawable.ic_offline else R.drawable.ic_notes
     Column(
@@ -738,7 +787,7 @@ private fun EmptyState(
         )
         if (reason == EmptyReason.LoadFailed) {
             FilledTonalButton(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) {
-                Text(stringResource(R.string.notes_retry))
+                Text(stringResource(Res.string.notes_retry))
             }
         }
     }
@@ -765,11 +814,11 @@ private fun SwipeableNote(
     val note = item.note
     var confirmDiscard by remember { mutableStateOf(false) }
 
-    val pin = stringResource(if (note.pinned) R.string.notes_action_unpin else R.string.notes_action_pin)
-    val archive = stringResource(R.string.notes_action_archive)
-    val trash = stringResource(R.string.notes_action_trash)
-    val retry = stringResource(R.string.notes_action_retry)
-    val discard = stringResource(R.string.notes_action_discard)
+    val pin = stringResource(if (note.pinned) Res.string.notes_action_unpin else Res.string.notes_action_pin)
+    val archive = stringResource(Res.string.notes_action_archive)
+    val trash = stringResource(Res.string.notes_action_trash)
+    val retry = stringResource(Res.string.notes_action_retry)
+    val discard = stringResource(Res.string.notes_action_discard)
     val failed = note.syncState == SyncState.Failed
     val selecting = selected != null
 
@@ -801,7 +850,7 @@ private fun SwipeableNote(
                 }
             },
             onLongClick = { actions.onToggleSelected(item.key) },
-            onLongClickLabel = stringResource(R.string.notes_select),
+            onLongClickLabel = stringResource(Res.string.notes_select),
             selected = selected,
             // The Pinned heading already says it.
             showPinned = false,
@@ -849,8 +898,8 @@ private fun SwipeableNote(
 
     if (confirmDiscard) {
         ConfirmDialog(
-            title = stringResource(R.string.notes_discard_confirm_title),
-            message = stringResource(R.string.notes_discard_confirm_message),
+            title = stringResource(Res.string.notes_discard_confirm_title),
+            message = stringResource(Res.string.notes_discard_confirm_message),
             confirmLabel = discard,
             onConfirm = {
                 confirmDiscard = false

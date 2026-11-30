@@ -26,8 +26,31 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
+import com.mowtiie.writa.shared.generated.resources.notes_search_close
+import com.mowtiie.writa.shared.generated.resources.tag_change_failed
+import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_delete_title
+import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
+import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_rename
+import com.mowtiie.writa.shared.generated.resources.tag_rename_title
+import com.mowtiie.writa.shared.generated.resources.tags_archived
+import com.mowtiie.writa.shared.generated.resources.tags_empty
+import com.mowtiie.writa.shared.generated.resources.tags_empty_search
+import com.mowtiie.writa.shared.generated.resources.tags_search_hint
+import com.mowtiie.writa.shared.generated.resources.tags_sort_least_used
+import com.mowtiie.writa.shared.generated.resources.tags_sort_name_az
+import com.mowtiie.writa.shared.generated.resources.tags_sort_title
+import com.mowtiie.writa.shared.generated.resources.tags_title
+import com.mowtiie.writa.shared.generated.resources.tags_trashed
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -39,11 +62,6 @@ class TagsScreenTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(
-        id: Int,
-        vararg args: Any,
-    ) = context.getString(id, *args)
 
     private val calls = mutableListOf<String>()
     private var succeed = true
@@ -92,7 +110,7 @@ class TagsScreenTest {
         rule.waitForIdle()
     }
 
-    private val renameButton get() = hasText(text(R.string.tag_rename)) and hasClickAction() and !hasSetTextAction()
+    private val renameButton get() = hasText(text(Res.string.tag_rename)) and hasClickAction() and !hasSetTextAction()
 
     private fun renameTo(name: String) {
         rule.onNode(hasSetTextAction()).performTextReplacement(name)
@@ -106,8 +124,8 @@ class TagsScreenTest {
     fun theTitleAndTheMenuButtonAreThere() {
         show()
 
-        rule.onNodeWithText(text(R.string.tags_title)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.drawer_open)).performClick()
+        rule.onNodeWithText(text(Res.string.tags_title)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.drawer_open)).performClick()
 
         assertEquals(listOf("drawer"), calls)
     }
@@ -120,7 +138,7 @@ class TagsScreenTest {
         rule.onNodeWithText("5").assertIsDisplayed()
         rule
             .onNodeWithText(
-                "${text(R.string.tags_archived, 1)} · ${text(R.string.tags_trashed, 1)}",
+                "${text(Res.string.tags_archived, 1)} · ${text(Res.string.tags_trashed, 1)}",
             ).assertIsDisplayed()
         rule.onNodeWithText("2").assertIsDisplayed()
     }
@@ -129,8 +147,8 @@ class TagsScreenTest {
     fun aTagIsReadWithItsCountAndWhereItsNotesAre() {
         show()
 
-        val count = context.resources.getQuantityString(R.plurals.drawer_item_with_count, 5, "home", 5)
-        val where = "${text(R.string.tags_archived, 1)} · ${text(R.string.tags_trashed, 1)}"
+        val count = text(Res.plurals.drawer_item_with_count, 5, "home", 5)
+        val where = "${text(Res.string.tags_archived, 1)} · ${text(Res.string.tags_trashed, 1)}"
         rule.onNode(hasContentDescription("$count, $where")).assertIsDisplayed()
     }
 
@@ -148,7 +166,7 @@ class TagsScreenTest {
         state = TagsUiState(isLoaded = true, empty = TagsEmpty.NoTags)
         show()
 
-        rule.onNodeWithText(text(R.string.tags_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tags_empty)).assertIsDisplayed()
     }
 
     @Test
@@ -156,7 +174,7 @@ class TagsScreenTest {
         state = TagsUiState()
         show()
 
-        rule.onAllNodesWithText(text(R.string.tags_empty)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.tags_empty)).assertCountEquals(0)
     }
 
     // ---------------------------- swiping ----------------------------
@@ -167,8 +185,8 @@ class TagsScreenTest {
 
         swipeOpen("home")
 
-        rule.onNodeWithContentDescription(text(R.string.tag_rename)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(R.string.tag_delete)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.tag_rename)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.tag_delete)).assertIsDisplayed()
     }
 
     @Test
@@ -178,7 +196,7 @@ class TagsScreenTest {
         swipeOpen("home")
         swipeOpen("work")
 
-        rule.onAllNodesWithContentDescription(text(R.string.tag_rename)).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(text(Res.string.tag_rename)).assertCountEquals(1)
     }
 
     @Test
@@ -189,7 +207,7 @@ class TagsScreenTest {
         tagRow("home").performClick()
         rule.waitForIdle()
 
-        rule.onAllNodesWithContentDescription(text(R.string.tag_rename)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.tag_rename)).assertCountEquals(0)
         assertTrue(calls.isEmpty())
     }
 
@@ -197,9 +215,9 @@ class TagsScreenTest {
     fun screenReadersGetRenameAndDeleteAsActionsOfTheTag() {
         show()
 
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_delete))
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_delete))
 
-        rule.onNodeWithText(text(R.string.tag_delete_title, "home")).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_delete_title, "home")).assertIsDisplayed()
     }
 
     // ---------------------------- renaming ----------------------------
@@ -209,24 +227,24 @@ class TagsScreenTest {
         show()
         swipeOpen("home")
 
-        rule.onNodeWithContentDescription(text(R.string.tag_rename)).performClick()
-        rule.onNodeWithText(text(R.string.tag_rename_title)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.tag_rename)).performClick()
+        rule.onNodeWithText(text(Res.string.tag_rename_title)).assertIsDisplayed()
         renameTo("house")
 
         assertEquals(listOf("rename:home:house"), calls)
-        rule.onAllNodesWithText(text(R.string.tag_rename_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.tag_rename_title)).assertCountEquals(0)
     }
 
     @Test
     fun renamingToAnExistingTagAsksBeforeMergingIntoIt() {
         show()
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
 
         renameTo("WORK")
 
         assertTrue(calls.isEmpty())
-        rule.onNodeWithText(text(R.string.tag_merge_title, "work")).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.tag_merge_confirm)).performClick()
+        rule.onNodeWithText(text(Res.string.tag_merge_title, "work")).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_merge_confirm)).performClick()
         rule.waitForIdle()
         assertEquals(listOf("rename:home:work"), calls)
     }
@@ -234,7 +252,7 @@ class TagsScreenTest {
     @Test
     fun aNameThatIsEmptyOrUnchangedCannotBeSaved() {
         show()
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
 
         rule.onNode(renameButton).assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextReplacement(" # ")
@@ -245,12 +263,12 @@ class TagsScreenTest {
     fun aRenameThatFailsKeepsTheDialogOpenAndSaysSo() {
         succeed = false
         show()
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
 
         renameTo("house")
 
-        rule.onNodeWithText(text(R.string.tag_change_failed)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.tag_rename_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_change_failed)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_rename_title)).assertIsDisplayed()
     }
 
     // ---------------------------- deleting ----------------------------
@@ -260,8 +278,8 @@ class TagsScreenTest {
         show()
         swipeOpen("home")
 
-        rule.onNodeWithContentDescription(text(R.string.tag_delete)).performClick()
-        rule.onNodeWithText(text(R.string.notes_confirm_cancel)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.tag_delete)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_confirm_cancel)).performClick()
         rule.waitForIdle()
 
         assertTrue(calls.isEmpty())
@@ -270,10 +288,10 @@ class TagsScreenTest {
     @Test
     fun confirmingTheDeletePassesItOn() {
         show()
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_delete))
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_delete))
 
         // The dialog's button: no swipe is open, so it's the only clickable "Delete".
-        rule.onNode(hasText(text(R.string.tag_delete)) and hasClickAction()).performClick()
+        rule.onNode(hasText(text(Res.string.tag_delete)) and hasClickAction()).performClick()
         rule.waitForIdle()
 
         assertEquals(listOf("delete:home"), calls)
@@ -284,13 +302,13 @@ class TagsScreenTest {
     @Test
     fun searchOpensFromTheTopBarAndClosesWithItsBackArrow() {
         show()
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_search)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).performClick()
         assertEquals(listOf("searchOpen"), calls)
 
         rule.runOnUiThread { state = state.copy(isSearchOpen = true) }
-        rule.onNodeWithText(text(R.string.tags_search_hint)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tags_search_hint)).assertIsDisplayed()
         rule.onNode(hasSetTextAction()).performTextInput("ho")
-        rule.onNodeWithContentDescription(text(R.string.notes_search_close)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_search_close)).performClick()
 
         assertEquals(listOf("searchOpen", "search:ho", "searchClose"), calls)
     }
@@ -300,20 +318,20 @@ class TagsScreenTest {
         state = state.copy(sort = TagSort.NAME_AZ)
         show()
 
-        rule.onNodeWithContentDescription(text(R.string.notes_menu_sort)).performClick()
-        rule.onNodeWithText(text(R.string.tags_sort_title)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.tags_sort_name_az)).assertIsSelected()
-        rule.onNodeWithText(text(R.string.tags_sort_least_used)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).performClick()
+        rule.onNodeWithText(text(Res.string.tags_sort_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tags_sort_name_az)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.tags_sort_least_used)).performClick()
 
         assertEquals(listOf("sort:LEAST_USED"), calls)
-        rule.onAllNodesWithText(text(R.string.tags_sort_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.tags_sort_title)).assertCountEquals(0)
     }
 
     @Test
     fun anEmptySearchSaysWhy() {
         val expected =
             mapOf(
-                TagsEmpty.NoMatchForSearch("zzz") to text(R.string.tags_empty_search, "zzz"),
+                TagsEmpty.NoMatchForSearch("zzz") to text(Res.string.tags_empty_search, "zzz"),
             )
         show()
 
@@ -327,10 +345,10 @@ class TagsScreenTest {
     fun renamingChecksForAClashWithEveryTagNotJustTheShownOnes() {
         state = state.copy(tags = listOf(TagSummary("home", 3, 1, 1)), allTags = listOf("home", "work"))
         show()
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(R.string.tag_rename))
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
 
         renameTo("work")
 
-        rule.onNodeWithText(text(R.string.tag_merge_title, "work")).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_merge_title, "work")).assertIsDisplayed()
     }
 }

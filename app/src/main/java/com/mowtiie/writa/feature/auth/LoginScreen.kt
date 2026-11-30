@@ -30,7 +30,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
@@ -54,8 +53,28 @@ import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
 import com.mowtiie.writa.core.ui.NavigateUpButton
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.app_name
+import com.mowtiie.writa.shared.generated.resources.app_slogan
+import com.mowtiie.writa.shared.generated.resources.error_connection_not_set_up
+import com.mowtiie.writa.shared.generated.resources.error_email_invalid
+import com.mowtiie.writa.shared.generated.resources.error_field_required
+import com.mowtiie.writa.shared.generated.resources.error_generic_try_again
+import com.mowtiie.writa.shared.generated.resources.error_secure_connection
+import com.mowtiie.writa.shared.generated.resources.error_server_unreachable
+import com.mowtiie.writa.shared.generated.resources.login_change_server
+import com.mowtiie.writa.shared.generated.resources.login_create_account
+import com.mowtiie.writa.shared.generated.resources.login_email_label
+import com.mowtiie.writa.shared.generated.resources.login_hide_password
+import com.mowtiie.writa.shared.generated.resources.login_password_label
+import com.mowtiie.writa.shared.generated.resources.login_server
+import com.mowtiie.writa.shared.generated.resources.login_show_password
+import com.mowtiie.writa.shared.generated.resources.login_sign_in
+import com.mowtiie.writa.shared.generated.resources.login_working
+import com.mowtiie.writa.shared.generated.resources.message_confirm_email
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun LoginDestination(
@@ -116,7 +135,7 @@ fun LoginScreen(
         Box(Modifier.fillMaxSize()) {
             CenteredForm(Modifier.padding(padding)) {
                 Text(
-                    text = stringResource(R.string.app_name),
+                    text = stringResource(Res.string.app_name),
                     style = MaterialTheme.typography.displayMedium,
                     fontFamily = FontFamily.Serif,
                     color = MaterialTheme.colorScheme.primary,
@@ -127,7 +146,7 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
                 Text(
-                    text = stringResource(R.string.app_slogan),
+                    text = stringResource(Res.string.app_slogan),
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = FontFamily.Serif,
                     color = MaterialTheme.colorScheme.primary,
@@ -139,7 +158,7 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = state.email,
                     onValueChange = onEmailChange,
-                    label = { Text(stringResource(R.string.login_email_label)) },
+                    label = { Text(stringResource(Res.string.login_email_label)) },
                     isError = emailError != null,
                     supportingText = emailError?.let { { Text(it) } },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_mail), contentDescription = null) },
@@ -172,13 +191,14 @@ fun LoginScreen(
                 var showPassword by rememberSaveable { mutableStateOf(false) }
                 val passwordError = state.passwordProblem?.let { passwordMessage(it) }
                 val visibilityIcon = if (showPassword) R.drawable.ic_visibility_off else R.drawable.ic_visibility
-                val visibilityLabel = if (showPassword) R.string.login_hide_password else R.string.login_show_password
+                val visibilityLabel =
+                    if (showPassword) Res.string.login_hide_password else Res.string.login_show_password
                 val passwordTransformation =
                     if (showPassword) VisualTransformation.None else PasswordVisualTransformation()
                 OutlinedTextField(
                     value = state.password,
                     onValueChange = onPasswordChange,
-                    label = { Text(stringResource(R.string.login_password_label)) },
+                    label = { Text(stringResource(Res.string.login_password_label)) },
                     isError = passwordError != null,
                     supportingText = passwordError?.let { { Text(it) } },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_lock), contentDescription = null) },
@@ -211,21 +231,21 @@ fun LoginScreen(
                             },
                 )
 
-                FormProgress(state.isLoading, stringResource(R.string.login_working), Modifier.padding(top = 16.dp))
+                FormProgress(state.isLoading, stringResource(Res.string.login_working), Modifier.padding(top = 16.dp))
                 Button(
                     onClick = onSignIn,
                     enabled = !state.isLoading,
                     modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).fillMaxWidth(),
                 ) {
-                    Text(stringResource(R.string.login_sign_in))
+                    Text(stringResource(Res.string.login_sign_in))
                 }
                 TextButton(onClick = onCreateAccount, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.login_create_account))
+                    Text(stringResource(Res.string.login_create_account))
                 }
 
                 state.serverHost?.let { host ->
                     Text(
-                        text = stringResource(R.string.login_server, host),
+                        text = stringResource(Res.string.login_server, host),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -233,7 +253,7 @@ fun LoginScreen(
                     )
                 }
                 TextButton(onClick = onChangeServer, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.login_change_server))
+                    Text(stringResource(Res.string.login_change_server))
                 }
             }
             onBack?.let { NavigateUpButton(it, Modifier.align(Alignment.TopStart)) }
@@ -247,23 +267,23 @@ private val MAX_TITLE_SIZE = 45.sp
 @Composable
 private fun emailMessage(problem: EmailProblem): String =
     when (problem) {
-        EmailProblem.Required -> stringResource(R.string.error_field_required)
-        EmailProblem.Invalid -> stringResource(R.string.error_email_invalid)
+        EmailProblem.Required -> stringResource(Res.string.error_field_required)
+        EmailProblem.Invalid -> stringResource(Res.string.error_email_invalid)
     }
 
 @Composable
 private fun passwordMessage(problem: PasswordProblem): String =
     when (problem) {
-        PasswordProblem.Required -> stringResource(R.string.error_field_required)
+        PasswordProblem.Required -> stringResource(Res.string.error_field_required)
     }
 
 @Composable
 private fun messageText(message: LoginMessage): String =
     when (message) {
         is LoginMessage.FromServer -> message.text
-        LoginMessage.ServerUnreachable -> stringResource(R.string.error_server_unreachable)
-        LoginMessage.SecureConnectionProblem -> stringResource(R.string.error_secure_connection)
-        LoginMessage.ConnectionNotSetUp -> stringResource(R.string.error_connection_not_set_up)
-        LoginMessage.ConfirmEmail -> stringResource(R.string.message_confirm_email)
-        LoginMessage.Generic -> stringResource(R.string.error_generic_try_again)
+        LoginMessage.ServerUnreachable -> stringResource(Res.string.error_server_unreachable)
+        LoginMessage.SecureConnectionProblem -> stringResource(Res.string.error_secure_connection)
+        LoginMessage.ConnectionNotSetUp -> stringResource(Res.string.error_connection_not_set_up)
+        LoginMessage.ConfirmEmail -> stringResource(Res.string.message_confirm_email)
+        LoginMessage.Generic -> stringResource(Res.string.error_generic_try_again)
     }

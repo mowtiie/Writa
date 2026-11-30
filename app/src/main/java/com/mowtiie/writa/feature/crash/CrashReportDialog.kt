@@ -18,15 +18,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.crash_dismiss
+import com.mowtiie.writa.shared.generated.resources.crash_email
+import com.mowtiie.writa.shared.generated.resources.crash_email_chooser
+import com.mowtiie.writa.shared.generated.resources.crash_email_subject
+import com.mowtiie.writa.shared.generated.resources.crash_message
+import com.mowtiie.writa.shared.generated.resources.crash_no_email_app
+import com.mowtiie.writa.shared.generated.resources.crash_save
+import com.mowtiie.writa.shared.generated.resources.crash_save_failed
+import com.mowtiie.writa.shared.generated.resources.crash_saved
+import com.mowtiie.writa.shared.generated.resources.crash_title
+import com.mowtiie.writa.shared.generated.resources.developer_email
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private const val REPORT_MIME_TYPE = "text/plain"
 
@@ -66,7 +78,7 @@ fun CrashReportHost(
                 Toast
                     .makeText(
                         context,
-                        messageText(context, event.message),
+                        messageText(event.message),
                         Toast.LENGTH_SHORT,
                     ).show()
             }
@@ -86,15 +98,15 @@ fun CrashReportDialog(
     FilterObscuredTouches()
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.crash_title)) },
+        title = { Text(stringResource(Res.string.crash_title)) },
         text = {
             DialogContent {
-                Text(stringResource(R.string.crash_message))
+                Text(stringResource(Res.string.crash_message))
                 Button(onClick = onEmail, modifier = Modifier.padding(top = 16.dp).fillMaxWidth()) {
-                    Text(stringResource(R.string.crash_email))
+                    Text(stringResource(Res.string.crash_email))
                 }
                 Button(onClick = onSave, modifier = Modifier.padding(top = 4.dp).fillMaxWidth()) {
-                    Text(stringResource(R.string.crash_save))
+                    Text(stringResource(Res.string.crash_save))
                 }
                 Button(
                     onClick = onDismiss,
@@ -105,7 +117,7 @@ fun CrashReportDialog(
                         ),
                     modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
                 ) {
-                    Text(stringResource(R.string.crash_dismiss))
+                    Text(stringResource(Res.string.crash_dismiss))
                 }
             }
         },
@@ -114,33 +126,30 @@ fun CrashReportDialog(
 }
 
 /** Opens an email to the developer with [report] in it. False if the device has no email app. */
-private fun sendEmail(
+private suspend fun sendEmail(
     context: Context,
     report: String,
 ): Boolean {
     val intent =
         Intent(Intent.ACTION_SENDTO).apply {
             data = Uri.parse("mailto:")
-            putExtra(Intent.EXTRA_EMAIL, arrayOf(context.getString(R.string.developer_email)))
-            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.crash_email_subject))
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(getString(Res.string.developer_email)))
+            putExtra(Intent.EXTRA_SUBJECT, getString(Res.string.crash_email_subject))
             putExtra(Intent.EXTRA_TEXT, report)
         }
     return try {
-        context.startActivity(Intent.createChooser(intent, context.getString(R.string.crash_email_chooser)))
+        context.startActivity(Intent.createChooser(intent, getString(Res.string.crash_email_chooser)))
         true
     } catch (_: ActivityNotFoundException) {
         false
     }
 }
 
-private fun messageText(
-    context: Context,
-    message: CrashMessage,
-): String =
-    context.getString(
+private suspend fun messageText(message: CrashMessage): String =
+    getString(
         when (message) {
-            CrashMessage.Saved -> R.string.crash_saved
-            CrashMessage.SaveFailed -> R.string.crash_save_failed
-            CrashMessage.NoEmailApp -> R.string.crash_no_email_app
+            CrashMessage.Saved -> Res.string.crash_saved
+            CrashMessage.SaveFailed -> Res.string.crash_save_failed
+            CrashMessage.NoEmailApp -> Res.string.crash_no_email_app
         },
     )

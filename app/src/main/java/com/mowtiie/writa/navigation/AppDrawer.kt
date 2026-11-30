@@ -1,7 +1,6 @@
 package com.mowtiie.writa.navigation
 
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,8 +25,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,18 +34,30 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalDrawerState
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.app_name
+import com.mowtiie.writa.shared.generated.resources.drawer_about
+import com.mowtiie.writa.shared.generated.resources.drawer_archive
+import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.drawer_notes
+import com.mowtiie.writa.shared.generated.resources.drawer_settings
+import com.mowtiie.writa.shared.generated.resources.drawer_tags
+import com.mowtiie.writa.shared.generated.resources.drawer_trash
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** A place the drawer leads to. All are top-level: the drawer switches between them, and their screens show ☰. */
 internal enum class Place(
-    @param:StringRes val label: Int,
+    val label: StringResource,
     @param:DrawableRes val icon: Int,
 ) {
-    Notes(R.string.drawer_notes, R.drawable.ic_notes),
-    Archive(R.string.drawer_archive, R.drawable.ic_archive),
-    Trash(R.string.drawer_trash, R.drawable.ic_delete),
-    Tags(R.string.drawer_tags, R.drawable.ic_label),
-    Settings(R.string.drawer_settings, R.drawable.ic_settings),
-    About(R.string.drawer_about, R.drawable.ic_info),
+    Notes(Res.string.drawer_notes, R.drawable.ic_notes),
+    Archive(Res.string.drawer_archive, R.drawable.ic_archive),
+    Trash(Res.string.drawer_trash, R.drawable.ic_delete),
+    Tags(Res.string.drawer_tags, R.drawable.ic_label),
+    Settings(Res.string.drawer_settings, R.drawable.ic_settings),
+    About(Res.string.drawer_about, R.drawable.ic_info),
 }
 
 /**
@@ -110,7 +119,7 @@ private fun DrawerItems(
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
         Text(
-            text = stringResource(R.string.app_name),
+            text = stringResource(Res.string.app_name),
             style = MaterialTheme.typography.titleLarge,
             fontFamily = FontFamily.Serif,
             modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
@@ -140,7 +149,7 @@ private fun PlaceItem(
 ) {
     val label = stringResource(place.label)
     val shown = count?.takeIf { it > 0 }
-    val description = shown?.let { pluralStringResource(R.plurals.drawer_item_with_count, it, label, it) }
+    val description = shown?.let { pluralStringResource(Res.plurals.drawer_item_with_count, it, label, it) }
     NavigationDrawerItem(
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         icon = { Icon(painterResource(place.icon), contentDescription = null) },

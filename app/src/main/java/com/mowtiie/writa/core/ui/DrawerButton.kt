@@ -16,8 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import com.mowtiie.writa.R
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_open
+import org.jetbrains.compose.resources.stringResource
 
 /** The app's navigation drawer, provided around the screens that can open it; null where there is none. */
 val LocalDrawerState = staticCompositionLocalOf<DrawerState?> { null }
@@ -49,7 +51,7 @@ fun DrawerButton(
             }
         }
     }
-    val label = stringResource(R.string.drawer_open)
+    val label = stringResource(Res.string.drawer_open)
     TooltipIconButton(
         label = label,
         onClick = {

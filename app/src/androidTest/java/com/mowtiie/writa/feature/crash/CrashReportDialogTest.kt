@@ -6,8 +6,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
-import com.mowtiie.writa.R
 import com.mowtiie.writa.core.ui.theme.WritaTheme
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.crash_dismiss
+import com.mowtiie.writa.shared.generated.resources.crash_email
+import com.mowtiie.writa.shared.generated.resources.crash_message
+import com.mowtiie.writa.shared.generated.resources.crash_save
+import com.mowtiie.writa.shared.generated.resources.crash_title
+import com.mowtiie.writa.shared.generated.resources.developer_email
+import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -18,8 +25,6 @@ class CrashReportDialogTest {
     val rule = createComposeRule()
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun text(id: Int) = context.getString(id)
 
     private val calls = mutableListOf<String>()
 
@@ -41,11 +46,11 @@ class CrashReportDialogTest {
         for (
         id in
         listOf(
-            R.string.crash_title,
-            R.string.crash_message,
-            R.string.crash_email,
-            R.string.crash_save,
-            R.string.crash_dismiss,
+            Res.string.crash_title,
+            Res.string.crash_message,
+            Res.string.crash_email,
+            Res.string.crash_save,
+            Res.string.crash_dismiss,
         )
         ) {
             rule.onNodeWithText(text(id)).assertIsDisplayed()
@@ -54,22 +59,22 @@ class CrashReportDialogTest {
 
     @Test
     fun theMessageWarnsThatTheReportCanNameTheServer() {
-        assertTrue(text(R.string.crash_message).contains("hostname"))
+        assertTrue(text(Res.string.crash_message).contains("hostname"))
     }
 
     @Test
     fun eachButtonDoesWhatItSays() {
         show()
 
-        rule.onNodeWithText(text(R.string.crash_email)).performClick()
-        rule.onNodeWithText(text(R.string.crash_save)).performClick()
-        rule.onNodeWithText(text(R.string.crash_dismiss)).performClick()
+        rule.onNodeWithText(text(Res.string.crash_email)).performClick()
+        rule.onNodeWithText(text(Res.string.crash_save)).performClick()
+        rule.onNodeWithText(text(Res.string.crash_dismiss)).performClick()
 
         assertEquals(listOf("email", "save", "dismiss"), calls)
     }
 
     @Test
     fun theEmailGoesToTheDeveloper() {
-        assertTrue(text(R.string.developer_email).contains("@"))
+        assertTrue(text(Res.string.developer_email).contains("@"))
     }
 }
