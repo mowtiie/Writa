@@ -50,6 +50,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -148,65 +149,67 @@ fun TagsScreen(
     var showSort by rememberSaveable { mutableStateOf(false) }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            Column {
-                if (state.isSearchOpen) {
-                    SearchTopBar(
-                        search = state.search,
-                        onChange = actions.onSearchChange,
-                        onClose = actions.onSearchClose,
-                        scrollBehavior = scrollBehavior,
-                        hint = stringResource(Res.string.tags_search_hint),
-                    )
-                } else {
-                    TopAppBar(
-                        title = { TopBarTitle(stringResource(Res.string.tags_title)) },
-                        navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
-                        actions = {
-                            val search = stringResource(Res.string.notes_menu_search)
-                            TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
-                                Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
-                            }
-                            val sort = stringResource(Res.string.notes_menu_sort)
-                            TooltipIconButton(label = sort, onClick = { showSort = true }) {
-                                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
-                            }
-                        },
-                        scrollBehavior = scrollBehavior,
-                    )
+    ReadableColumn {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                Column {
+                    if (state.isSearchOpen) {
+                        SearchTopBar(
+                            search = state.search,
+                            onChange = actions.onSearchChange,
+                            onClose = actions.onSearchClose,
+                            scrollBehavior = scrollBehavior,
+                            hint = stringResource(Res.string.tags_search_hint),
+                        )
+                    } else {
+                        TopAppBar(
+                            title = { TopBarTitle(stringResource(Res.string.tags_title)) },
+                            navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
+                            actions = {
+                                val search = stringResource(Res.string.notes_menu_search)
+                                TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
+                                    Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
+                                }
+                                val sort = stringResource(Res.string.notes_menu_sort)
+                                TooltipIconButton(label = sort, onClick = { showSort = true }) {
+                                    Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
+                                }
+                            },
+                            scrollBehavior = scrollBehavior,
+                        )
+                    }
                 }
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(
-                contentPadding =
-                    PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                itemsIndexed(state.tags, key = { _, tag -> tag.name.lowercase() }) { index, tag ->
-                    TagRow(
-                        tag = tag,
-                        shapes = ListItemDefaults.segmentedShapes(index = index, count = state.tags.size),
-                        closeRequested = openTag != tag.name,
-                        onOpened = { openTag = tag.name },
-                        onOpen = { navigation.onOpenTag(tag.name) },
-                        onRename = {
-                            openTag = null
-                            renaming = tag.name
-                        },
-                        onDelete = {
-                            openTag = null
-                            deleting = tag.name
-                        },
-                    )
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                LazyColumn(
+                    contentPadding =
+                        PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(state.tags, key = { _, tag -> tag.name.lowercase() }) { index, tag ->
+                        TagRow(
+                            tag = tag,
+                            shapes = ListItemDefaults.segmentedShapes(index = index, count = state.tags.size),
+                            closeRequested = openTag != tag.name,
+                            onOpened = { openTag = tag.name },
+                            onOpen = { navigation.onOpenTag(tag.name) },
+                            onRename = {
+                                openTag = null
+                                renaming = tag.name
+                            },
+                            onDelete = {
+                                openTag = null
+                                deleting = tag.name
+                            },
+                        )
+                    }
                 }
+                state.empty?.let { EmptyTags(it) }
             }
-            state.empty?.let { EmptyTags(it) }
         }
     }
 
