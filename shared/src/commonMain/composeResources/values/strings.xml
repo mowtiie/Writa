@@ -114,6 +114,33 @@
     <string name="shortcut_places">Notes, Archive, Trash, Tags</string>
     <string name="shortcut_settings">Settings</string>
     <string name="shortcut_help">Show all shortcuts</string>
+    <string name="sync_card_local">On this computer only</string>
+    <string name="sync_card_local_summary">Connect a server to sync</string>
+    <string name="sync_card_local_short">Local</string>
+    <string name="sync_card_signed_out">Not signed in</string>
+    <string name="sync_card_signed_out_summary">Sign in to sync</string>
+    <string name="sync_card_signed_out_short">Signed out</string>
+    <string name="sync_card_syncing">Syncing…</string>
+    <string name="sync_card_syncing_short">Syncing</string>
+    <string name="sync_card_offline">Offline</string>
+    <string name="sync_card_offline_summary">Will sync when you're back online</string>
+    <plurals name="sync_card_offline_changes">
+        <item quantity="one">%1$d change will upload when you're back online</item>
+        <item quantity="other">%1$d changes will upload when you're back online</item>
+    </plurals>
+    <string name="sync_card_waiting">Waiting to upload</string>
+    <string name="sync_card_waiting_short">Waiting</string>
+    <plurals name="sync_card_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+    <string name="sync_card_problem">Couldn't sync</string>
+    <string name="sync_card_problem_summary">Writa will try again</string>
+    <string name="sync_card_problem_short">Error</string>
+    <string name="sync_card_synced">Synced</string>
+    <string name="sync_card_just_now">just now</string>
+    <string name="sync_card_minutes_ago">%1$d min ago</string>
+    <string name="sync_card_at">at %1$s</string>
     <string name="notes_pane_empty">Select a note to read or edit it</string>
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>
