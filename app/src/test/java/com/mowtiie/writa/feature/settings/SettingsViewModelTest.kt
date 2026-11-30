@@ -37,6 +37,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.io.Sink
+import kotlinx.io.Source
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.QueueDispatcher
 import org.junit.After
@@ -59,6 +61,7 @@ import java.net.URI
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.time.Instant as KotlinInstant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -446,15 +449,16 @@ class SettingsViewModelTest {
         var readFailure: IOException? = null
 
         override fun write(
-            out: OutputStream,
+            sink: Sink,
             notes: List<BackupNote>,
-            exportedAt: Instant,
+            exportedAt: KotlinInstant,
         ) {
             written = notes
-            out.write(1)
+            sink.writeByte(1)
+            sink.flush()
         }
 
-        override fun read(input: InputStream): List<BackupNote> = readFailure?.let { throw it } ?: toRead
+        override fun read(source: Source): List<BackupNote> = readFailure?.let { throw it } ?: toRead
     }
 
     private class FakeDocuments : DocumentOpener {

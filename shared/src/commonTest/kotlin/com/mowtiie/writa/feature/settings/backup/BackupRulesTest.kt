@@ -3,11 +3,11 @@ package com.mowtiie.writa.feature.settings.backup
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.cache.NewNote
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class BackupRulesTest {
     private fun raw(
@@ -102,7 +102,7 @@ class BackupRulesTest {
 
     @Test
     fun aNewerVersionIsRejectedWithItsNumber() {
-        val error = assertThrows(UnsupportedBackupVersionException::class.java) { interpret(raw(), version = 2) }
+        val error = assertFailsWith<UnsupportedBackupVersionException> { interpret(raw(), version = 2) }
 
         assertEquals(2, error.version)
         assertTrue(error.message.orEmpty().contains("newer"))
@@ -110,12 +110,12 @@ class BackupRulesTest {
 
     @Test
     fun aFileWithoutANotesArrayIsRejected() {
-        assertThrows(InvalidBackupException::class.java) { BackupRules.interpret(RawBackup(version = 1, notes = null)) }
+        assertFailsWith<InvalidBackupException> { BackupRules.interpret(RawBackup(version = 1, notes = null)) }
     }
 
     @Test
     fun aNewerVersionWinsOverAMissingNotesArray() {
-        assertThrows(UnsupportedBackupVersionException::class.java) {
+        assertFailsWith<UnsupportedBackupVersionException> {
             BackupRules.interpret(RawBackup(version = 9, notes = null))
         }
     }

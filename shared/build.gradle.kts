@@ -18,6 +18,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.serialization.json)
+            // The backup codec streams through kotlinx-io, whose Source and Sink are part of its API.
+            api(libs.kotlinx.io.core)
+            implementation(libs.kotlinx.serialization.json.io)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

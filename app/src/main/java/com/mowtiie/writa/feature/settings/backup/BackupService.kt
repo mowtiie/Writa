@@ -6,6 +6,9 @@ import com.mowtiie.writa.feature.notes.NoteRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.io.asSink
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Clock
@@ -13,6 +16,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.toKotlinInstant
 
 /**
  * Export and import of the notes as a plain-text backup file. Both work on the notes on this device: import adds
@@ -33,11 +37,14 @@ class BackupService
         /** Writes every note that is not in the trash, archived ones included. */
         suspend fun export(out: OutputStream) {
             val backup = exportable().map(BackupRules::toBackupNote)
-            withContext(ioDispatcher) { codec.write(out, backup, clock.instant()) }
+            withContext(
+                ioDispatcher,
+            ) { codec.write(out.asSink().buffered(), backup, clock.instant().toKotlinInstant()) }
         }
 
         /** The notes of a backup, for the user to confirm. Throws [InvalidBackupException] or [UnsupportedBackupVersionException]. */
-        suspend fun read(input: InputStream): List<BackupNote> = withContext(ioDispatcher) { codec.read(input) }
+        suspend fun read(input: InputStream): List<BackupNote> =
+            withContext(ioDispatcher) { codec.read(input.asSource().buffered()) }
 
         /**
          * Adds [backup] to the notes on this device, in its order above the existing ones. They are uploaded like any

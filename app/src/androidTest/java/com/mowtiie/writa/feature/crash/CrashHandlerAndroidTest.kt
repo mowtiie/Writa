@@ -39,7 +39,7 @@ class CrashHandlerAndroidTest {
         assertEquals(Thread.currentThread().name, info.threadName)
         assertEquals(context.packageName, info.packageName)
         assertEquals(BuildConfig.VERSION_NAME, info.versionName)
-        assertEquals(1L, info.versionCode)
+        assertEquals(BuildConfig.VERSION_CODE.toLong(), info.versionCode)
         assertEquals(Build.MODEL, info.model)
         assertEquals(Build.VERSION.SDK_INT, info.sdkInt)
     }
@@ -59,7 +59,7 @@ class CrashHandlerAndroidTest {
         val text = file.readText()
         assertTrue(passedOn)
         assertTrue(text.contains("Package: ${context.packageName}"))
-        assertTrue(text.contains("Version: ${BuildConfig.VERSION_NAME} (1)"))
+        assertTrue(text.contains("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"))
         assertTrue(text.contains("API ${Build.VERSION.SDK_INT}"))
         assertTrue(text.contains("java.lang.IllegalStateException"))
         assertFalse(text.contains("secret note text"))
