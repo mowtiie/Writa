@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -18,7 +19,10 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -64,6 +68,11 @@ class TagsTest {
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
+            screenshot("tags")
+            // A column of readable width in the middle of the window, not the window's whole width.
+            val row = onNodeWithText("home").getBoundsInRoot()
+            assertTrue("the row is ${row.width} wide", row.width <= 720.dp)
+            assertTrue("the row starts at ${row.left}", row.left > 300.dp)
 
             onNodeWithText("home").performClick()
 

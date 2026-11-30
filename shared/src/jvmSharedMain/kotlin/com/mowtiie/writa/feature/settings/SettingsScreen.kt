@@ -52,6 +52,7 @@ import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
+import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.batterySaverAvailable
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
@@ -250,89 +251,91 @@ fun SettingsScreen(
 
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = { TopBarTitle(stringResource(Res.string.settings_title)) },
-                navigationIcon = { DrawerButton(onOpenDrawer) },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            PreferenceGroup(
-                Res.string.settings_appearance,
-                listOfNotNull(
-                    Preference.Action(
-                        title = stringResource(Res.string.settings_theme),
-                        summary = stringResource(themeLabel(state.settings.theme)),
-                        onClick = { dialog = SettingsDialog.Theme },
+    ReadableColumn {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                TopAppBar(
+                    title = { TopBarTitle(stringResource(Res.string.settings_title)) },
+                    navigationIcon = { DrawerButton(onOpenDrawer) },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+            snackbarHost = { SnackbarHost(snackbarHost) },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+                PreferenceGroup(
+                    Res.string.settings_appearance,
+                    listOfNotNull(
+                        Preference.Action(
+                            title = stringResource(Res.string.settings_theme),
+                            summary = stringResource(themeLabel(state.settings.theme)),
+                            onClick = { dialog = SettingsDialog.Theme },
+                        ),
+                        Preference.Action(
+                            title = stringResource(Res.string.settings_contrast),
+                            summary = stringResource(contrastLabel(state.settings.contrast)),
+                            onClick = { dialog = SettingsDialog.Contrast },
+                        ),
+                        if (dynamicColorAvailable) {
+                            Preference.Toggle(
+                                title = stringResource(Res.string.settings_dynamic_color),
+                                summary = stringResource(Res.string.settings_dynamic_color_summary),
+                                checked = state.settings.dynamicColor,
+                                onCheckedChange = actions.onDynamicColorChange,
+                            )
+                        } else {
+                            null
+                        },
                     ),
-                    Preference.Action(
-                        title = stringResource(Res.string.settings_contrast),
-                        summary = stringResource(contrastLabel(state.settings.contrast)),
-                        onClick = { dialog = SettingsDialog.Contrast },
-                    ),
-                    if (dynamicColorAvailable) {
+                )
+                PreferenceGroup(
+                    Res.string.settings_notes,
+                    listOf(
                         Preference.Toggle(
-                            title = stringResource(Res.string.settings_dynamic_color),
-                            summary = stringResource(Res.string.settings_dynamic_color_summary),
-                            checked = state.settings.dynamicColor,
-                            onCheckedChange = actions.onDynamicColorChange,
-                        )
-                    } else {
-                        null
-                    },
-                ),
-            )
-            PreferenceGroup(
-                Res.string.settings_notes,
-                listOf(
-                    Preference.Toggle(
-                        title = stringResource(Res.string.settings_render_markdown),
-                        summary = stringResource(Res.string.settings_render_markdown_summary),
-                        checked = state.settings.renderMarkdown,
-                        onCheckedChange = actions.onRenderMarkdownChange,
+                            title = stringResource(Res.string.settings_render_markdown),
+                            summary = stringResource(Res.string.settings_render_markdown_summary),
+                            checked = state.settings.renderMarkdown,
+                            onCheckedChange = actions.onRenderMarkdownChange,
+                        ),
                     ),
-                ),
-            )
-            PreferenceGroup(
-                Res.string.settings_security,
-                listOf(
-                    Preference.Toggle(
-                        title = stringResource(Res.string.settings_screen_privacy),
-                        summary = stringResource(Res.string.settings_screen_privacy_summary),
-                        checked = state.settings.screenPrivacy,
-                        onCheckedChange = actions.onScreenPrivacyChange,
+                )
+                PreferenceGroup(
+                    Res.string.settings_security,
+                    listOf(
+                        Preference.Toggle(
+                            title = stringResource(Res.string.settings_screen_privacy),
+                            summary = stringResource(Res.string.settings_screen_privacy_summary),
+                            checked = state.settings.screenPrivacy,
+                            onCheckedChange = actions.onScreenPrivacyChange,
+                        ),
                     ),
-                ),
-            )
-            PreferenceGroup(
-                Res.string.settings_backup,
-                listOf(
-                    Preference.Action(
-                        title = stringResource(Res.string.settings_import),
-                        summary = stringResource(Res.string.settings_import_summary),
-                        onClick = actions.onImport,
+                )
+                PreferenceGroup(
+                    Res.string.settings_backup,
+                    listOf(
+                        Preference.Action(
+                            title = stringResource(Res.string.settings_import),
+                            summary = stringResource(Res.string.settings_import_summary),
+                            onClick = actions.onImport,
+                        ),
+                        Preference.Action(
+                            title = stringResource(Res.string.settings_export),
+                            summary = stringResource(Res.string.settings_export_summary),
+                            onClick = actions.onExport,
+                        ),
                     ),
-                    Preference.Action(
-                        title = stringResource(Res.string.settings_export),
-                        summary = stringResource(Res.string.settings_export_summary),
-                        onClick = actions.onExport,
-                    ),
-                ),
-            )
-            SyncSection(
-                state = state,
-                actions = actions,
-                onSignOut = { dialog = SettingsDialog.SignOut },
-                onChangeServer = { dialog = SettingsDialog.ChangeServer },
-            )
-            about(snackbarHost)
-            Spacer(Modifier.height(BottomSpace))
+                )
+                SyncSection(
+                    state = state,
+                    actions = actions,
+                    onSignOut = { dialog = SettingsDialog.SignOut },
+                    onChangeServer = { dialog = SettingsDialog.ChangeServer },
+                )
+                about(snackbarHost)
+                Spacer(Modifier.height(BottomSpace))
+            }
         }
     }
 
