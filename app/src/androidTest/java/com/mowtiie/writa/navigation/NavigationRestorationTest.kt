@@ -76,6 +76,7 @@ class NavigationRestorationTest {
         val tester = StateRestorationTester(rule)
         tester.setContent {
             WritaNavHost(
+                syncCard = { SyncCardState(null, onSync = {}) },
                 authState = AuthState.SignedIn,
                 notes = { navigation ->
                     Column {
@@ -106,6 +107,7 @@ class NavigationRestorationTest {
         val tester = StateRestorationTester(rule)
         tester.setContent {
             WritaNavHost(
+                syncCard = { SyncCardState(null, onSync = {}) },
                 authState = AuthState.SignedIn,
                 tags = { navigation ->
                     Column {
@@ -144,6 +146,7 @@ class NavigationRestorationTest {
         val tester = StateRestorationTester(rule)
         tester.setContent {
             WritaNavHost(
+                syncCard = { SyncCardState(null, onSync = {}) },
                 authState = AuthState.SignedIn,
                 notes = { navigation ->
                     Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }
