@@ -35,6 +35,15 @@ class MarkdownExtrasTest {
         }
 
     @Test
+    fun codeIsColouredByItsLanguageAndPlainWithoutOne() =
+        app {
+            openPreview("Snippets")
+            awaitText("fun total", substring = true)
+            awaitText("just text", substring = true)
+            screenshot("markdown-code")
+        }
+
+    @Test
     fun aWideTableInANarrowWindow() =
         app(width = 520) {
             openPreview("Trips")
@@ -67,8 +76,12 @@ class MarkdownExtrasTest {
         onNodeWithText("Preview").performClick()
     }
 
-    private fun ComposeUiTest.awaitText(text: String) =
-        waitUntil("\"$text\" shows", UI_TIMEOUT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.awaitText(
+        text: String,
+        substring: Boolean = false,
+    ) = waitUntil("\"$text\" shows", UI_TIMEOUT_MS) {
+        onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty()
+    }
 
     private fun app(
         width: Int = 1400,
@@ -81,6 +94,13 @@ class MarkdownExtrasTest {
                 "Budget",
                 "Monthly costs:\n\n| Item | Amount | Note |\n|---|---:|---|\n| Rent | 900 | due on the 1st |\n" +
                     "| Food | 300 | |\n\nAfter the table.\n\n```kotlin\nfun total(a: Int, b: Int) = a + b // sum\n```\n",
+                emptyList(),
+                pinned = false,
+            )
+            noteRepository.create(
+                "Snippets",
+                "Kotlin:\n\n```kotlin\n// Adds two numbers\nfun total(a: Int, b: Int): Int = a + b * 2 // \"sum\"\n" +
+                    "val name = \"Writa\"\n```\n\nNo language:\n\n```\njust text, if (not) code\n```\n",
                 emptyList(),
                 pinned = false,
             )
