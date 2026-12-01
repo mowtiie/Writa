@@ -47,6 +47,8 @@ kotlin {
             api(libs.compose.mp.resources)
             implementation(libs.jetbrains.markdown)
             implementation(libs.markdown.renderer.m3)
+            // Colouring in code blocks (by the fence's language).
+            implementation(libs.markdown.renderer.code)
             implementation(libs.kotlinx.serialization.json)
             // The backup codec streams through kotlinx-io, whose Source and Sink are part of its API.
             api(libs.kotlinx.io.core)
