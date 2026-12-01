@@ -27,6 +27,7 @@ enum class FormatAction {
     Indent,
     Outdent,
     Quote,
+    Table,
 }
 
 /**
@@ -144,6 +145,10 @@ object MarkdownFormatting {
 
             FormatAction.Outdent -> {
                 shiftList(text, start, end, inward = false)
+            }
+
+            FormatAction.Table -> {
+                table(text, end)
             }
 
             FormatAction.Quote -> {
@@ -481,6 +486,35 @@ object MarkdownFormatting {
         text: CharSequence,
         at: Int,
     ) = at > 0 && at + 1 < text.length && text[at - 1].isLetterOrDigit() && text[at + 1].isLetterOrDigit()
+
+    /** What [FormatAction.Table] inserts; its first header cell is selected, to type over. */
+    internal const val TABLE_FIRST_CELL = "Column 1"
+    private const val TABLE = "| $TABLE_FIRST_CELL | Column 2 |\n| --- | --- |\n|  |  |"
+
+    /**
+     * A starter table after the line [at] is on, set apart by blank lines (a table can't start inside a paragraph),
+     * with its first header cell selected to type over.
+     */
+    private fun table(
+        text: CharSequence,
+        at: Int,
+    ): TextEdit {
+        val position = lineEnd(text, at)
+        val before = text.subSequence(0, position)
+        val after = text.subSequence(position, text.length)
+        val gapBefore =
+            when {
+                before.isEmpty() || before.endsWith("\n\n") -> ""
+
+                before.endsWith("\n") -> "\n"
+
+                // An empty line the cursor is on, after a blank line, needs nothing.
+                else -> "\n\n"
+            }
+        val gapAfter = if (after.isEmpty() || after.startsWith("\n\n")) "" else "\n"
+        val cell = position + gapBefore.length + 2
+        return TextEdit(position, position, gapBefore + TABLE + gapAfter, cell, cell + TABLE_FIRST_CELL.length)
+    }
 
     private fun fence(
         text: CharSequence,

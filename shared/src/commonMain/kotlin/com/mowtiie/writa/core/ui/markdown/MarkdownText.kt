@@ -56,6 +56,7 @@ import org.jetbrains.compose.resources.stringResource
  *
  * - Links open only when [SafeLinks] allows them.
  * - Images are never loaded: no image module is included, and an image shows as its alt text.
+ * - Tables are drawn by [MarkdownTableBlock].
  * - Checkboxes call `onTaskToggle` with the offset of their `[` in the content, for [TaskLists.toggle]. Without it
  *   they are read-only.
  */
@@ -217,6 +218,8 @@ private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownCom
             val offset = model.node.startOffset
             TaskCheckbox(TaskLists.isChecked(model.content, offset), onTaskToggle?.let { toggle -> { toggle(offset) } })
         },
+        // Writa's own table: columns sized to their content, scrolling sideways, aligned as written.
+        table = { model -> MarkdownTableBlock(model.content, model.node) },
         // Only images the renderer lays out as blocks get here; the annotator handles the rest.
         image = { model ->
             val alt = model.node.resolveImageAlt(model.content)

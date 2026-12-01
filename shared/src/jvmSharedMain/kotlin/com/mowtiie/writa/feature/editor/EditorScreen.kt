@@ -141,6 +141,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_format_numbered_list
 import com.mowtiie.writa.shared.generated.resources.editor_format_outdent
 import com.mowtiie.writa.shared.generated.resources.editor_format_quote
 import com.mowtiie.writa.shared.generated.resources.editor_format_strikethrough
+import com.mowtiie.writa.shared.generated.resources.editor_format_table
 import com.mowtiie.writa.shared.generated.resources.editor_heading_level
 import com.mowtiie.writa.shared.generated.resources.editor_heading_none
 import com.mowtiie.writa.shared.generated.resources.editor_hint_content
@@ -192,6 +193,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_redo
 import com.mowtiie.writa.shared.generated.resources.ic_save
+import com.mowtiie.writa.shared.generated.resources.ic_table
 import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
@@ -1080,6 +1082,7 @@ internal enum class FormatButton(
     Quote(FormatAction.Quote, Res.drawable.ic_format_quote, Res.string.editor_format_quote, Group.Blocks),
     Code(FormatAction.Code, Res.drawable.ic_format_code, Res.string.editor_format_code, Group.Blocks),
     Link(FormatAction.Link, Res.drawable.ic_format_link, Res.string.editor_format_link, Group.Blocks),
+    Table(FormatAction.Table, Res.drawable.ic_table, Res.string.editor_format_table, Group.Blocks),
     ;
 
     /** Text styles; lists and their nesting; quotes, code and links. */

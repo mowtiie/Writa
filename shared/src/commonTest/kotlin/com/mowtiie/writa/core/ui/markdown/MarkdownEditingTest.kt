@@ -176,6 +176,17 @@ class MarkdownEditingTest {
     }
 
     @Test
+    fun aTableGoesAfterTheLineSetApartWithItsFirstCellSelected() {
+        val table = "| «Column 1» | Column 2 |\n| --- | --- |\n|  |  |"
+        assertEquals(table, format(FormatAction.Table, "|"))
+        assertEquals("Costs\n\n$table", format(FormatAction.Table, "Co|sts"))
+        // A line straight after a table would become a row of it.
+        assertEquals("Costs\n\n$table\n\nNext", format(FormatAction.Table, "Costs|\nNext"))
+        assertEquals("Costs\n\n$table\n\nNext", format(FormatAction.Table, "Costs|\n\nNext"))
+        assertEquals("Costs\n\n$table", format(FormatAction.Table, "Costs\n\n|"))
+    }
+
+    @Test
     fun linkPutsTheCursorWhereTheMissingPartIsTyped() {
         assertEquals("see [the docs](|)", format(FormatAction.Link, "see «the docs»"))
         assertEquals("see [|](https://example.com)", format(FormatAction.Link, "see «https://example.com»"))

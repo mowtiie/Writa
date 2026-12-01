@@ -588,6 +588,7 @@ internal fun DesktopFormatBar(
                     item(FormatButton.Quote),
                     item(FormatButton.Code, Shortcut.Code.keys),
                     item(FormatButton.Link, Shortcut.Link.keys),
+                    item(FormatButton.Table),
                 ),
             ),
         )
@@ -872,6 +873,9 @@ internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuIte
                 FormatButton.Quote.icon,
                 checked = FormatAction.Quote in active,
             ) { content.format(FormatAction.Quote) },
+            TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon) {
+                content.format(FormatAction.Table)
+            },
         ),
     )
 }

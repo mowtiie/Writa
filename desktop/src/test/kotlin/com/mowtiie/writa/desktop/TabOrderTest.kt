@@ -57,7 +57,7 @@ class TabOrderTest {
             window().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Tab) } }
             waitForIdle()
 
-            onNodeWithContentDescription("Link").assertIsFocused() // the format bar's last button
+            onNodeWithContentDescription("Table").assertIsFocused() // the format bar's last button
         }
 
     @Test
