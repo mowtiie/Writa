@@ -1,9 +1,13 @@
 package com.mowtiie.writa.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -12,14 +16,23 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_drop_down
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -41,6 +54,19 @@ sealed interface Preference {
         val summary: String?,
         val checked: Boolean,
         val onCheckedChange: (Boolean) -> Unit,
+        val icon: DrawableResource? = null,
+    ) : Preference
+
+    /**
+     * One of a few [options] (the theme): the chosen one shown at the row's end with a ▾, and the row opens a menu of
+     * them beside it, the chosen one ticked. No dialog for a choice of three.
+     */
+    data class Choice(
+        val title: String,
+        val options: List<String>,
+        val selected: Int,
+        val onSelect: (Int) -> Unit,
+        val icon: DrawableResource? = null,
     ) : Preference
 }
 
@@ -64,6 +90,7 @@ fun PreferenceGroup(
                 when (item) {
                     is Preference.Action -> ActionItem(item, shapes)
                     is Preference.Toggle -> ToggleItem(item, shapes)
+                    is Preference.Choice -> ChoiceItem(item, shapes)
                 }
             }
         }
@@ -125,12 +152,58 @@ private fun ToggleItem(
         onClick = { item.onCheckedChange(!item.checked) },
         shapes = shapes,
         colors = groupColors(),
+        leadingContent = item.icon?.let { { Icon(painterResource(it), contentDescription = null) } },
         supportingContent = item.summary?.let { { Text(it) } },
         trailingContent = { Switch(checked = item.checked, onCheckedChange = null) },
         modifier =
             Modifier.semantics {
                 role = Role.Switch
                 toggleableState = ToggleableState(item.checked)
+            },
+    ) { Text(item.title) }
+}
+
+/**
+ * A choice row. Its menu opens at the row's end, under the chosen option; it is read out as a drop-down list whose
+ * state is the chosen option. Whether it is open survives the screen being restored.
+ */
+@Composable
+private fun ChoiceItem(
+    item: Preference.Choice,
+    shapes: ListItemShapes,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val current = item.options.getOrNull(item.selected).orEmpty()
+    SegmentedListItem(
+        onClick = { open = true },
+        shapes = shapes,
+        colors = groupColors(),
+        leadingContent = item.icon?.let { { Icon(painterResource(it), contentDescription = null) } },
+        trailingContent = {
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(current, style = MaterialTheme.typography.labelLarge)
+                    Icon(painterResource(Res.drawable.ic_arrow_drop_down), contentDescription = null)
+                }
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    item.options.forEachIndexed { index, option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            leadingIcon = menuItemTick(index == item.selected),
+                            onClick = {
+                                open = false
+                                item.onSelect(index)
+                            },
+                            modifier = Modifier.semantics { selected = index == item.selected },
+                        )
+                    }
+                }
+            }
+        },
+        modifier =
+            Modifier.semantics {
+                role = Role.DropdownList
+                stateDescription = current
             },
     ) { Text(item.title) }
 }

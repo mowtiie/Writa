@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import com.mowtiie.writa.navigation.NavigationStyle
 import com.mowtiie.writa.navigation.WritaNavHost
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
@@ -90,6 +92,10 @@ fun main() {
             title = windowTitle.text(stringResource(Res.string.app_name)),
             state = state,
         ) {
+            // Screen privacy: the window kept out of screenshots and recordings while the setting is on.
+            val screenPrivacy by remember { container.settingsStore.settings.map { it.screenPrivacy } }
+                .collectAsState(initial = false)
+            LaunchedEffect(screenPrivacy) { ScreenPrivacy.apply(window, screenPrivacy) }
             // Each time the window comes to the front, the notes are brought up to date.
             val focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(focused) { if (focused) container.desktopSync.onWindowFocused() }
