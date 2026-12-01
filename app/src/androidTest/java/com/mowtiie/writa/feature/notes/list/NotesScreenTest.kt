@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -105,6 +106,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import com.mowtiie.writa.shared.generated.resources.notes_trashed
 import com.mowtiie.writa.shared.generated.resources.notes_undo
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out
+import com.mowtiie.writa.shared.generated.resources.settings_sync_now
 import com.mowtiie.writa.shared.generated.resources.tag_filter_clear
 import com.mowtiie.writa.shared.generated.resources.tag_filter_match_all
 import com.mowtiie.writa.shared.generated.resources.tags_dialog_done
@@ -564,9 +566,10 @@ class NotesScreenTest {
     }
 
     @Test
-    fun withoutAnAccountPullingDownDoesNotRefresh() {
+    fun withoutAnAccountThereIsNoSyncButtonAndPullingDownDoesNothing() {
         show(stateWith(note(1), note(2)) { it.copy(isSyncing = false) })
 
+        rule.onAllNodesWithContentDescription(text(Res.string.settings_sync_now)).assertCountEquals(0)
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.85f) }
         rule.waitForIdle()
 
@@ -574,13 +577,28 @@ class NotesScreenTest {
     }
 
     @Test
-    fun pullingTheListDownRefreshes() {
+    fun withAnAccountTheSyncButtonSyncsAndPullingDownNoLongerDoes() {
         show(stateWith(note(1), note(2)))
 
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.85f) }
         rule.waitForIdle()
+        assertTrue(calls.none { it == "refresh" })
 
+        rule.onNodeWithContentDescription(text(Res.string.settings_sync_now)).performClick()
         assertTrue(calls.contains("refresh"))
+    }
+
+    @Test
+    fun newNoteShowsItsLabelAtTheTopAndShrinksToItsIconScrollingDown() {
+        show(stateWith(*(1L..30L).map { note(it) }.toTypedArray()))
+        val label = text(Res.string.notes_add_note)
+        rule.onNodeWithText(label).assertIsDisplayed()
+
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(25)
+        rule.waitForIdle()
+
+        rule.onAllNodesWithText(label).assertCountEquals(0)
+        rule.onNodeWithContentDescription(label).assertIsDisplayed() // still said
     }
 
     /** Drags a note a short way towards its start, slowly, so it stops open instead of going all the way. */

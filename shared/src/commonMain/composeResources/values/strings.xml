@@ -75,7 +75,7 @@
     <string name="notes_menu_search">Search</string>
     <string name="notes_menu_more">More options</string>
     <string name="notes_menu_sort">Sort</string>
-    <string name="notes_add_note">Add note</string>
+    <string name="notes_add_note">New note</string>
     <string name="notes_sort_title">Sort by</string>
     <string name="notes_sort_newest">Newest first</string>
     <string name="notes_sort_oldest">Oldest first</string>
