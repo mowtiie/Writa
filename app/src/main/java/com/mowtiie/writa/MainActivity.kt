@@ -3,6 +3,9 @@ package com.mowtiie.writa
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyboardShortcutGroup
+import android.view.KeyboardShortcutInfo
+import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -19,11 +22,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mowtiie.writa.core.di.LocalAppContainer
+import com.mowtiie.writa.core.ui.AndroidShortcutKeys
 import com.mowtiie.writa.core.ui.applyScreenPrivacy
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.rememberBatterySaver
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.crash.CrashReportHost
+import com.mowtiie.writa.feature.editor.ShortcutGroup
+import com.mowtiie.writa.feature.editor.formattingShortcutGroups
 import com.mowtiie.writa.navigation.WritaNavHost
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
@@ -38,8 +44,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // The note's formatting keys, named, for Android's keyboard shortcuts screen; loaded once the activity starts.
+    private var shortcutGroups: List<ShortcutGroup> = emptyList()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch { shortcutGroups = formattingShortcutGroups() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         applyScreenPrivacyWhileResumed()
         setContent {
@@ -73,6 +83,22 @@ class MainActivity : ComponentActivity() {
                     .map { it.screenPrivacy }
                     .collect { applyScreenPrivacy(window, it) }
             }
+        }
+    }
+
+    /** Lists the formatting keys (a hardware keyboard's) on Android's keyboard shortcuts screen (Meta+/). */
+    override fun onProvideKeyboardShortcuts(
+        data: MutableList<KeyboardShortcutGroup>,
+        menu: Menu?,
+        deviceId: Int,
+    ) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        for (group in shortcutGroups) {
+            val items =
+                group.shortcuts.mapNotNull { (name, shortcut) ->
+                    AndroidShortcutKeys.of(shortcut)?.let { KeyboardShortcutInfo(name, it.keyCode, it.modifiers) }
+                }
+            data += KeyboardShortcutGroup(group.title, items)
         }
     }
 }

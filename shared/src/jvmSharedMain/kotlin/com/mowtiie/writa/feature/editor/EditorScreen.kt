@@ -1384,7 +1384,7 @@ internal fun ToolbarDivider() {
 }
 
 /** The formatting the keyboard reaches, besides the text styles. */
-private val FormatKeys =
+internal val FormatKeys =
     listOf(
         Shortcut.Bold to FormatAction.Bold,
         Shortcut.Italic to FormatAction.Italic,
