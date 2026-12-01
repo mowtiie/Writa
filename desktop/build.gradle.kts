@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -72,6 +73,9 @@ sourceSets {
 compose.desktop {
     application {
         mainClass = "com.mowtiie.writa.desktop.MainKt"
+        // Turns the Java Access Bridge on for this app, as jabswitch would for every Java app (the bundled runtime has
+        // no jabswitch), so NVDA and JAWS can read the window. Narrator doesn't speak to the bridge.
+        jvmArgs += "-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge"
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "Writa"
@@ -80,8 +84,7 @@ compose.desktop {
             vendor = "Mowtiie"
             copyright = "Copyright 2026 Mowtiie. Licensed under the GNU GPL v3."
             // Besides the plugin's defaults (java.base, java.desktop, java.logging, jdk.crypto.ec for TLS to
-            // Supabase): what suggestRuntimeModules finds, and the Java Access Bridge, so screen readers (NVDA,
-            // Narrator) can read the window.
+            // Supabase): what suggestRuntimeModules finds, and the Java Access Bridge (see jvmArgs above).
             modules("java.instrument", "jdk.unsupported", "jdk.accessibility")
             windows {
                 // Drawn from icons/*.svg by generateIcons, as are the window's sizes in the resources.
@@ -131,4 +134,39 @@ tasks.register<JavaExec>("generateIcons") {
             .file("icons/writa.ico")
             .asFile.absolutePath,
     )
+}
+
+/** The release's name, as the APK's: writa-v3.0 for 3.0.0, writa-v3.0.1 for a patch. */
+val releaseName = "writa-v" + desktopVersion.removeSuffix(".0")
+
+// The files to publish: the installer named as the APK is, and its SHA-256 in sha256sum's format. Signing them with
+// GPG stays a step on the publisher's computer (docs/VERIFY.md shows how they are checked).
+val releaseMsi by tasks.registering(Copy::class) {
+    group = "distribution"
+    description = "Writes $releaseName.msi and its SHA-256 to build/release."
+    dependsOn("packageMsi")
+    val out = layout.buildDirectory.dir("release")
+    from(layout.buildDirectory.file("compose/binaries/main/msi/Writa-$desktopVersion.msi"))
+    rename { "$releaseName.msi" }
+    into(out)
+    val name = releaseName
+    doLast {
+        val msi = out.get().file("$name.msi").asFile
+        val digest = MessageDigest.getInstance("SHA-256")
+        msi.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        out
+            .get()
+            .file("$name.msi.sha256")
+            .asFile
+            .writeText("$hex  $name.msi\n")
+        logger.lifecycle("Wrote ${msi.path}\nSHA-256 $hex\nSign it: gpg --armor --detach-sign $name.msi")
+    }
 }

@@ -4,7 +4,7 @@ Writa keeps your notes in your own Supabase project. Setting one up takes a few 
 
 ## Requirements
 
-* Android 10 (API 29) or later.
+* Android 10 (API 29) or later, or Windows 10 or 11 (64-bit) for the [desktop app](DESKTOP.md).
 * A Supabase project reachable over **HTTPS**: a free [Supabase Cloud](https://supabase.com) project or your own self-hosted instance.
 
 ## Steps

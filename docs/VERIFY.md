@@ -1,6 +1,6 @@
 # Verifying a release
 
-Only install Writa APKs that pass these checks. They confirm the file is a genuine, unmodified build.
+Only install Writa releases that pass these checks. They confirm the file is a genuine, unmodified build.
 
 ## APK signature
 
@@ -31,14 +31,28 @@ gpg --import PGP_PUBLIC_KEY.asc
 9EA2 8F46 7802 5092 7643 1B69 42B5 FA42 AA63 90E1
 ```
 
-Then verify the download:
+Then verify the download (the `.msi` for Windows):
 
 ```
 gpg --verify writa-vX.X.apk.asc writa-vX.X.apk
+gpg --verify writa-vX.X.msi.asc writa-vX.X.msi
 ```
+
+On Windows, GPG comes with [Gpg4win](https://www.gpg4win.org); run the same commands in PowerShell.
 
 A valid signature looks like:
 
 ```
 Good signature from "Mowtiie <mowtiie.dev@gmail.com>"
 ```
+
+## Windows installer
+
+The `.msi` isn't signed with a code-signing certificate, so Windows can't vouch for it: the PGP signature above is the check that it came from me. Each release also lists its SHA-256 in `writa-vX.X.msi.sha256`. To check that the download arrived intact, compare it in PowerShell:
+
+```
+Get-FileHash writa-vX.X.msi -Algorithm SHA256
+Get-Content writa-vX.X.msi.sha256
+```
+
+The two hashes must be the same (PowerShell prints its hash in capitals).
