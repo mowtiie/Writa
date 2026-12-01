@@ -20,7 +20,6 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import com.mowtiie.writa.core.ui.WindowTitle
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.allPluralStringResources
 import com.mowtiie.writa.shared.generated.resources.allStringResources
@@ -38,14 +37,11 @@ import javax.imageio.ImageIO
  * offscreen test does not.
  */
 @Composable
-internal fun TestWindowContent(
-    container: DesktopContainer,
-    windowTitle: WindowTitle = remember { WindowTitle() },
-) {
+internal fun TestWindowContent(container: DesktopContainer) {
     val owner = remember { TestOwner() }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
-        WritaWindowContent(container, windowTitle = windowTitle)
+        WritaWindowContent(container)
     }
 }
 
@@ -62,9 +58,8 @@ internal fun runApp(
     dir: File,
     width: Int,
     seed: suspend DesktopContainer.() -> Unit = {},
-    windowTitle: WindowTitle = WindowTitle(),
     checks: ComposeUiTest.() -> Unit,
-) = runAppWith(dir, width, seed, windowTitle) { checks() }
+) = runAppWith(dir, width, seed) { checks() }
 
 /** [runApp], with the app's [DesktopContainer] at hand in [checks], to wait for what it stores. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
@@ -72,7 +67,6 @@ internal fun runAppWith(
     dir: File,
     width: Int,
     seed: suspend DesktopContainer.() -> Unit = {},
-    windowTitle: WindowTitle = WindowTitle(),
     checks: ComposeUiTest.(DesktopContainer) -> Unit,
 ) {
     Dispatchers.setMain(Dispatchers.Unconfined)
@@ -83,7 +77,7 @@ internal fun runAppWith(
             container.seed()
         }
         runDesktopComposeUiTest(width = width, height = 800) {
-            setContent { TestWindowContent(container, windowTitle) }
+            setContent { TestWindowContent(container) }
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Notes").fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()
             checks(container)
