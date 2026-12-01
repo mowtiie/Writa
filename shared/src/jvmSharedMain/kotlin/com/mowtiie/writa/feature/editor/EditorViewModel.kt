@@ -187,6 +187,29 @@ class EditorViewModel(
 
     fun onMessageShown() = _state.update { it.copy(message = null) }
 
+    /** A `[[Title]]` link in the formatted note: opens the note it means, or asks to create one when none is. */
+    fun onNoteLink(title: String) {
+        viewModelScope.launch {
+            val note = repository.findByTitle(title)
+            when {
+                note == null -> _state.update { it.copy(missingLink = title.trim()) }
+                note.id != noteId -> _events.send(EditorEvent.OpenNote(note.id))
+            }
+        }
+    }
+
+    /** Creates the note the followed link names, empty but for its title, and opens it. */
+    fun onCreateLinkedNote() {
+        val title = _state.value.missingLink ?: return
+        _state.update { it.copy(missingLink = null) }
+        viewModelScope.launch {
+            val note = repository.create(title, null, emptyList(), pinned = false)
+            _events.send(EditorEvent.OpenNote(note.id))
+        }
+    }
+
+    fun onMissingLinkDismissed() = _state.update { it.copy(missingLink = null) }
+
     private fun save(archived: Boolean) {
         val current = _state.value
         if (current.isSaving) return

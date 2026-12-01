@@ -36,6 +36,7 @@ import com.mowtiie.writa.core.ui.PaneHint
 import com.mowtiie.writa.core.ui.TwoPaneMinWidth
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.EditorViewModel
+import com.mowtiie.writa.feature.editor.LocalNoteOpener
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.notes.ui.LocalOpenNote
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -161,6 +162,7 @@ internal fun ListWithEditor(
         detail = {
             if (noteId != null) {
                 EditorPane(
+                    onOpenNote = { show(it, null) },
                     noteId = noteId,
                     tag = openTag,
                     session = session,
@@ -185,6 +187,8 @@ internal fun ListWithEditor(
 /** One opening of a note: its editor and ViewModel live as long as this [session], then are cleared. */
 @Composable
 private fun EditorPane(
+    /** A linked note, opened in this one's place (after asking about unsaved changes). */
+    onOpenNote: (Long) -> Unit,
     noteId: Long,
     tag: String?,
     session: Int,
@@ -201,12 +205,14 @@ private fun EditorPane(
                 val args = mapOf(EditorRoute.NOTE_ID_KEY to noteId, EditorRoute.TAG_KEY to tag)
                 EditorViewModel(SavedStateHandle(args), repository, keepOpenOnSave = true)
             }
-        EditorDestination(
-            onClose = onClose,
-            viewModel = viewModel,
-            closeRequests = closeRequests,
-            onCloseCancelled = onCloseCancelled,
-        )
+        CompositionLocalProvider(LocalNoteOpener provides onOpenNote) {
+            EditorDestination(
+                onClose = onClose,
+                viewModel = viewModel,
+                closeRequests = closeRequests,
+                onCloseCancelled = onCloseCancelled,
+            )
+        }
     }
 }
 

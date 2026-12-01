@@ -63,9 +63,10 @@ object MarkdownPlain {
     /** The start of [content] without syntax, for a short preview. Lines are trimmed and blank lines dropped. */
     fun snippet(content: String): String = strip(content.take(SNIPPET_SOURCE_CHARS))
 
-    /** [content] without Markdown syntax. Lines are trimmed and blank lines dropped. */
-    fun strip(content: String): String {
-        if (content.isBlank()) return ""
+    /** [content] without Markdown syntax, `[[Title]]` links as their titles. Lines are trimmed and blank lines dropped. */
+    fun strip(markdown: String): String {
+        if (markdown.isBlank()) return ""
+        val content = NoteLinks.plain(markdown)
         val root = parseMarkdown(content)
         val out = StringBuilder(content.length)
         append(root, content, out)

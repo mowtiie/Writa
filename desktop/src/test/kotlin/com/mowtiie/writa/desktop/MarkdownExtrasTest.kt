@@ -1,15 +1,24 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextLayoutResult
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -42,6 +51,57 @@ class MarkdownExtrasTest {
             awaitText("just text", substring = true)
             screenshot("markdown-code")
         }
+
+    @Test
+    fun aNoteLinkShowsAsALink() =
+        app {
+            openPreview("Plans")
+            awaitText("Packing list", substring = true)
+            screenshot("markdown-note-link")
+            // Only the code keeps its brackets; the note card shows the titles too.
+            assertEquals(1, onAllNodesWithText("[[", substring = true).fetchSemanticsNodes().size)
+            awaitText("First see Packing list, then Somewhere new.", substring = true)
+        }
+
+    @Test
+    fun aClickOnALinkOpensTheNoteAndOneToNoNoteOffersToCreateIt() =
+        app {
+            openPreview("Plans")
+            awaitText("Packing list", substring = true)
+
+            clickWords("Packing list")
+            waitUntil("the linked note opens", UI_TIMEOUT_MS) { titleIs("Packing list") }
+
+            openPreview("Plans")
+            awaitText("Somewhere new", substring = true)
+            clickWords("Somewhere new")
+            awaitText("No note called \u201cSomewhere new\u201d")
+            screenshot("markdown-note-link-missing")
+            onNodeWithText("Create").performClick()
+
+            waitUntil("the new note opens", UI_TIMEOUT_MS) { titleIs("Somewhere new") }
+        }
+
+    /** Clicks [words] where they are drawn in the formatted note's paragraph (a link is no node of its own). */
+    private fun ComposeUiTest.clickWords(words: String) {
+        // The formatted paragraph, not the note's card: its links keep their invisible markers.
+        val paragraph = onNode(hasText("​$words", substring = true))
+        val layouts = mutableListOf<TextLayoutResult>()
+        paragraph
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(layouts)
+        val layout = layouts.first()
+        val at = layout.layoutInput.text.indexOf(words) + 1
+        val box = layout.getBoundingBox(at)
+        paragraph.performMouseInput { click(box.center) }
+    }
+
+    private fun ComposeUiTest.titleIs(title: String): Boolean =
+        onAllNodesWithContentDescription("Title")
+            .fetchSemanticsNodes()
+            .any { title == it.config.getOrElseNullable(SemanticsProperties.EditableText) { null }?.text }
 
     @Test
     fun aWideTableInANarrowWindow() =
@@ -97,6 +157,13 @@ class MarkdownExtrasTest {
                 emptyList(),
                 pinned = false,
             )
+            noteRepository.create(
+                "Plans",
+                "First see [[Packing list]], then [[Somewhere new]].\n\n- [ ] book\n\n`[[in code]]` stays.\n",
+                emptyList(),
+                pinned = false,
+            )
+            noteRepository.create("Packing list", "- Passport", emptyList(), pinned = false)
             noteRepository.create(
                 "Snippets",
                 "Kotlin:\n\n```kotlin\n// Adds two numbers\nfun total(a: Int, b: Int): Int = a + b * 2 // \"sum\"\n" +

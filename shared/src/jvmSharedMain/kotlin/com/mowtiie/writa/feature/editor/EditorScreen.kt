@@ -111,6 +111,7 @@ import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
+import com.mowtiie.writa.core.ui.markdown.LocalNoteLinkClick
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
@@ -147,6 +148,9 @@ import com.mowtiie.writa.shared.generated.resources.editor_heading_none
 import com.mowtiie.writa.shared.generated.resources.editor_hint_content
 import com.mowtiie.writa.shared.generated.resources.editor_hint_title
 import com.mowtiie.writa.shared.generated.resources.editor_keep_editing
+import com.mowtiie.writa.shared.generated.resources.editor_link_create
+import com.mowtiie.writa.shared.generated.resources.editor_link_missing_message
+import com.mowtiie.writa.shared.generated.resources.editor_link_missing_title
 import com.mowtiie.writa.shared.generated.resources.editor_loading
 import com.mowtiie.writa.shared.generated.resources.editor_menu_archive
 import com.mowtiie.writa.shared.generated.resources.editor_menu_delete
@@ -234,7 +238,16 @@ class EditorActions(
     val onClose: () -> Unit = {},
     /** The user chose to keep editing after being asked to close (see [EditorScreen]'s `closeRequests`). */
     val onCloseCancelled: () -> Unit = {},
+    /** A `[[Title]]` link was clicked in the formatted note. */
+    val onNoteLink: (String) -> Unit = {},
+    val onCreateLinkedNote: () -> Unit = {},
+    val onMissingLinkDismissed: () -> Unit = {},
+    /** Opens another note (one a link led to): over this one on the phone, in its place on the desktop. */
+    val onOpenNote: (Long) -> Unit = {},
 )
+
+/** How the editor opens another note a link leads to; provided by whatever hosts the editor. */
+val LocalNoteOpener = staticCompositionLocalOf<(Long) -> Unit> { {} }
 
 @Composable
 fun EditorDestination(
@@ -249,8 +262,9 @@ fun EditorDestination(
     onCloseCancelled: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val openNote = LocalNoteOpener.current
     val actions =
-        remember(viewModel, onClose, onCloseCancelled) {
+        remember(viewModel, onClose, onCloseCancelled, openNote) {
             EditorActions(
                 onTitleChange = viewModel::onTitleChange,
                 onContentChange = viewModel::onContentChange,
@@ -268,9 +282,16 @@ fun EditorDestination(
                 onMessageShown = viewModel::onMessageShown,
                 onClose = onClose,
                 onCloseCancelled = onCloseCancelled,
+                onNoteLink = viewModel::onNoteLink,
+                onCreateLinkedNote = viewModel::onCreateLinkedNote,
+                onMissingLinkDismissed = viewModel::onMissingLinkDismissed,
+                onOpenNote = openNote,
             )
         }
-    EditorScreen(state, actions, viewModel.events, closeRequests)
+    // `[[Title]]` links in the formatted note go to the view model, which finds the note.
+    CompositionLocalProvider(LocalNoteLinkClick provides actions.onNoteLink) {
+        EditorScreen(state, actions, viewModel.events, closeRequests)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -288,8 +309,10 @@ fun EditorScreen(
     CollectEvents(events) { event ->
         when (event) {
             EditorEvent.Close -> actions.onClose()
+            is EditorEvent.OpenNote -> actions.onOpenNote(event.id)
         }
     }
+    state.missingLink?.let { title -> MissingNoteDialog(title, actions) }
 
     val snackbarHost = remember { SnackbarHostState() }
     val message = state.message?.let { messageText(it) }
@@ -1221,7 +1244,28 @@ private fun pinToggleLabel(pinned: Boolean) = if (pinned) Res.string.editor_menu
 private fun archiveToggleLabel(archived: Boolean) =
     if (archived) Res.string.editor_menu_unarchive else Res.string.editor_menu_archive
 
-/** An item of the editor's ⋮ menu, its icon at the end. */
+/** A link was followed to a note that doesn't exist: offers to create it, then opens it. */
+@Composable
+private fun MissingNoteDialog(
+    title: String,
+    actions: EditorActions,
+) {
+    AlertDialog(
+        onDismissRequest = actions.onMissingLinkDismissed,
+        title = { Text(stringResource(Res.string.editor_link_missing_title, title)) },
+        text = { DialogContent { Text(stringResource(Res.string.editor_link_missing_message)) } },
+        confirmButton = {
+            TextButton(onClick = actions.onCreateLinkedNote) { Text(stringResource(Res.string.editor_link_create)) }
+        },
+        dismissButton = {
+            TextButton(onClick = actions.onMissingLinkDismissed) {
+                Text(stringResource(Res.string.notes_confirm_cancel))
+            }
+        },
+    )
+}
+
+/** An item of the editor's ⋮ menu, its icon in front. */
 @Composable
 private fun MenuItem(
     label: String,

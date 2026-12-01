@@ -442,6 +442,9 @@
     <string name="editor_format_code">Code</string>
     <string name="editor_format_link">Link</string>
     <string name="editor_format_table">Table</string>
+    <string name="editor_link_missing_title">No note called “%1$s”</string>
+    <string name="editor_link_missing_message">Create it, and open it?</string>
+    <string name="editor_link_create">Create</string>
     <string name="editor_format_more">More formatting</string>
     <string name="editor_format_bar">Formatting</string>
     <string name="editor_text_style">Text style</string>
