@@ -17,8 +17,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 
 /**
- * Continues or ends a list, or adds a table row ([TableEditing.afterNewline]), when a single line break is typed. Pastes
- * and other edits pass through untouched.
+ * Continues or ends a list, or adds a table row ([TableEditing.afterNewline]), when a single line break is typed; a
+ * spreadsheet's cells pasted become a table ([TableTransfer.pasted]). Other edits pass through untouched.
  */
 object ListContinuationInput : InputTransformation {
     // `changes` is still experimental; it is the only way to tell a typed line break from a paste or a replacement.
@@ -26,6 +26,10 @@ object ListContinuationInput : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         if (changes.changeCount != 1) return
         val inserted = changes.getRange(0)
+        if (inserted.length > 1) {
+            TableTransfer.pasted(asCharSequence(), inserted.start until inserted.end)?.let { apply(it) }
+            return
+        }
         if (changes.getOriginalRange(0).length != 0 || inserted.length != 1) return
         if (!selection.collapsed || selection.start != inserted.end) return
         val text = asCharSequence()

@@ -184,6 +184,34 @@ class TableEditorTest {
             waitUntil("deleted", UI_TIMEOUT_MS) { !content().contains("Food") || !content().contains("Rent") }
         }
 
+    @Test
+    fun pastingASpreadsheetsCellsMakesATable() =
+        app {
+            openNote()
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(content().length))
+            text.performTextInput("City\tCountry\r\nLisbon\tPortugal\r\n")
+
+            waitUntil("a table", UI_TIMEOUT_MS) {
+                content().endsWith("End.\n\n| City   | Country  |\n| ------ | -------- |\n| Lisbon | Portugal |")
+            }
+        }
+
+    @Test
+    fun theTablesMenuOffersCopyAsCsv() =
+        app {
+            openNote()
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(content().indexOf("Food")))
+            text.performMouseInput { rightClick(Offset(20f, 120f)) }
+            awaitText("Cut")
+            onNodeWithText("Table").performClick()
+            // Not clicked: it would replace what's on this computer's clipboard.
+            awaitText("Copy as CSV")
+        }
+
     private fun ComposeUiTest.selected(): String {
         val node = onNodeWithContentDescription("Content").fetchSemanticsNode().config
         val range = node[SemanticsProperties.TextSelectionRange]

@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +59,9 @@ import com.mowtiie.writa.core.ui.withFullWidth
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_keep_editing
 import com.mowtiie.writa.shared.generated.resources.ic_add
+import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_close
+import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_more_horiz
 import com.mowtiie.writa.shared.generated.resources.table_add_column
@@ -69,6 +72,8 @@ import com.mowtiie.writa.shared.generated.resources.table_align_start
 import com.mowtiie.writa.shared.generated.resources.table_cancel
 import com.mowtiie.writa.shared.generated.resources.table_cell
 import com.mowtiie.writa.shared.generated.resources.table_column_menu
+import com.mowtiie.writa.shared.generated.resources.table_copied_csv
+import com.mowtiie.writa.shared.generated.resources.table_copy_csv
 import com.mowtiie.writa.shared.generated.resources.table_delete_column
 import com.mowtiie.writa.shared.generated.resources.table_delete_row
 import com.mowtiie.writa.shared.generated.resources.table_discard
@@ -85,6 +90,7 @@ import com.mowtiie.writa.shared.generated.resources.table_move_left
 import com.mowtiie.writa.shared.generated.resources.table_move_right
 import com.mowtiie.writa.shared.generated.resources.table_move_up
 import com.mowtiie.writa.shared.generated.resources.table_row_menu
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -105,6 +111,7 @@ internal fun TableEditorDialog(
     initial: TableDocument,
     onDone: (TableDocument) -> Unit,
     onCancel: () -> Unit,
+    onCopy: ((TableDocument) -> Unit)? = null,
 ) {
     var table by remember(initial) { mutableStateOf(initial) }
     var asking by remember { mutableStateOf(false) }
@@ -139,6 +146,27 @@ internal fun TableEditorDialog(
                         stringResource(Res.string.table_editor_title),
                         Modifier.weight(1f).padding(start = 8.dp),
                     )
+                    if (onCopy != null) {
+                        // A tick for a moment says it's copied.
+                        var copied by remember { mutableStateOf(false) }
+                        LaunchedEffect(copied) {
+                            if (copied) {
+                                delay(2000)
+                                copied = false
+                            }
+                        }
+                        val copyLabel =
+                            stringResource(if (copied) Res.string.table_copied_csv else Res.string.table_copy_csv)
+                        TooltipIconButton(label = copyLabel, onClick = {
+                            onCopy(table)
+                            copied = true
+                        }) {
+                            Icon(
+                                painterResource(if (copied) Res.drawable.ic_check else Res.drawable.ic_copy),
+                                contentDescription = copyLabel,
+                            )
+                        }
+                    }
                     Button(onClick = { onDone(table) }, modifier = Modifier.padding(end = 8.dp)) {
                         Text(stringResource(Res.string.table_done))
                     }
