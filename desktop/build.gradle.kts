@@ -76,6 +76,8 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             packageName = "Writa"
             packageVersion = desktopVersion
+            // Drawn from icons/*.svg by generateIcons, as are the window's sizes in the resources.
+            windows.iconFile.set(layout.projectDirectory.file("icons/writa.ico"))
         }
     }
 }
@@ -89,6 +91,26 @@ tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
         layout.buildDirectory
             .dir("run-data")
             .get()
+            .asFile.absolutePath,
+    )
+}
+
+// Draws the icons from icons/*.svg: the window's sizes into the resources and writa.ico for the installer. Run it
+// after changing the artwork, and commit what it writes.
+tasks.register<JavaExec>("generateIcons") {
+    group = "build"
+    description = "Draws the desktop icons from icons/*.svg."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.mowtiie.writa.desktop.IconExportKt"
+    args(
+        layout.projectDirectory
+            .dir("icons")
+            .asFile.absolutePath,
+        layout.projectDirectory
+            .dir("src/main/resources")
+            .asFile.absolutePath,
+        layout.projectDirectory
+            .file("icons/writa.ico")
             .asFile.absolutePath,
     )
 }

@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -44,6 +46,7 @@ import com.mowtiie.writa.shared.generated.resources.app_name
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import java.awt.image.BufferedImage
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -81,6 +84,8 @@ fun main() {
                 }
             }
         }
+        val appIconPainter =
+            remember { (AppIcon.image(256) as? BufferedImage)?.let { BitmapPainter(it.toComposeImageBitmap()) } }
         Window(
             // Keys that nothing focused took, such as Ctrl+N right after a note closed.
             onKeyEvent = { event -> Shortcut.of(event)?.let(shortcuts::dispatch) ?: false },
@@ -91,7 +96,10 @@ fun main() {
             },
             title = windowTitle.text(stringResource(Res.string.app_name)),
             state = state,
+            icon = appIconPainter,
         ) {
+            // Every size: Windows picks the nib for the title bar and the square for the taskbar and Alt+Tab.
+            LaunchedEffect(Unit) { if (AppIcon.images.isNotEmpty()) window.iconImages = AppIcon.images }
             // Screen privacy: the window kept out of screenshots and recordings while the setting is on.
             val screenPrivacy by remember { container.settingsStore.settings.map { it.screenPrivacy } }
                 .collectAsState(initial = false)
