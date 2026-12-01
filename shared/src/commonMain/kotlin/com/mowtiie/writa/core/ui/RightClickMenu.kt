@@ -111,7 +111,8 @@ fun RightClickMenu(
             for (item in current) {
                 DropdownMenuItem(
                     text = { Text(item.label) },
-                    trailingIcon = menuItemEnd(item.icon, item.shortcut),
+                    leadingIcon = menuItemIcon(item.icon),
+                    trailingIcon = menuItemKeys(item.shortcut),
                     enabled = item.enabled,
                     onClick = {
                         open = false

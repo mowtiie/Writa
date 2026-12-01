@@ -172,15 +172,15 @@ internal fun AppRail(
                             }
                         },
                     ) {
-                        RailItems(Place.content, selected, expanded, onSelect)
+                        // Settings right after the places, as note apps list it.
+                        RailItems(Place.content + Place.Settings, selected, expanded, onSelect)
                     }
                     // Lined up with the items above: at their start when expanded, centred when not.
                     Column(
                         horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     ) {
-                        RailItems(listOf(Place.Settings), selected, expanded, onSelect)
-                        // Under Settings, at the very foot (frame 01); it opens the settings, where sync is set up.
+                        // At the very foot (frame 01); it opens the settings, where sync is set up.
                         syncStatus?.let { status ->
                             SyncCard(
                                 status = status,
@@ -223,8 +223,6 @@ internal fun AppRail(
                         }
                     }
                 },
-                // Settings at the foot, as in the docked rail.
-                arrangement = PinLastToBottom,
             ) {
                 RailItems(Place.content + Place.Settings, selected, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
@@ -277,24 +275,6 @@ private fun NewNoteButton(
             FloatingActionButton(onClick = onClick) {
                 Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
             }
-        }
-    }
-}
-
-/** The places from the top, the last (Settings) at the foot. */
-private object PinLastToBottom : Arrangement.Vertical {
-    override fun Density.arrange(
-        totalSize: Int,
-        sizes: IntArray,
-        outPositions: IntArray,
-    ) {
-        var y = 0
-        sizes.forEachIndexed { index, size ->
-            outPositions[index] = y
-            y += size
-        }
-        if (sizes.isNotEmpty()) {
-            outPositions[sizes.lastIndex] = maxOf(y - sizes.last(), totalSize - sizes.last())
         }
     }
 }

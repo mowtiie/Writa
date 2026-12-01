@@ -496,8 +496,8 @@ private fun DesktopNotesHeader(
 
 /**
  * The desktop's header over a list of notes (frames 01, 05a, 06; Notes, Archive, Trash): the title, sort and the
- * list's own [actions] (New note is in the rail), then a search field that is always there, with its shortcut, and
- * opens the search when clicked (as Ctrl+F does).
+ * list's own [actions] (New note is in the rail), then a search field that is always there and opens the search
+ * when clicked (as Ctrl+F does).
  */
 @Composable
 internal fun DesktopListHeader(
@@ -546,25 +546,9 @@ internal fun DesktopListHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(start = 12.dp),
                 )
-                KeyHint("Ctrl+F")
             }
         }
     }
-}
-
-/** A key or key combination, in a small outlined box, as the frames show them. Decoration: not read out. */
-@Composable
-internal fun KeyHint(keys: String) {
-    Text(
-        keys,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier
-                .clearAndSetSemantics {}
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
 }
 
 /** While selecting on the desktop, how the mouse adds to the selection (frame 02). */

@@ -118,7 +118,7 @@ import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.setHeading
 import com.mowtiie.writa.core.ui.markdown.toggleTask
-import com.mowtiie.writa.core.ui.menuItemEnd
+import com.mowtiie.writa.core.ui.menuItemIcon
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
@@ -1228,7 +1228,7 @@ private fun MenuItem(
 ) {
     DropdownMenuItem(
         text = { Text(label) },
-        trailingIcon = menuItemEnd(icon),
+        leadingIcon = menuItemIcon(icon),
         enabled = enabled,
         onClick = onClick,
     )
