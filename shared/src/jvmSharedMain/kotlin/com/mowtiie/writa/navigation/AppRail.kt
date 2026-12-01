@@ -108,6 +108,8 @@ internal fun AppRail(
     onSelect: (Place) -> Unit,
     /** What the sync card at the foot of the docked rail says; null while it is not known yet. */
     syncStatus: SyncStatus? = null,
+    /** Syncs now, from a click on the sync card. */
+    onSync: () -> Unit = {},
     /** New note, at the top of the rail under ≡; none when null. */
     onNewNote: (() -> Unit)? = null,
     /** The user keeps the rail to icons in a wide window. */
@@ -180,12 +182,17 @@ internal fun AppRail(
                         horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                     ) {
-                        // At the very foot (frame 01); it opens the settings, where sync is set up.
+                        // At the very foot (frame 01); a click syncs, or opens the settings to set sync up.
                         syncStatus?.let { status ->
                             SyncCard(
                                 status = status,
                                 expanded = expanded,
-                                onClick = { onSelect(Place.Settings) },
+                                onClick = {
+                                    when (syncCardAction(status)) {
+                                        SyncCardAction.Sync -> onSync()
+                                        SyncCardAction.OpenSettings -> onSelect(Place.Settings)
+                                    }
+                                },
                                 modifier =
                                     Modifier
                                         .padding(top = 12.dp)
