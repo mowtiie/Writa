@@ -1,5 +1,10 @@
 package com.mowtiie.writa.feature.notes.list
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -33,9 +39,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -43,6 +49,7 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -56,10 +63,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -147,6 +155,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_sort
+import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
@@ -203,6 +212,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_tag_title
 import com.mowtiie.writa.shared.generated.resources.notes_title
 import com.mowtiie.writa.shared.generated.resources.notes_trashed
 import com.mowtiie.writa.shared.generated.resources.notes_undo
+import com.mowtiie.writa.shared.generated.resources.settings_sync_now
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -349,6 +359,11 @@ fun NotesScreen(
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     // The desktop's keyboard and mouse (nothing changes on the phone).
     val desktop = LocalShortcuts.current != null
+    val listState = rememberLazyListState()
+    val fabExpanded by remember(listState) {
+        derivedStateOf { !listState.canScrollBackward || listState.lastScrolledBackward }
+    }
+    val syncFab = !desktop && state.isSyncing
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -413,10 +428,18 @@ fun NotesScreen(
         floatingActionButton = {
             // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
             if (!state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current)) {
-                FloatingActionButton(onClick = navigation.onCreateNote) {
-                    Icon(
-                        painterResource(Res.drawable.ic_edit_square),
-                        contentDescription = stringResource(Res.string.notes_add_note),
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // Sync, above New note, while there is an account to sync with (the desktop's is in the rail).
+                    if (syncFab) SyncFab(syncing = state.isRefreshing, onClick = actions.onRefresh)
+                    val label = stringResource(Res.string.notes_add_note)
+                    ExtendedFloatingActionButton(
+                        text = { Text(label) },
+                        icon = { Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = null) },
+                        // Its icon alone while the list scrolls down, the label back on the way up or at the top.
+                        expanded = fabExpanded,
+                        onClick = navigation.onCreateNote,
+                        // The label is said even while only the icon shows.
+                        modifier = Modifier.semantics { contentDescription = label },
                     )
                 }
             }
@@ -424,22 +447,12 @@ fun NotesScreen(
         snackbarHost = { SnackbarHost(snackbarHost) },
         containerColor = paneColor(),
     ) { padding ->
-        if (state.isSyncing) {
-            PullToRefreshBox(
-                isRefreshing = state.isRefreshing,
-                onRefresh = actions.onRefresh,
-                modifier = Modifier.fillMaxSize().padding(padding),
-                enabled = !state.isSelecting,
-            ) {
-                CompositionLocalProvider(LocalOpenTags provides openTags) { NoteList(state, actions, navigation) }
-                if (desktop && state.isSelecting) SelectionHint()
+        // Syncing is the sync button's (pulling the list down no longer syncs).
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            CompositionLocalProvider(LocalOpenTags provides openTags) {
+                NoteList(state, actions, navigation, listState, bottomSpace = if (syncFab) 144.dp else 88.dp)
             }
-        } else {
-            // Nothing to download without an account.
-            Box(Modifier.fillMaxSize().padding(padding)) {
-                CompositionLocalProvider(LocalOpenTags provides openTags) { NoteList(state, actions, navigation) }
-                if (desktop && state.isSelecting) SelectionHint()
-            }
+            if (desktop && state.isSelecting) SelectionHint()
         }
     }
 
@@ -957,8 +970,10 @@ private fun NoteList(
     state: NoteListUiState,
     actions: NotesActions,
     navigation: NotesNavigation,
+    listState: LazyListState,
+    /** Room under the last note for the buttons over the list's foot. */
+    bottomSpace: Dp,
 ) {
-    val listState = rememberLazyListState()
     ScrollToTopWhenFirstItemChanges(listState, state.items.firstOrNull()?.key)
     val dates = remember { NoteDates() }
     // Only one note is swiped open at a time: opening another closes it.
@@ -971,7 +986,7 @@ private fun NoteList(
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = bottomSpace),
         // Segmented groups: small gaps between the notes, rounded corners at the top and the bottom of each group.
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         modifier = Modifier.fillMaxSize(),
@@ -1299,6 +1314,33 @@ private fun SwipeableNote(
                 actions.onDiscardFailed(note.id)
             },
             onDismiss = { confirmDiscard = false },
+        )
+    }
+}
+
+/** The small button over New note that syncs now; its arrows turn while a sync runs. */
+@Composable
+private fun SyncFab(
+    syncing: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(Res.string.settings_sync_now)
+    val turning = rememberInfiniteTransition(label = "sync")
+    val angle by turning.animateFloat(
+        initialValue = 0f,
+        targetValue = if (syncing) -360f else 0f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_000, easing = LinearEasing)),
+        label = "sync angle",
+    )
+    SmallFloatingActionButton(
+        onClick = onClick,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Icon(
+            painterResource(Res.drawable.ic_sync),
+            contentDescription = label,
+            modifier = Modifier.rotate(if (syncing) angle else 0f),
         )
     }
 }

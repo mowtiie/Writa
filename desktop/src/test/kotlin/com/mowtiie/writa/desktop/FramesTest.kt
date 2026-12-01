@@ -94,7 +94,7 @@ class FramesTest {
         app {
             // One New note, the rail's; no + over the list.
             assertEquals(1, onAllNodesWithText("New note").fetchSemanticsNodes().size)
-            assertEquals(0, onAllNodesWithContentDescription("Add note").fetchSemanticsNodes().size)
+            assertEquals(0, onAllNodesWithContentDescription("New note").fetchSemanticsNodes().size)
 
             // The field is typed in where it is: the list filters, and Esc clears it and leaves it.
             onNodeWithContentDescription("Search notes").performClick()

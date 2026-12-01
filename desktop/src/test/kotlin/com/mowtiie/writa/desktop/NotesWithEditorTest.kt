@@ -173,7 +173,7 @@ class NotesWithEditorTest {
     fun narrowWindowsHaveNewNoteOverTheList() =
         app(width = 700) {
             // No rail beside the list: its + is there instead.
-            onNodeWithContentDescription("Add note").performClick()
+            onNodeWithContentDescription("New note").performClick()
             awaitDescription("Title")
         }
 
