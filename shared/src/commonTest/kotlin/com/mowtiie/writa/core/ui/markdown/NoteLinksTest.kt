@@ -54,4 +54,43 @@ class NoteLinksTest {
     fun plainTextShowsTheTitles() {
         assertEquals("See Groceries and Lisbon", NoteLinks.plain("See [[Groceries]] and [[ Lisbon ]]"))
     }
+
+    @Test
+    fun aLinkBeingTypedIsFoundBeforeTheCursor() {
+        val text = "See [[Pack"
+        assertEquals(LinkQuery(4, "Pack"), NoteLinks.queryAt(text, text.length))
+        assertEquals(LinkQuery(4, ""), NoteLinks.queryAt("See [[", 6))
+        assertEquals(LinkQuery(0, "Trip p"), NoteLinks.queryAt("[[Trip plan]]", 8))
+    }
+
+    @Test
+    fun noLinkIsBeingTypedOutsideOneOrPastItsEnd() {
+        assertNull(NoteLinks.queryAt("See [Pack", 9))
+        assertNull(NoteLinks.queryAt("[[Done]] and", 12))
+        assertNull(NoteLinks.queryAt("[[a|b", 5))
+        assertNull(NoteLinks.queryAt("[[line\nnext", 11))
+        assertNull(NoteLinks.queryAt("plain", 3))
+    }
+
+    @Test
+    fun suggestionsStartWithWhatWasTypedThenContainIt() {
+        val titles = listOf("Groceries", "Packing list", "Trip packing", "packing list", "Budget")
+        assertEquals(listOf("Packing list", "Trip packing"), NoteLinks.suggest(titles, "pack"))
+        assertEquals(listOf("Groceries", "Packing list"), NoteLinks.suggest(titles, "", limit = 2))
+        assertEquals(emptyList(), NoteLinks.suggest(titles, "zebra"))
+    }
+
+    @Test
+    fun completingWritesTheWholeLinkAndPutsTheCursorAfterIt() {
+        val typed = "See [[Pa now"
+        val query = NoteLinks.queryAt(typed, 8)!!
+        val edit = NoteLinks.complete(typed, query, 8, "Packing list")
+        assertEquals("See [[Packing list]] now", typed.replaceRange(edit.start, edit.end, edit.replacement))
+        assertEquals(20, edit.selectionStart)
+
+        // A ]] typed already is taken in, not doubled.
+        val closed = "[[Pa]]"
+        val edit2 = NoteLinks.complete(closed, NoteLinks.queryAt(closed, 4)!!, 4, "Packing list")
+        assertEquals("[[Packing list]]", closed.replaceRange(edit2.start, edit2.end, edit2.replacement))
+    }
 }

@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.editor
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,11 +24,13 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,6 +70,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,6 +85,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,11 +101,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.core.di.appViewModel
@@ -110,11 +126,13 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
+import com.mowtiie.writa.core.ui.markdown.LinkQuery
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
 import com.mowtiie.writa.core.ui.markdown.LocalNoteLinkClick
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
+import com.mowtiie.writa.core.ui.markdown.NoteLinks
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.setHeading
@@ -193,6 +211,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_format_quote
 import com.mowtiie.writa.shared.generated.resources.ic_format_strikethrough
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_redo
@@ -212,6 +231,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * True on the desktop: the editor bar holds Write / Preview / Split and the save state, formatting floats over the
@@ -709,6 +729,7 @@ internal fun WritePage(
                     ContentField(
                         content = content,
                         markdown = markdown,
+                        noteTitles = state.noteTitles,
                         modifier =
                             Modifier
                                 .onFocusChanged { contentFocused = it.hasFocus }
@@ -741,6 +762,7 @@ internal fun WritePage(
             ContentField(
                 content = content,
                 markdown = markdown,
+                noteTitles = state.noteTitles,
                 modifier =
                     Modifier
                         .onFocusChanged { contentFocused = it.hasFocus }
@@ -846,34 +868,185 @@ private fun TitleField(
     }
 }
 
-/** The note's text, without a box: body type with a placeholder until something is typed, labelled "Content". */
+/**
+ * The note's text, without a box: body type with a placeholder until something is typed, labelled "Content". While a
+ * `[[` link is typed in Markdown, the other notes' titles are suggested under the cursor ([LinkSuggestions]).
+ */
 @Composable
 private fun ContentField(
     content: TextFieldState,
     markdown: Boolean,
     modifier: Modifier = Modifier,
+    noteTitles: List<String> = emptyList(),
 ) {
     val label = stringResource(Res.string.editor_hint_content)
     val placeholder = stringResource(Res.string.editor_content_placeholder)
     val style = MaterialTheme.typography.bodyLarge
     val focus = LocalFocusManager.current
-    BasicTextField(
-        state = content,
-        inputTransformation = if (markdown) ListContinuationInput else null,
-        lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
-        textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        // In a list, Tab indents (the caller's listIndentKeys sees it first); anywhere else it leaves the text.
-        modifier = modifier.fillMaxWidth().tabMovesFocus(focus).semantics { contentDescription = label },
-        decorator =
-            TextFieldDecorator { innerTextField ->
-                Box {
-                    if (content.text.isEmpty()) Placeholder(placeholder, style)
-                    innerTextField()
+    val layout = remember { TextLayoutHolder() }
+    var focused by remember { mutableStateOf(false) }
+    val suggestions = rememberLinkSuggestions(content, noteTitles, enabled = markdown && focused)
+    Box {
+        BasicTextField(
+            state = content,
+            inputTransformation = if (markdown) ListContinuationInput else null,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = CONTENT_MIN_LINES),
+            textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            onTextLayout = { getResult -> layout.get = getResult },
+            // The suggestions' keys come first; in a list, Tab indents (the caller's listIndentKeys sees it next);
+            // anywhere else it leaves the text.
+            modifier =
+                Modifier
+                    .onPreviewKeyEvent(suggestions::onKey)
+                    .onFocusChanged { focused = it.hasFocus }
+                    .then(modifier)
+                    .fillMaxWidth()
+                    .tabMovesFocus(focus)
+                    .semantics { contentDescription = label },
+            decorator =
+                TextFieldDecorator { innerTextField ->
+                    Box {
+                        if (content.text.isEmpty()) Placeholder(placeholder, style)
+                        innerTextField()
+                    }
+                },
+        )
+        LinkSuggestions(suggestions, suggestions.titles, suggestions.query?.start, layout)
+    }
+}
+
+/** The field's text layout, kept for placing the suggestions at the cursor. */
+private class TextLayoutHolder {
+    var get: () -> TextLayoutResult? = { null }
+}
+
+/** What is suggested while a `[[` link is typed in [content], and the keys that work the list. */
+private class LinkSuggestionState(
+    private val content: TextFieldState,
+) {
+    // Set on each composition from the text, so plain fields: the keys and the list read the latest.
+    var query: LinkQuery? = null
+    var titles: List<String> = emptyList()
+    var highlight by mutableIntStateOf(0)
+
+    /** Where the link starts whose suggestions were dismissed (Esc, a click elsewhere): none until another starts. */
+    var dismissedAt by mutableStateOf<Int?>(null)
+
+    val shown: Boolean get() = titles.isNotEmpty()
+
+    fun pick(title: String) {
+        val query = query ?: return
+        val cursor = content.selection.start
+        val edit = NoteLinks.complete(content.text, query, cursor, title)
+        content.edit {
+            replace(edit.start, edit.end, edit.replacement)
+            selection = TextRange(edit.selectionStart)
+        }
+    }
+
+    fun dismiss() {
+        dismissedAt = query?.start
+    }
+
+    fun onKey(event: KeyEvent): Boolean {
+        if (!shown || event.type != KeyEventType.KeyDown) return false
+        when (event.key) {
+            Key.DirectionDown -> highlight = (highlight + 1).coerceAtMost(titles.lastIndex)
+            Key.DirectionUp -> highlight = (highlight - 1).coerceAtLeast(0)
+            Key.Enter, Key.NumPadEnter, Key.Tab -> titles.getOrNull(highlight)?.let(::pick)
+            else -> return false
+        }
+        return true
+    }
+}
+
+@Composable
+private fun rememberLinkSuggestions(
+    content: TextFieldState,
+    noteTitles: List<String>,
+    enabled: Boolean,
+): LinkSuggestionState {
+    val state = remember(content) { LinkSuggestionState(content) }
+    val query by remember(content) {
+        derivedStateOf {
+            val selection = content.selection
+            if (selection.collapsed) NoteLinks.queryAt(content.text, selection.start) else null
+        }
+    }
+    val active = query?.takeIf { enabled && it.start != state.dismissedAt }
+    state.query = active
+    state.titles = active?.let { NoteLinks.suggest(noteTitles, it.query) }.orEmpty()
+    LaunchedEffect(active?.query) { state.highlight = 0 }
+    // A new link (or none) forgets the last one's dismissal.
+    LaunchedEffect(query?.start) { if (query?.start != state.dismissedAt) state.dismissedAt = null }
+    // Esc closes the list, not the note (registered while it shows, so after the editor's).
+    OnShortcut(Shortcut.Close, enabled = state.shown) { state.dismiss() }
+    return state
+}
+
+/**
+ * The titles for the link being typed, just under the cursor, most likely first. It doesn't take the focus, so typing
+ * goes on narrowing it; ↑ ↓ move through it, Enter or Tab (or a click) completes the link, Esc closes it.
+ */
+@Composable
+private fun LinkSuggestions(
+    state: LinkSuggestionState,
+    // Passed in, not read from [state]: they are plain fields, so a change must come as an argument to redraw.
+    titles: List<String>,
+    anchor: Int?,
+    layout: TextLayoutHolder,
+) {
+    if (titles.isEmpty() || anchor == null) return
+    val cursor = layout.get()?.getCursorRect(anchor)
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val offset = cursor?.let { IntOffset(it.left.roundToInt(), it.bottom.roundToInt() + gap) } ?: IntOffset.Zero
+    Popup(
+        offset = offset,
+        onDismissRequest = state::dismiss,
+        properties = PopupProperties(focusable = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shadowElevation = 3.dp,
+            modifier = Modifier.widthIn(min = 200.dp, max = 320.dp),
+        ) {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                titles.forEachIndexed { index, title ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (index == state.highlight) {
+                                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
+                                    } else {
+                                        Modifier
+                                    },
+                                ).clickable { state.pick(title) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Icon(
+                            painterResource(Res.drawable.ic_notes),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
                 }
-            },
-    )
+            }
+        }
+    }
 }
 
 /** What an empty field is for, in its own type but quieter. Not read out: the field's label says it already. */

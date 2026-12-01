@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -79,6 +80,18 @@ class EditorViewModel(
         if (!_state.value.isNew) viewModelScope.launch { load() }
         viewModelScope.launch {
             repository.observeKnownTags().collect { tags -> _state.update { it.copy(knownTags = tags) } }
+        }
+        // What a `[[` link can point at: notes in Notes and the Archive, but not this one.
+        viewModelScope.launch {
+            combine(repository.observeActive(), repository.observeArchived()) { active, archived -> active + archived }
+                .collect { notes ->
+                    val titles =
+                        notes
+                            .filter { it.id != noteId && it.title.isNotBlank() }
+                            .sortedByDescending { it.updatedAt.orEmpty() }
+                            .map { it.title.trim() }
+                    _state.update { it.copy(noteTitles = titles) }
+                }
         }
     }
 

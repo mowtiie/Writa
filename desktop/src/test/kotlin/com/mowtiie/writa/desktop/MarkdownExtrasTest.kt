@@ -1,5 +1,6 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -15,9 +16,13 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -102,6 +107,49 @@ class MarkdownExtrasTest {
         onAllNodesWithContentDescription("Title")
             .fetchSemanticsNodes()
             .any { title == it.config.getOrElseNullable(SemanticsProperties.EditableText) { null }?.text }
+
+    @Test
+    fun typingALinkSuggestsTitlesAndEnterCompletesIt() =
+        app {
+            onAllNodesWithText("Plans").onFirst().performClick()
+            awaitText("Saved")
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(contentText().length))
+            val before = onAllNodesWithText("Packing list").fetchSemanticsNodes().size // the list's card
+
+            text.performTextInput("\n[[pac")
+
+            waitUntil("suggested", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Packing list").fetchSemanticsNodes().size == before + 1
+            }
+            screenshot("note-link-suggestions")
+
+            text.performKeyInput { pressKey(Key.Enter) }
+            waitUntil("completed", UI_TIMEOUT_MS) { contentText().endsWith("\n[[Packing list]]") }
+            waitUntil("closed", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Packing list").fetchSemanticsNodes().size == before
+            }
+        }
+
+    @Test
+    fun escClosesTheSuggestionsNotTheNote() =
+        app {
+            onAllNodesWithText("Plans").onFirst().performClick()
+            awaitText("Saved")
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(contentText().length))
+            val before = onAllNodesWithText("Budget").fetchSemanticsNodes().size
+
+            text.performTextInput(" [[")
+            waitUntil("suggested", UI_TIMEOUT_MS) { onAllNodesWithText("Budget").fetchSemanticsNodes().size > before }
+
+            text.performKeyInput { pressKey(Key.Escape) }
+            waitUntil("closed", UI_TIMEOUT_MS) { onAllNodesWithText("Budget").fetchSemanticsNodes().size == before }
+            onNodeWithContentDescription("Content").assertExists() // still editing
+            assertEquals(true, contentText().endsWith(" [["))
+        }
 
     @Test
     fun aWideTableInANarrowWindow() =
