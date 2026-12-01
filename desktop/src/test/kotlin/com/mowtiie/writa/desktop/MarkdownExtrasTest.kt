@@ -78,7 +78,7 @@ class MarkdownExtrasTest {
             awaitText("Packing list", substring = true)
 
             clickWords("Packing list")
-            waitUntil("the linked note opens", UI_TIMEOUT_MS) { titleIs("Packing list") }
+            toWrite("Packing list")
 
             openPreview("Plans")
             awaitText("Somewhere new", substring = true)
@@ -87,7 +87,7 @@ class MarkdownExtrasTest {
             screenshot("markdown-note-link-missing")
             onNodeWithText("Create").performClick()
 
-            waitUntil("the new note opens", UI_TIMEOUT_MS) { titleIs("Somewhere new") }
+            toWrite("Somewhere new")
         }
 
     /** Clicks [words] where they are drawn in the formatted note's paragraph (a link is no node of its own). */
@@ -116,6 +116,7 @@ class MarkdownExtrasTest {
         app {
             onAllNodesWithText("Plans").onFirst().performClick()
             awaitText("Saved")
+            toWrite()
             val text = onNodeWithContentDescription("Content")
             text.performClick()
             text.performTextInputSelection(TextRange(contentText().length))
@@ -140,6 +141,7 @@ class MarkdownExtrasTest {
         app {
             onAllNodesWithText("Plans").onFirst().performClick()
             awaitText("Saved")
+            toWrite()
             val text = onNodeWithContentDescription("Content")
             text.performClick()
             text.performTextInputSelection(TextRange(contentText().length))
@@ -159,6 +161,7 @@ class MarkdownExtrasTest {
         app {
             onAllNodesWithText("Packing list").onFirst().performClick()
             awaitText("Saved")
+            toWrite()
             onNodeWithContentDescription("Title").performTextReplacement("Packing")
             onNodeWithText("Save").performClick()
 
@@ -180,7 +183,7 @@ class MarkdownExtrasTest {
                         listOf("Plans")
                 },
             ).performClick()
-            waitUntil("the linking note opens", UI_TIMEOUT_MS) { titleIs("Plans") }
+            toWrite("Plans")
         }
 
     @Test
@@ -196,6 +199,7 @@ class MarkdownExtrasTest {
         app {
             onAllNodesWithText("Budget").onFirst().performClick()
             awaitText("Saved")
+            toWrite()
             val text = onNodeWithContentDescription("Content")
             text.performClick()
             // Outside the note's table (in one, the button edits it).

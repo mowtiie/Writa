@@ -82,6 +82,7 @@ class NoteSwitchTest {
     private fun ComposeUiTest.open(title: String) {
         onAllNodesWithText(title).onFirst().performClick()
         waitForIdle()
+        toWrite()
     }
 
     private fun ComposeUiTest.awaitContent(text: String) =

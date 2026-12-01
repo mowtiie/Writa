@@ -91,9 +91,7 @@ class SelectionTest {
     fun ctrlAInATextFieldSelectsItsTextNotTheNotes() =
         app {
             clickNote("Alpha")
-            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
-                onAllNodesWithContentDescription("Title").fetchSemanticsNodes().isNotEmpty()
-            }
+            toWrite("Alpha")
             onNodeWithContentDescription("Title").requestFocus()
 
             window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.A) } }

@@ -136,12 +136,21 @@ class EditorViewModel(
         }
         val stored = note.toDraft()
         _state.update {
+            val draft = if (hasDraft) it.draft else stored
             it.copy(
                 load = EditorLoad.Ready,
                 original = stored,
                 updatedAt = note.editedAt(),
-                draft = if (hasDraft) it.draft else stored,
+                draft = draft,
                 archived = if (hasDraft) it.archived else note.archived,
+                // A note opens to be read; one with nothing in it yet, to be written. The view chosen before the app
+                // was closed comes back as it was.
+                mode =
+                    when {
+                        savedState.contains(KEY_MODE) -> it.mode
+                        draft.content.isBlank() -> EditorMode.Write
+                        else -> EditorMode.Preview
+                    },
             )
         }
     }

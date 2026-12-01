@@ -72,14 +72,7 @@ class LookTest {
 
     private fun ComposeUiTest.openNote(title: String) {
         onAllNodesWithText(title).onLast().performClick()
-        waitUntil("$title opens", UI_TIMEOUT_MS) {
-            try {
-                onNodeWithContentDescription("Title").assertTextContains(title)
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
+        toWrite(title)
     }
 
     private fun app(

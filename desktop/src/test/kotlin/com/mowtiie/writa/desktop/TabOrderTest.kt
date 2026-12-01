@@ -100,6 +100,7 @@ class TabOrderTest {
     private fun ComposeUiTest.openNote(title: String) {
         onAllNodesWithText(title).onFirst().performClick()
         waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty() }
+        toWrite()
     }
 
     private fun app(checks: ComposeUiTest.() -> Unit) =

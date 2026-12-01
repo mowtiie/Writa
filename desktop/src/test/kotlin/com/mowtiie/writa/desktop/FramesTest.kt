@@ -136,7 +136,7 @@ class FramesTest {
             awaitText("Open")
             awaitText("Copy text")
             onNodeWithText("Open").performClick()
-            waitUntil("Groceries opens", UI_TIMEOUT_MS) { titleIs("Groceries") }
+            toWrite("Groceries")
             onNodeWithContentDescription("Navigate up").performClick()
 
             withKey(Key.CtrlLeft) { onAllNodesWithText("Groceries").onLast().performMouseInput { click() } }
@@ -208,7 +208,7 @@ class FramesTest {
 
     private fun ComposeUiTest.openNote(title: String) {
         onAllNodesWithText(title).onLast().performClick()
-        waitUntil("$title opens", UI_TIMEOUT_MS) { titleIs(title) }
+        toWrite(title)
     }
 
     private fun ComposeUiTest.titleIs(text: String): Boolean =
