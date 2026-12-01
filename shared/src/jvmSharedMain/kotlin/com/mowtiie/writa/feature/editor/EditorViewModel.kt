@@ -260,6 +260,7 @@ class EditorViewModel(
         archived: Boolean,
     ): Boolean {
         val stored = repository.get(repository.resolveId(noteId)) ?: return false
+        val oldTitle = stored.title
         val edited =
             stored.copy(
                 title = draft.title.trim(),
@@ -269,7 +270,11 @@ class EditorViewModel(
                 archived = archived,
             )
         lastSaved = repository.save(edited)
-        return lastSaved != null
+        val saved = lastSaved ?: return false
+        // Renamed: the links to the old title follow it.
+        val updated = repository.renameLinks(saved.id, oldTitle, saved.title)
+        if (updated > 0) _state.update { it.copy(message = EditorMessage.LinksUpdated(updated)) }
+        return true
     }
 
     private fun finish(

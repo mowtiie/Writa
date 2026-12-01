@@ -66,7 +66,16 @@ object TagEntry {
 
 enum class EditorLoad { Loading, Ready, Unavailable }
 
-enum class EditorMessage { SaveFailed, TrashFailed }
+sealed interface EditorMessage {
+    data object SaveFailed : EditorMessage
+
+    data object TrashFailed : EditorMessage
+
+    /** Renaming the note pointed the links to it in [count] other notes at the new title. */
+    data class LinksUpdated(
+        val count: Int,
+    ) : EditorMessage
+}
 
 sealed interface EditorEvent {
     data object Close : EditorEvent

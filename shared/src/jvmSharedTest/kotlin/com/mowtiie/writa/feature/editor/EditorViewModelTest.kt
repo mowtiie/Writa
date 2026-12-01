@@ -145,6 +145,27 @@ class EditorViewModelTest {
         }
 
     @Test
+    fun savingANewTitlePointsTheLinksToItAndSaysHowManyNotes() =
+        runTest {
+            seed(note(1, "Packing list", "Passport"))
+            seed(note(2, "Plans", "See [[Packing list]]"))
+            // The desktop's editor stays open after saving, so the message shows.
+            val viewModel =
+                EditorViewModel(
+                    route(1),
+                    repository,
+                    keepOpenOnSave = true,
+                ).also { scheduler.advanceUntilIdle() }
+
+            viewModel.onTitleChange("Packing")
+            viewModel.onSave()
+            scheduler.advanceUntilIdle()
+
+            assertEquals("See [[Packing]]", repository.get(2)?.content)
+            assertEquals(EditorMessage.LinksUpdated(1), viewModel.state.value.message)
+        }
+
+    @Test
     fun dismissingTheOfferCreatesNothing() =
         runTest {
             seed(note(1, "Plans"))

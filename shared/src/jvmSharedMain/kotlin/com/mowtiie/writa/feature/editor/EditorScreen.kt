@@ -169,6 +169,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_keep_editing
 import com.mowtiie.writa.shared.generated.resources.editor_link_create
 import com.mowtiie.writa.shared.generated.resources.editor_link_missing_message
 import com.mowtiie.writa.shared.generated.resources.editor_link_missing_title
+import com.mowtiie.writa.shared.generated.resources.editor_links_updated
 import com.mowtiie.writa.shared.generated.resources.editor_loading
 import com.mowtiie.writa.shared.generated.resources.editor_menu_archive
 import com.mowtiie.writa.shared.generated.resources.editor_menu_delete
@@ -1405,8 +1406,21 @@ private fun UnavailableNote() {
 @Composable
 private fun messageText(message: EditorMessage): String =
     when (message) {
-        EditorMessage.SaveFailed -> stringResource(Res.string.editor_save_failed)
-        EditorMessage.TrashFailed -> stringResource(Res.string.editor_trash_failed)
+        EditorMessage.SaveFailed -> {
+            stringResource(Res.string.editor_save_failed)
+        }
+
+        EditorMessage.TrashFailed -> {
+            stringResource(Res.string.editor_trash_failed)
+        }
+
+        is EditorMessage.LinksUpdated -> {
+            pluralStringResource(
+                Res.plurals.editor_links_updated,
+                message.count,
+                message.count,
+            )
+        }
     }
 
 private const val TITLE_MAX_LINES = 2

@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notes
 
 import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
+import com.mowtiie.writa.core.ui.markdown.NoteLinks
 import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.cache.NoteCache
@@ -228,6 +229,27 @@ class NoteRepository(
                     },
                 )
             }
+        }
+    }
+
+    /**
+     * After note [renamed] was renamed from [from] to [to]: points the `[[From]]` links in every other note (archived
+     * and trashed ones too, for when they come back) at the new title, each a text change that uploads as an edit.
+     * Nothing changes while another note still has the old title: the links may mean that one. Returns how many
+     * notes changed.
+     */
+    suspend fun renameLinks(
+        renamed: Long,
+        from: String,
+        to: String,
+    ): Int {
+        if (from.isBlank() || to.isBlank() || from.trim().equals(to.trim(), ignoreCase = true)) return 0
+        val notes = cache.observeActive().first() + cache.observeArchived().first() + cache.observeTrashed().first()
+        val others = notes.filter { it.id != renamed }
+        if (others.any { it.title.trim().equals(from.trim(), ignoreCase = true) }) return 0
+        val linking = others.filter { NoteLinks.renameIn(it.content.orEmpty(), from, to) != null }
+        return changeAll(linking.map { it.id }) { note ->
+            note.copy(content = note.content?.let { NoteLinks.renameIn(it, from, to) ?: it })
         }
     }
 

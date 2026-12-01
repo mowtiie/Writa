@@ -93,4 +93,21 @@ class NoteLinksTest {
         val edit2 = NoteLinks.complete(closed, NoteLinks.queryAt(closed, 4)!!, 4, "Packing list")
         assertEquals("[[Packing list]]", closed.replaceRange(edit2.start, edit2.end, edit2.replacement))
     }
+
+    @Test
+    fun renamingPointsEveryLinkToTheNewTitleWhateverItsCase() {
+        assertEquals(
+            "See [[Packing]] and [[Packing]], not [[Trip]]",
+            NoteLinks.renameIn("See [[Packing list]] and [[ packing LIST ]], not [[Trip]]", "Packing list", "Packing"),
+        )
+    }
+
+    @Test
+    fun renamingLeavesCodeAndOtherTextAlone() {
+        assertNull(NoteLinks.renameIn("No links to it: [[Trip]] Packing list", "Packing list", "Packing"))
+        assertEquals(
+            "`[[Packing list]]` then [[Packing]]",
+            NoteLinks.renameIn("`[[Packing list]]` then [[Packing list]]", "Packing list", "Packing"),
+        )
+    }
 }

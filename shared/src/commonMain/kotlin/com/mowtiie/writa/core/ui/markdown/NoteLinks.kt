@@ -107,6 +107,23 @@ object NoteLinks {
         return TextEdit(query.start, end, link, query.start + link.length)
     }
 
+    /**
+     * [content] with its links to [from] (`[[From]]`, whatever the case or spaces inside) pointing at [to] instead,
+     * links in code left as typed; null when it has none.
+     */
+    fun renameIn(
+        content: String,
+        from: String,
+        to: String,
+    ): String? {
+        val key = from.trim().lowercase()
+        val found = matches(content).filter { it.groupValues[1].trim().lowercase() == key }
+        if (found.isEmpty()) return null
+        val text = StringBuilder(content)
+        for (match in found.asReversed()) text.replace(match.range.first, match.range.last + 1, "[[${to.trim()}]]")
+        return text.toString()
+    }
+
     private const val MAX_QUERY = 100
     private const val SUGGESTIONS = 6
 
