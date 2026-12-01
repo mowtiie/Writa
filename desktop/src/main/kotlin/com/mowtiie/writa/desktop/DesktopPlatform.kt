@@ -14,9 +14,10 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * Where the app keeps its data: `%LOCALAPPDATA%\Writa`. Local, not roaming, because the notes cache is tied to
- * this computer's keys. Falls back to `~/.writa` where that variable is missing. `./gradlew :desktop:run` sets
- * [DATA_DIR_PROPERTY] to a folder in the build, so development runs never touch the real notes.
+ * Where the app keeps its data: `%LOCALAPPDATA%\Mowtiie\Writa` (vendor, then app, as Chrome and Edge lay theirs
+ * out). Not `%LOCALAPPDATA%\Writa`: the installer puts the program there. Local, not roaming, because the notes cache
+ * is tied to this computer's keys. Falls back to `~/.writa` where that variable is missing. `./gradlew :desktop:run`
+ * sets [DATA_DIR_PROPERTY] to a folder in the build, so development runs never touch the real notes.
  */
 object DesktopDirs {
     const val DATA_DIR_PROPERTY = "writa.dataDir"
@@ -26,7 +27,7 @@ object DesktopDirs {
         val base = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
         when {
             override != null -> File(override)
-            base != null -> File(base, "Writa")
+            base != null -> File(File(base, "Mowtiie"), "Writa")
             else -> File(System.getProperty("user.home"), ".writa")
         }.also { it.mkdirs() }
     }

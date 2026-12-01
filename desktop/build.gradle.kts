@@ -76,8 +76,26 @@ compose.desktop {
             targetFormats(TargetFormat.Msi)
             packageName = "Writa"
             packageVersion = desktopVersion
-            // Drawn from icons/*.svg by generateIcons, as are the window's sizes in the resources.
-            windows.iconFile.set(layout.projectDirectory.file("icons/writa.ico"))
+            description = "Notes that sync to your own Supabase"
+            vendor = "Mowtiie"
+            copyright = "Copyright 2026 Mowtiie. Licensed under the GNU GPL v3."
+            // Besides the plugin's defaults (java.base, java.desktop, java.logging, jdk.crypto.ec for TLS to
+            // Supabase): what suggestRuntimeModules finds, and the Java Access Bridge, so screen readers (NVDA,
+            // Narrator) can read the window.
+            modules("java.instrument", "jdk.unsupported", "jdk.accessibility")
+            windows {
+                // Drawn from icons/*.svg by generateIcons, as are the window's sizes in the resources.
+                iconFile.set(layout.projectDirectory.file("icons/writa.ico"))
+                // For the current user, so installing needs no admin rights.
+                // To %LOCALAPPDATA%\Writa (jpackage's place for it); the data is in %LOCALAPPDATA%\Mowtiie\Writa.
+                perUserInstall = true
+                dirChooser = false
+                menu = true
+                menuGroup = "Writa"
+                shortcut = false
+                // Never change it: Windows knows a new version replaces the installed one by this.
+                upgradeUuid = "1bd699c0-bace-4947-b397-8ce394952515"
+            }
         }
     }
 }
