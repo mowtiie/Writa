@@ -122,6 +122,7 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.InWindowTitle
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TextFieldMenu
@@ -836,7 +837,17 @@ internal fun WritePage(
                     Modifier
                         .onFocusChanged { contentFocused = it.hasFocus }
                         .focusRequester(contentFocus)
-                        .then(if (markdown) Modifier.listIndentKeys(content) else Modifier),
+                        .then(if (markdown) Modifier.listIndentKeys(content) else Modifier)
+                        // The desktop's window answers these; on the phone, a hardware keyboard's reach the field.
+                        .then(
+                            if (markdown &&
+                                LocalShortcuts.current == null
+                            ) {
+                                Modifier.formatKeys(content)
+                            } else {
+                                Modifier
+                            },
+                        ),
             )
         }
         if (showToolbar) {
@@ -1386,6 +1397,28 @@ private val FormatKeys =
         Shortcut.Outdent to FormatAction.Outdent,
         Shortcut.Indent to FormatAction.Indent,
     )
+
+/**
+ * The formatting keys answered by the note's text field itself: the phone's, with a hardware keyboard (a Bluetooth
+ * keyboard, a keyboard cover, DeX). The same keys as the desktop's, from the same lists.
+ */
+internal fun Modifier.formatKeys(content: TextFieldState): Modifier =
+    onPreviewKeyEvent { event ->
+        val shortcut = Shortcut.of(event) ?: return@onPreviewKeyEvent false
+        content.answerFormatKey(shortcut)
+    }
+
+/** Formats the text as [shortcut] says, when it is a formatting or text style key; false for any other. */
+internal fun TextFieldState.answerFormatKey(shortcut: Shortcut): Boolean {
+    FormatKeys.firstOrNull { it.first == shortcut }?.let { (_, action) ->
+        format(action)
+        return true
+    }
+    val level = Shortcut.TextStyles.indexOf(shortcut)
+    if (level < 0) return false
+    setHeading(level)
+    return true
+}
 
 /** The toolbar's buttons in their order on screen, each with the group it belongs to. */
 internal enum class FormatButton(
