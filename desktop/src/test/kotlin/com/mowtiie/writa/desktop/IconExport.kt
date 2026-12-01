@@ -23,6 +23,7 @@ fun main(args: Array<String>) {
     val pngs = AppIcon.SIZES.associateWith { size -> render(if (size <= AppIcon.NIB_UP_TO) nib else tile, size) }
     File(resources, AppIcon.FOLDER).apply { mkdirs() }.let { folder ->
         for ((size, png) in pngs) File(folder, AppIcon.fileName(size)).writeBytes(png)
+        File(folder, AppIcon.TRAY_FILE).writeBytes(render(nib, AppIcon.TRAY_SIZE))
     }
     ico.parentFile.mkdirs()
     ico.writeBytes(icoOf(pngs))

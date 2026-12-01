@@ -47,6 +47,7 @@ class SettingsStoreTest {
             store.setRenderMarkdown(false)
             store.setRailCollapsed(true)
             store.setListPaneWidth(420)
+            store.setKeepInTray(true)
 
             val expected =
                 AppSettings(
@@ -58,6 +59,7 @@ class SettingsStoreTest {
                     renderMarkdown = false,
                     railCollapsed = true,
                     listPaneWidth = 420,
+                    keepInTray = true,
                 )
             assertEquals(expected, store.settings.first())
         }

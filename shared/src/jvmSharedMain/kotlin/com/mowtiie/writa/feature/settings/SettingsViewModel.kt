@@ -144,6 +144,8 @@ class SettingsViewModel(
 
     fun onScreenPrivacyChange(enabled: Boolean) = write { settingsStore.setScreenPrivacy(enabled) }
 
+    fun onKeepInTrayChange(enabled: Boolean) = write { settingsStore.setKeepInTray(enabled) }
+
     fun onRenderMarkdownChange(enabled: Boolean) = write { settingsStore.setRenderMarkdown(enabled) }
 
     fun onExport() {

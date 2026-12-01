@@ -77,6 +77,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_logout
 import com.mowtiie.writa.shared.generated.resources.ic_mail
 import com.mowtiie.writa.shared.generated.resources.ic_palette
 import com.mowtiie.writa.shared.generated.resources.ic_sync
+import com.mowtiie.writa.shared.generated.resources.ic_tray
 import com.mowtiie.writa.shared.generated.resources.ic_visibility_off
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.settings_account_summary
@@ -93,6 +94,7 @@ import com.mowtiie.writa.shared.generated.resources.settings_contrast
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_high
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_low
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_medium
+import com.mowtiie.writa.shared.generated.resources.settings_desktop
 import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color
 import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color_summary
 import com.mowtiie.writa.shared.generated.resources.settings_export
@@ -109,6 +111,8 @@ import com.mowtiie.writa.shared.generated.resources.settings_import_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_title
 import com.mowtiie.writa.shared.generated.resources.settings_import_unsupported
 import com.mowtiie.writa.shared.generated.resources.settings_importing
+import com.mowtiie.writa.shared.generated.resources.settings_keep_in_tray
+import com.mowtiie.writa.shared.generated.resources.settings_keep_in_tray_summary
 import com.mowtiie.writa.shared.generated.resources.settings_notes
 import com.mowtiie.writa.shared.generated.resources.settings_nothing_to_export
 import com.mowtiie.writa.shared.generated.resources.settings_render_markdown
@@ -151,6 +155,7 @@ class SettingsActions(
     val onContrastChange: (Contrast) -> Unit = {},
     val onDynamicColorChange: (Boolean) -> Unit = {},
     val onScreenPrivacyChange: (Boolean) -> Unit = {},
+    val onKeepInTrayChange: (Boolean) -> Unit = {},
     val onRenderMarkdownChange: (Boolean) -> Unit = {},
     val onExport: () -> Unit = {},
     val onImport: () -> Unit = {},
@@ -213,6 +218,7 @@ fun SettingsDestination(
                 onContrastChange = viewModel::onContrastChange,
                 onDynamicColorChange = viewModel::onDynamicColorChange,
                 onScreenPrivacyChange = viewModel::onScreenPrivacyChange,
+                onKeepInTrayChange = viewModel::onKeepInTrayChange,
                 onRenderMarkdownChange = viewModel::onRenderMarkdownChange,
                 onExport = viewModel::onExport,
                 onImport = files::chooseImportFile,
@@ -345,6 +351,21 @@ fun SettingsScreen(
                         ),
                     ),
                 )
+                // The desktop's own: how Writa sits in Windows.
+                if (LocalShortcuts.current != null) {
+                    PreferenceGroup(
+                        Res.string.settings_desktop,
+                        listOf(
+                            Preference.Toggle(
+                                title = stringResource(Res.string.settings_keep_in_tray),
+                                summary = stringResource(Res.string.settings_keep_in_tray_summary),
+                                checked = state.settings.keepInTray,
+                                onCheckedChange = actions.onKeepInTrayChange,
+                                icon = Res.drawable.ic_tray,
+                            ),
+                        ),
+                    )
+                }
                 PreferenceGroup(
                     Res.string.settings_backup,
                     listOf(
