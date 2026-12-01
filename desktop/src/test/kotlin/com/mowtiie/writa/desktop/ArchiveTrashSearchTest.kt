@@ -4,6 +4,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -42,17 +44,18 @@ class ArchiveTrashSearchTest {
 
             onNodeWithText("Old plans").requestFocus()
             onAllNodes(isRoot()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
-            awaitDescription("Close search")
-            onAllNodes(
-                androidx.compose.ui.test
-                    .hasSetTextAction(),
-            ).onFirst().performTextInput("receipt")
+            // Into the header's field, where it is: no search bar of its own.
+            waitUntil("the field has the focus", UI_TIMEOUT_MS) { searchFocused() }
+            onNodeWithContentDescription("Search notes").performTextInput("receipt")
 
             waitUntil("only the match shows", UI_TIMEOUT_MS) {
                 onAllNodesWithText("Old plans").fetchSemanticsNodes().isEmpty()
             }
             onNodeWithText("Old receipt").assertIsDisplayed()
         }
+
+    private fun ComposeUiTest.searchFocused() =
+        onAllNodes(hasContentDescription("Search notes") and isFocused()).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun theTrashHasTheNotesHeaderWithItsMenuBesideSort() =

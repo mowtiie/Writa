@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
 import com.mowtiie.writa.core.datastore.Theme
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -47,12 +49,13 @@ class LookTest {
             openNote("Trip to Lisbon")
             screenshot("look-$name-wide")
 
-            onNodeWithContentDescription("Search notes").performClick()
+            onNodeWithContentDescription("Search notes").performTextInput("trip")
             waitUntil("search", UI_TIMEOUT_MS) {
-                onAllNodesWithContentDescription("Close search").fetchSemanticsNodes().isNotEmpty()
+                onAllNodesWithContentDescription("Clear search").fetchSemanticsNodes().isNotEmpty()
             }
             screenshot("look-$name-search")
-            onNodeWithContentDescription("Close search").performClick()
+            onNodeWithContentDescription("Clear search").performClick()
+            onNodeWithContentDescription("Search notes").performKeyInput { pressKey(Key.Escape) }
 
             onAllNodes(isRoot()).onFirst().performKeyInput { keyDown(Key.CtrlLeft) }
             onAllNodesWithText("Groceries").onLast().performMouseInput { click() }

@@ -5,6 +5,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
@@ -60,16 +63,25 @@ class ShortcutsTest {
         }
 
     @Test
-    fun ctrlFOpensTheSearchAndEscClosesIt() =
+    fun ctrlFGoesIntoTheSearchFieldAndEscClearsAndLeavesIt() =
         app {
             onNodeWithText("New note").requestFocus()
 
             ctrl(Key.F)
-            awaitDescription("Close search")
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { searchFocused() }
+            onNodeWithContentDescription("Search notes").performTextInput("milk")
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithContentDescription("Clear search").fetchSemanticsNodes().isNotEmpty()
+            }
 
             press(Key.Escape)
-            awaitDescription("Search notes")
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithContentDescription("Clear search").fetchSemanticsNodes().isEmpty() && !searchFocused()
+            }
         }
+
+    private fun ComposeUiTest.searchFocused() =
+        onAllNodes(hasContentDescription("Search notes") and isFocused()).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun ctrlSSavesWhileTypingAndEscClosesTheNote() =

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
@@ -110,8 +111,8 @@ class TagsTest {
             onNodeWithText("Rename").performClick()
 
             // The tag's name beside the list becomes a field.
-            onNode(hasSetTextAction()).performTextReplacement("house")
-            onNode(hasSetTextAction()).performImeAction()
+            onNode(nameField()).performTextReplacement("house")
+            onNode(nameField()).performImeAction()
 
             awaitText("#house")
             waitUntil("home is gone", UI_TIMEOUT_MS) { onAllNodesWithText("home").fetchSemanticsNodes().isEmpty() }
@@ -127,9 +128,9 @@ class TagsTest {
             onNodeWithText("home").performKeyInput { pressKey(Key.F2) }
             awaitText("Name")
 
-            onNode(hasSetTextAction()).performKeyInput { pressKey(Key.Escape) }
+            onNode(nameField()).performKeyInput { pressKey(Key.Escape) }
             waitUntil("the field closes", UI_TIMEOUT_MS) {
-                onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()
+                onAllNodes(nameField()).fetchSemanticsNodes().isEmpty()
             }
             awaitText("#home")
         }
@@ -140,9 +141,9 @@ class TagsTest {
             onNodeWithText("Tags").performClick()
             awaitText("home")
 
-            onNodeWithText("New tag").performClick()
+            onNodeWithContentDescription("New tag").performClick()
             awaitText("Start a note")
-            onNode(hasSetTextAction()).performTextInput("reading")
+            onNode(nameField()).performTextInput("reading")
             onNodeWithText("Start a note").performClick()
 
             // The tag's notes, with the new note open beside them carrying the tag.
@@ -206,4 +207,7 @@ class TagsTest {
             },
             checks = checks,
         )
+
+    /** A text field other than the page's search (the rename in place, the new tag's name). */
+    private fun nameField() = hasSetTextAction() and !hasContentDescription("Search tags")
 }

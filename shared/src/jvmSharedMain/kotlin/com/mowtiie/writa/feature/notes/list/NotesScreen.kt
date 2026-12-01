@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CardDefaults
@@ -70,8 +71,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -373,17 +377,20 @@ fun NotesScreen(
                         )
                     }
 
-                    state.isSearchOpen -> {
-                        SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
-                    }
-
+                    // The desktop's search is typed in the header's field, not a bar of its own.
                     desktop -> {
                         DesktopNotesHeader(
                             title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
-                            onSearch = actions.onSearchOpen,
+                            search = state.search,
+                            searchOpen = state.isSearchOpen,
+                            actions = actions,
                             onSort = { showSort = true },
                             navigation = navigation,
                         )
+                    }
+
+                    state.isSearchOpen -> {
+                        SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
                     }
 
                     else -> {
@@ -473,7 +480,9 @@ internal val LocalOpenTags = staticCompositionLocalOf<(Long?) -> Unit> { {} }
 private fun DesktopNotesHeader(
     /** The tag view's title, or null for "Notes". */
     title: String?,
-    onSearch: () -> Unit,
+    search: String,
+    searchOpen: Boolean,
+    actions: NotesActions,
     onSort: () -> Unit,
     navigation: NotesNavigation,
 ) {
@@ -489,22 +498,31 @@ private fun DesktopNotesHeader(
                 DrawerButton(navigation.onOpenDrawer)
             }
         },
-        onSearch = onSearch,
+        search = search,
+        searchOpen = searchOpen,
+        onSearchOpen = actions.onSearchOpen,
+        onSearchChange = actions.onSearchChange,
+        onSearchClose = actions.onSearchClose,
         onSort = onSort,
     )
 }
 
 /**
- * The desktop's header over a list of notes (frames 01, 05a, 06; Notes, Archive, Trash): the title, sort and the
- * list's own [actions] (New note is in the rail), then a search field that is always there and opens the search
- * when clicked (as Ctrl+F does).
+ * The desktop's header over a list (frames 01, 05a, 06; Notes, Archive, Trash, Tags): the title, sort and the list's
+ * own [actions], then the search field, always there and typed in where it is: the list filters as you type. A click
+ * or Ctrl+F goes into it; Esc clears it and leaves it; leaving it empty closes the search.
  */
 @Composable
 internal fun DesktopListHeader(
     title: String,
     navigationIcon: @Composable () -> Unit,
-    onSearch: () -> Unit,
+    search: String,
+    searchOpen: Boolean,
+    onSearchOpen: () -> Unit,
+    onSearchChange: (String) -> Unit,
+    onSearchClose: () -> Unit,
     onSort: () -> Unit,
+    hint: String = stringResource(Res.string.notes_search_hint),
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
@@ -520,32 +538,97 @@ internal fun DesktopListHeader(
             }
             actions()
         }
-        val hint = stringResource(Res.string.notes_search_hint)
-        Surface(
-            onClick = onSearch,
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .semantics { contentDescription = hint },
+        ListSearchField(search, searchOpen, onSearchOpen, onSearchChange, onSearchClose, hint)
+    }
+}
+
+/** The search field of [DesktopListHeader]: a rounded field with the search icon, the hint until typed in, and ×. */
+@Composable
+private fun ListSearchField(
+    search: String,
+    searchOpen: Boolean,
+    onSearchOpen: () -> Unit,
+    onSearchChange: (String) -> Unit,
+    onSearchClose: () -> Unit,
+    hint: String,
+) {
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    // Ctrl+F (the list's own handler opens the search; once open, this one goes back into the field).
+    LaunchedEffect(searchOpen) { if (searchOpen && !focused) focus.requestFocus() }
+    OnShortcut(Shortcut.Search, enabled = searchOpen) { focus.requestFocus() }
+    // Esc: clear the search and leave the field (registered when the field is entered, so it answers before a note).
+    OnShortcut(Shortcut.Close, enabled = searchOpen || focused) {
+        onSearchClose()
+        focusManager.clearFocus()
+    }
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.heightIn(min = 44.dp).padding(start = 16.dp, end = 4.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                Icon(
-                    painterResource(Res.drawable.ic_search),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(
+                painterResource(Res.drawable.ic_search),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Box(Modifier.weight(1f).padding(start = 12.dp, end = 8.dp)) {
+                val style = MaterialTheme.typography.bodyLarge
+                if (search.isEmpty()) {
+                    Text(
+                        hint,
+                        style = style,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+                BasicTextField(
+                    value = search,
+                    onValueChange = { text ->
+                        if (!searchOpen) onSearchOpen()
+                        onSearchChange(text)
+                    },
+                    singleLine = true,
+                    textStyle = style.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focus)
+                            .onFocusChanged { state ->
+                                focused = state.isFocused
+                                when {
+                                    state.isFocused && !searchOpen -> onSearchOpen()
+
+                                    // Left empty: nothing is being searched.
+                                    !state.isFocused && searchOpen && search.isEmpty() -> onSearchClose()
+                                }
+                            }.semantics { contentDescription = hint },
                 )
-                Text(
-                    hint,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).padding(start = 12.dp),
-                )
+            }
+            if (search.isNotEmpty()) {
+                val clear = stringResource(Res.string.notes_search_clear)
+                TooltipIconButton(
+                    label = clear,
+                    onClick = {
+                        onSearchChange("")
+                        focus.requestFocus()
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        painterResource(Res.drawable.ic_close),
+                        contentDescription = clear,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }

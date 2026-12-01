@@ -4,7 +4,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isRoot
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -92,9 +95,22 @@ class FramesTest {
             assertEquals(1, onAllNodesWithText("New note").fetchSemanticsNodes().size)
             assertEquals(0, onAllNodesWithContentDescription("Add note").fetchSemanticsNodes().size)
 
+            // The field is typed in where it is: the list filters, and Esc clears it and leaves it.
             onNodeWithContentDescription("Search notes").performClick()
+            onNodeWithContentDescription("Search notes").assertIsFocused()
+            onNodeWithContentDescription("Search notes").performTextInput("groc")
+            awaitDescription("Clear search")
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithText("Holiday plans").fetchSemanticsNodes().isEmpty()
+            }
+            assertEquals(0, onAllNodesWithContentDescription("Close search").fetchSemanticsNodes().size)
+            screenshot("frames-search")
 
-            awaitDescription("Close search")
+            onNodeWithContentDescription("Search notes").performKeyInput { pressKey(Key.Escape) }
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
+                onAllNodesWithText("Holiday plans").fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithContentDescription("Search notes").assertIsNotFocused()
         }
 
     @Test
