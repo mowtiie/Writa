@@ -65,6 +65,19 @@ import com.mowtiie.writa.feature.setup.SetupSheet
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_auto_awesome
+import com.mowtiie.writa.shared.generated.resources.ic_cloud_upload
+import com.mowtiie.writa.shared.generated.resources.ic_contrast
+import com.mowtiie.writa.shared.generated.resources.ic_database
+import com.mowtiie.writa.shared.generated.resources.ic_file_download
+import com.mowtiie.writa.shared.generated.resources.ic_file_upload
+import com.mowtiie.writa.shared.generated.resources.ic_format_heading
+import com.mowtiie.writa.shared.generated.resources.ic_login
+import com.mowtiie.writa.shared.generated.resources.ic_logout
+import com.mowtiie.writa.shared.generated.resources.ic_mail
+import com.mowtiie.writa.shared.generated.resources.ic_palette
+import com.mowtiie.writa.shared.generated.resources.ic_sync
+import com.mowtiie.writa.shared.generated.resources.ic_visibility_off
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.settings_account_summary
 import com.mowtiie.writa.shared.generated.resources.settings_appearance
@@ -250,6 +263,8 @@ fun SettingsScreen(
     }
 
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    // "Battery saver" only where there is one to follow.
+    val themes = Theme.entries.filter { it != Theme.Battery || batterySaverAvailable }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     ReadableColumn {
         Scaffold(
@@ -259,6 +274,17 @@ fun SettingsScreen(
                     title = { TopBarTitle(stringResource(Res.string.settings_title)) },
                     navigationIcon = { DrawerButton(onOpenDrawer) },
                     scrollBehavior = scrollBehavior,
+                    // On the desktop the bar stays the page's colour when scrolled: in the readable column, a tint
+                    // would be a box floating over the page.
+                    colors =
+                        if (LocalShortcuts.current != null) {
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background,
+                                scrolledContainerColor = MaterialTheme.colorScheme.background,
+                            )
+                        } else {
+                            TopAppBarDefaults.topAppBarColors()
+                        },
                 )
             },
             snackbarHost = { SnackbarHost(snackbarHost) },
@@ -268,15 +294,19 @@ fun SettingsScreen(
                 PreferenceGroup(
                     Res.string.settings_appearance,
                     listOfNotNull(
-                        Preference.Action(
+                        Preference.Choice(
                             title = stringResource(Res.string.settings_theme),
-                            summary = stringResource(themeLabel(state.settings.theme)),
-                            onClick = { dialog = SettingsDialog.Theme },
+                            options = themes.map { stringResource(themeLabel(it)) },
+                            selected = themes.indexOf(state.settings.theme),
+                            onSelect = { actions.onThemeChange(themes[it]) },
+                            icon = Res.drawable.ic_palette,
                         ),
-                        Preference.Action(
+                        Preference.Choice(
                             title = stringResource(Res.string.settings_contrast),
-                            summary = stringResource(contrastLabel(state.settings.contrast)),
-                            onClick = { dialog = SettingsDialog.Contrast },
+                            options = Contrast.entries.map { stringResource(contrastLabel(it)) },
+                            selected = state.settings.contrast.ordinal,
+                            onSelect = { actions.onContrastChange(Contrast.entries[it]) },
+                            icon = Res.drawable.ic_contrast,
                         ),
                         if (dynamicColorAvailable) {
                             Preference.Toggle(
@@ -284,6 +314,7 @@ fun SettingsScreen(
                                 summary = stringResource(Res.string.settings_dynamic_color_summary),
                                 checked = state.settings.dynamicColor,
                                 onCheckedChange = actions.onDynamicColorChange,
+                                icon = Res.drawable.ic_auto_awesome,
                             )
                         } else {
                             null
@@ -298,6 +329,7 @@ fun SettingsScreen(
                             summary = stringResource(Res.string.settings_render_markdown_summary),
                             checked = state.settings.renderMarkdown,
                             onCheckedChange = actions.onRenderMarkdownChange,
+                            icon = Res.drawable.ic_format_heading,
                         ),
                     ),
                 )
@@ -309,6 +341,7 @@ fun SettingsScreen(
                             summary = stringResource(Res.string.settings_screen_privacy_summary),
                             checked = state.settings.screenPrivacy,
                             onCheckedChange = actions.onScreenPrivacyChange,
+                            icon = Res.drawable.ic_visibility_off,
                         ),
                     ),
                 )
@@ -319,11 +352,13 @@ fun SettingsScreen(
                             title = stringResource(Res.string.settings_import),
                             summary = stringResource(Res.string.settings_import_summary),
                             onClick = actions.onImport,
+                            icon = Res.drawable.ic_file_download,
                         ),
                         Preference.Action(
                             title = stringResource(Res.string.settings_export),
                             summary = stringResource(Res.string.settings_export_summary),
                             onClick = actions.onExport,
+                            icon = Res.drawable.ic_file_upload,
                         ),
                     ),
                 )
@@ -340,30 +375,6 @@ fun SettingsScreen(
     }
 
     when (dialog) {
-        SettingsDialog.Theme -> {
-            ChoiceDialog(
-                title = stringResource(Res.string.settings_theme),
-                // "Battery saver" only where there is one to follow.
-                options =
-                    Theme.entries
-                        .filter { it != Theme.Battery || batterySaverAvailable }
-                        .map { it to stringResource(themeLabel(it)) },
-                selected = state.settings.theme,
-                onSelect = actions.onThemeChange,
-                onDismiss = { dialog = null },
-            )
-        }
-
-        SettingsDialog.Contrast -> {
-            ChoiceDialog(
-                title = stringResource(Res.string.settings_contrast),
-                options = Contrast.entries.map { it to stringResource(contrastLabel(it)) },
-                selected = state.settings.contrast,
-                onSelect = actions.onContrastChange,
-                onDismiss = { dialog = null },
-            )
-        }
-
         SettingsDialog.ChangeServer -> {
             ChangeServerDialog(
                 // Only a signed-in account has changes waiting for it.
@@ -397,7 +408,7 @@ fun SettingsScreen(
     state.busy?.let { ProgressDialog(it) }
 }
 
-private enum class SettingsDialog { Theme, Contrast, SignOut, ChangeServer }
+private enum class SettingsDialog { SignOut, ChangeServer }
 
 /**
  * Backing up and syncing, step by step: connect a server, sign in, then the account with its sync status. The notes
@@ -415,6 +426,7 @@ private fun SyncSection(
             title = stringResource(Res.string.settings_change_server),
             summary = stringResource(Res.string.settings_change_server_summary),
             onClick = onChangeServer,
+            icon = Res.drawable.ic_database,
         )
     val rows =
         when (state.account) {
@@ -424,6 +436,7 @@ private fun SyncSection(
                         title = stringResource(Res.string.settings_connect_server),
                         summary = stringResource(Res.string.settings_connect_server_summary),
                         onClick = actions.onConnectServer,
+                        icon = Res.drawable.ic_cloud_upload,
                     ),
                 )
             }
@@ -434,6 +447,7 @@ private fun SyncSection(
                         title = stringResource(Res.string.settings_sign_in),
                         summary = stringResource(Res.string.settings_sign_in_summary),
                         onClick = actions.onSignIn,
+                        icon = Res.drawable.ic_login,
                     ),
                     changeServer,
                 )
@@ -444,17 +458,20 @@ private fun SyncSection(
                     Preference.Action(
                         title = state.email ?: stringResource(Res.string.settings_signed_in),
                         summary = state.server?.let { stringResource(Res.string.settings_account_summary, it) },
+                        icon = Res.drawable.ic_mail,
                     ),
                     Preference.Action(
                         title = stringResource(Res.string.settings_sync_now),
                         summary = syncSummary(state),
                         // A second tap while a sync runs would only queue another one.
                         onClick = actions.onSyncNow.takeUnless { state.syncing },
+                        icon = Res.drawable.ic_sync,
                     ),
                     Preference.Action(
                         title = stringResource(Res.string.settings_sign_out),
                         summary = stringResource(Res.string.settings_sign_out_summary),
                         onClick = onSignOut,
+                        icon = Res.drawable.ic_logout,
                     ),
                     changeServer,
                 )
@@ -514,36 +531,6 @@ private fun SignOutDialog(
         title = { Text(stringResource(Res.string.settings_sign_out_title)) },
         text = { DialogContent { Text(message) } },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.settings_sign_out)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
-    )
-}
-
-@Composable
-private fun <T> ChoiceDialog(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            DialogContent(Modifier.selectableGroup()) {
-                for ((value, label) in options) {
-                    ChoiceRow(
-                        label = label,
-                        selected = value == selected,
-                        onClick = {
-                            onSelect(value)
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-        },
-        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
 }
