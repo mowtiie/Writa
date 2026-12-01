@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TextMenuItem
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -90,11 +93,15 @@ import com.mowtiie.writa.shared.generated.resources.editor_menu_save
 import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_redo
 import com.mowtiie.writa.shared.generated.resources.editor_saved
+import com.mowtiie.writa.shared.generated.resources.editor_status_characters
+import com.mowtiie.writa.shared.generated.resources.editor_status_characters_selected
 import com.mowtiie.writa.shared.generated.resources.editor_status_edited
-import com.mowtiie.writa.shared.generated.resources.editor_status_markdown
-import com.mowtiie.writa.shared.generated.resources.editor_status_plain
-import com.mowtiie.writa.shared.generated.resources.editor_status_shortcuts
+import com.mowtiie.writa.shared.generated.resources.editor_status_edited_hours
+import com.mowtiie.writa.shared.generated.resources.editor_status_edited_minutes
+import com.mowtiie.writa.shared.generated.resources.editor_status_edited_now
+import com.mowtiie.writa.shared.generated.resources.editor_status_shortcuts_button
 import com.mowtiie.writa.shared.generated.resources.editor_status_words
+import com.mowtiie.writa.shared.generated.resources.editor_status_words_selected
 import com.mowtiie.writa.shared.generated.resources.editor_style_heading
 import com.mowtiie.writa.shared.generated.resources.editor_style_normal
 import com.mowtiie.writa.shared.generated.resources.editor_text_style
@@ -106,15 +113,18 @@ import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
 import com.mowtiie.writa.shared.generated.resources.ic_format_heading
 import com.mowtiie.writa.shared.generated.resources.ic_format_paragraph
+import com.mowtiie.writa.shared.generated.resources.ic_keyboard
 import com.mowtiie.writa.shared.generated.resources.ic_more_horiz
 import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_redo
 import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import java.time.Instant
 
 /** The writing column's widest: long lines stay readable on a wide window (frame 00). */
 internal val WritingWidth = 720.dp
@@ -169,38 +179,106 @@ internal fun TagChips(
 }
 
 /**
- * The line under the desktop's editor: when the note was last edited, how many words it has, whether it is shown as
- * Markdown, and where the shortcuts are (frames 01, 05b, 06).
+ * The line under the desktop's editor, in the editor's colour with a line above it: when the note was last edited
+ * ("Edited 5 minutes ago", kept up to date), then at the end its words and characters ("12 of 340 words" while text is
+ * selected) and a button for the keyboard shortcuts (Ctrl+/).
  */
 @Composable
-internal fun EditorStatusLine(state: EditorUiState) {
+internal fun EditorStatusLine(
+    state: EditorUiState,
+    content: TextFieldState?,
+) {
+    // The time moves on while the note stays open: once a minute is enough for "minutes ago".
+    var now by remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(STATUS_TICK_MS)
+            now = Instant.now()
+        }
+    }
     val dates = remember { NoteDates() }
-    val words = remember(state.draft.content) { WordPattern.findAll(state.draft.content).count() }
-    val parts =
-        listOfNotNull(
-            state.updatedAt?.takeUnless { state.isNew }?.let(dates::format)?.let {
-                stringResource(Res.string.editor_status_edited, it)
-            },
-            pluralStringResource(Res.plurals.editor_status_words, words, words),
-            stringResource(
-                if (LocalRenderMarkdown.current) Res.string.editor_status_markdown else Res.string.editor_status_plain,
-            ),
-            stringResource(Res.string.editor_status_shortcuts),
-        )
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+    val edited =
+        state.updatedAt?.takeUnless { state.isNew }?.let { at ->
+            when (val ago = EditedAgo.of(at, now)) {
+                EditedAgo.JustNow -> {
+                    stringResource(Res.string.editor_status_edited_now)
+                }
+
+                is EditedAgo.Minutes -> {
+                    pluralStringResource(
+                        Res.plurals.editor_status_edited_minutes,
+                        ago.count,
+                        ago.count,
+                    )
+                }
+
+                is EditedAgo.Hours -> {
+                    pluralStringResource(Res.plurals.editor_status_edited_hours, ago.count, ago.count)
+                }
+
+                EditedAgo.Earlier, null -> {
+                    dates.format(at)?.let { stringResource(Res.string.editor_status_edited, it) }
+                }
+            }
+        }
+    val counts by remember(content, state.draft.content) {
+        derivedStateOf {
+            if (content != null) {
+                TextCounts.of(content.text, content.selection.start, content.selection.end)
+            } else {
+                TextCounts.of(state.draft.content, 0, 0)
+            }
+        }
+    }
+    val words =
+        counts.selectedWords?.let {
+            pluralStringResource(Res.plurals.editor_status_words_selected, counts.words, it, counts.words)
+        } ?: pluralStringResource(Res.plurals.editor_status_words, counts.words, counts.words)
+    val characters =
+        counts.selectedCharacters?.let {
+            pluralStringResource(
+                Res.plurals.editor_status_characters_selected,
+                counts.characters,
+                it,
+                counts.characters,
+            )
+        } ?: pluralStringResource(Res.plurals.editor_status_characters, counts.characters, counts.characters)
+    val shortcuts = LocalShortcuts.current
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ) {
-            for (part in parts) Text(part, style = MaterialTheme.typography.labelMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(start = 24.dp, end = 8.dp),
+            ) {
+                Text(edited.orEmpty(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text("$words · $characters", style = MaterialTheme.typography.labelMedium)
+                if (shortcuts != null) {
+                    val label = stringResource(Res.string.editor_status_shortcuts_button)
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                        TooltipIconButton(
+                            label = label,
+                            onClick = { shortcuts.dispatch(Shortcut.ShowShortcuts) },
+                            modifier = Modifier.padding(start = 8.dp).size(28.dp),
+                        ) {
+                            Icon(
+                                painterResource(Res.drawable.ic_keyboard),
+                                contentDescription = label,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-private val WordPattern = Regex("\\S+")
+/** How often the status line looks at the clock. */
+private const val STATUS_TICK_MS = 30_000L
 
 /**
  * The desktop's editor bar (Option C): only what is about the note. Write / Preview / Split as a connected button
