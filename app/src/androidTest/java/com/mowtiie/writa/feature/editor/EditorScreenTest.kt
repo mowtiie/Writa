@@ -44,6 +44,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -503,6 +504,20 @@ class EditorScreenTest {
 
         assertEquals("Buy **milk** now", state.draft.content)
         assertEquals(TextRange(6, 10), state.contentSelection)
+    }
+
+    @Test
+    fun aHardwareKeyboardsFormattingKeysFormatTheText() {
+        show(existing.copy(draft = NoteDraft("Seven", "Buy milk now"), contentSelection = TextRange(4, 8)))
+        focusContent()
+
+        contentField().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.B) } }
+        rule.waitForIdle()
+        assertEquals("Buy **milk** now", state.draft.content)
+
+        contentField().performKeyInput { withKeysDown(listOf(Key.CtrlLeft, Key.AltLeft)) { pressKey(Key.One) } }
+        rule.waitForIdle()
+        assertEquals("# Buy **milk** now", state.draft.content)
     }
 
     @Test
