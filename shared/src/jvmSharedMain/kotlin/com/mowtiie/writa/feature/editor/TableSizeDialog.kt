@@ -10,22 +10,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScrollField
+import androidx.compose.material3.ScrollFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberScrollFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,6 +52,7 @@ import com.mowtiie.writa.shared.generated.resources.table_insert
 import com.mowtiie.writa.shared.generated.resources.table_more
 import com.mowtiie.writa.shared.generated.resources.table_rows
 import com.mowtiie.writa.shared.generated.resources.table_size
+import com.mowtiie.writa.shared.generated.resources.table_size_range
 import com.mowtiie.writa.shared.generated.resources.table_size_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -58,8 +65,8 @@ private const val MAX_ROWS = 50
 
 /**
  * How big a new table is: columns and rows (under the header). On the desktop a grid to hover and click, as Typora and
- * Google Docs have, and steppers under it for larger sizes or the keyboard; on the phone, the steppers. [onPick] gets
- * the columns and the rows.
+ * Google Docs have, and steppers under it for larger sizes or the keyboard; on the phone, two Material scroll fields
+ * (wheels to flick, as in its time picker). [onPick] gets the columns and the rows.
  */
 @Composable
 internal fun TableSizeDialog(
@@ -86,12 +93,16 @@ internal fun TableSizeDialog(
                             onPick = onPick,
                         )
                     }
-                    Text(
-                        stringResource(Res.string.table_size, columns, rows),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Stepper(Res.string.table_columns, columns, 1..MAX_COLUMNS) { columns = it }
-                    Stepper(Res.string.table_rows, rows, 1..MAX_ROWS) { rows = it }
+                    if (desktop) {
+                        Text(
+                            stringResource(Res.string.table_size, columns, rows),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Stepper(Res.string.table_columns, columns, 1..MAX_COLUMNS) { columns = it }
+                        Stepper(Res.string.table_rows, rows, 1..MAX_ROWS) { rows = it }
+                    } else {
+                        SizeWheels(columns, rows, onColumns = { columns = it }, onRows = { rows = it })
+                    }
                 }
             }
         },
@@ -171,5 +182,78 @@ private fun Stepper(
             Icon(painterResource(Res.drawable.ic_add), contentDescription = more)
         }
         Box(Modifier.padding(end = 4.dp))
+    }
+}
+
+/** The phone's size: columns × rows on two scroll fields, each named under it. */
+@Composable
+private fun SizeWheels(
+    columns: Int,
+    rows: Int,
+    onColumns: (Int) -> Unit,
+    onRows: (Int) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Wheel(Res.string.table_columns, columns, MAX_COLUMNS, onColumns)
+        Text(
+            "\u00d7",
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+        Wheel(Res.string.table_rows, rows, MAX_ROWS, onRows)
+    }
+}
+
+/** One scroll field of 1 to [max] ([ScrollField] counts its options from 0), with its name under it. */
+@Composable
+private fun Wheel(
+    label: StringResource,
+    value: Int,
+    max: Int,
+    onChange: (Int) -> Unit,
+) {
+    val name = stringResource(label)
+    val state = rememberScrollFieldState(itemCount = max, index = value - 1)
+    val current by rememberUpdatedState(onChange)
+    LaunchedEffect(state) { snapshotFlow { state.selectedOption }.collect { current(it + 1) } }
+    val colors = ScrollFieldDefaults.colors()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        ScrollField(
+            state = state,
+            // The wheel wraps around, so its range is said as well.
+            contentDescription = stringResource(Res.string.table_size_range, name, max),
+            // Material's height: the dialog's body scrolls, so it would otherwise be measured without a limit.
+            modifier = Modifier.width(96.dp).height(ScrollFieldDefaults.ScrollFieldHeight),
+            colors = colors,
+            fieldAccessibilityDescription = { index -> (index + 1).toString() },
+        ) { index, selected, enabled ->
+            Text(
+                (index + 1).toString(),
+                style =
+                    if (selected) {
+                        MaterialTheme.typography.displayMedium
+                    } else {
+                        MaterialTheme.typography.headlineSmall
+                    },
+                color =
+                    when {
+                        !enabled && selected -> colors.disabledSelectedContentColor
+                        !enabled -> colors.disabledContentColor
+                        selected -> colors.selectedContentColor
+                        else -> colors.contentColor
+                    },
+            )
+        }
+        Text(
+            name,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Clear of the next number, which peeks past the field's edge.
+            modifier = Modifier.padding(top = 12.dp).clearAndSetSemantics {},
+        )
     }
 }
