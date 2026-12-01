@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Writa</string>
-    <string name="note_conflict_copy_title">%1$s (conflict copy)</string>
+    <string name="note_conflict_copy_title">%1$s (conflict copy, %2$s)</string>
 
     <string name="setup_title">Server Setup</string>
     <string name="setup_url_label">Server URL</string>

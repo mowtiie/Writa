@@ -28,7 +28,7 @@ import com.mowtiie.writa.feature.notes.cache.NoteCache
 import com.mowtiie.writa.feature.notes.cache.SessionCacheOwnerSource
 import com.mowtiie.writa.feature.notes.cache.UuidClientIdGenerator
 import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
-import com.mowtiie.writa.feature.notes.sync.ConflictTitle
+import com.mowtiie.writa.feature.notes.sync.DatedConflictTitle
 import com.mowtiie.writa.feature.notes.sync.ReconnectSync
 import com.mowtiie.writa.feature.notes.sync.SyncEngine
 import com.mowtiie.writa.feature.settings.StartAtLogin
@@ -38,8 +38,6 @@ import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.setup.HttpServerProbe
 import com.mowtiie.writa.feature.setup.ServerProbe
 import com.mowtiie.writa.feature.setup.SetupDefaults
-import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.note_conflict_copy_title
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +49,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.time.Clock
 
@@ -141,11 +138,7 @@ class DesktopContainer(
     }
 
     private val syncEngine: SyncEngine by lazy {
-        val conflictTitle =
-            object : ConflictTitle {
-                override suspend fun of(title: String) = getString(Res.string.note_conflict_copy_title, title)
-            }
-        SyncEngine(noteCache, remote, conflictTitle, clientIds, applicationScope)
+        SyncEngine(noteCache, remote, DatedConflictTitle(), clientIds, applicationScope)
     }
 
     override val noteRepository: NoteRepository by lazy {

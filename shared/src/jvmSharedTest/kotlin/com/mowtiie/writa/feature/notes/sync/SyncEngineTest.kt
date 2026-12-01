@@ -75,8 +75,10 @@ class SyncEngineTest {
         title: String = "t$id",
         content: String = "c$id",
         updatedAt: String = T1,
+        deletedAt: String? = null,
     ) = """{"id":$id,"title":"$title","content":"$content","tags":[],"pinned":false,"archived":false,""" +
-        """"created_at":"$T0","updated_at":"$updatedAt","deleted_at":null,"client_id":null}"""
+        """"created_at":"$T0","updated_at":"$updatedAt","deleted_at":${deletedAt?.let { "\"$it\"" } ?: "null"},""" +
+        """"client_id":null}"""
 
     private fun ok(vararg rows: String) =
         MockResponse().setResponseCode(200).setBody(rows.joinToString(prefix = "[", postfix = "]"))
@@ -267,6 +269,37 @@ class SyncEngineTest {
 
         assertEquals("2026-11-02T00:00:00Z", requestBody(next()).getValue("deleted_at").jsonPrimitive.content)
         assertEquals(JsonNull, requestBody(next()).getValue("deleted_at"))
+    }
+
+    @Test
+    fun anEditToANoteTrashedElsewhereBringsItBack() {
+        seedSynced(5)
+        edit(note(5, content = "my edit"), DirtyMask.TEXT) // out of the trash here
+        server.enqueue(ok(row(5, content = "my edit", deletedAt = "2026-11-02T00:00:00Z"))) // trashed there
+        server.enqueue(ok(row(5, content = "my edit")))
+
+        assertTrue(pass())
+
+        assertEquals("my edit", requestBody(next()).getValue("content").jsonPrimitive.content)
+        val restore = requestBody(next())
+        assertEquals(setOf("deleted_at"), restore.keys)
+        assertEquals(JsonNull, restore.getValue("deleted_at"))
+        val stored = runBlocking { cache.get(5) }
+        assertEquals("my edit", stored?.content)
+        assertEquals(null, stored?.deletedAt)
+    }
+
+    @Test
+    fun anEditMadeHereToANoteTrashedHereStaysInTheTrash() {
+        seedSynced(5)
+        edit(note(5, content = "my edit").copy(deletedAt = "2026-11-02T00:00:00Z"), DirtyMask.TEXT or DirtyMask.TRASH)
+        server.enqueue(ok(row(5, content = "my edit", deletedAt = "2026-11-02T00:00:00Z")))
+
+        assertTrue(pass())
+
+        next()
+        assertEquals(1, server.requestCount)
+        assertEquals("2026-11-02T00:00:00Z", runBlocking { cache.get(5) }?.deletedAt)
     }
 
     // ---------------------------- conflicts ----------------------------
