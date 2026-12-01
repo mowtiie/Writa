@@ -99,6 +99,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_search_close
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
+import com.mowtiie.writa.shared.generated.resources.table_insert
 import com.mowtiie.writa.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -636,6 +637,11 @@ class EditorScreenTest {
             val before = state.draft.content
             format(button)
             rule.waitForIdle()
+            // Table asks how big first.
+            if (button == Res.string.editor_format_table) {
+                rule.onNodeWithText(text(Res.string.table_insert)).performClick()
+                rule.waitForIdle()
+            }
             assertTrue(text(button), state.draft.content != before)
         }
     }
