@@ -31,6 +31,7 @@ import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
 import com.mowtiie.writa.feature.notes.sync.ConflictTitle
 import com.mowtiie.writa.feature.notes.sync.ReconnectSync
 import com.mowtiie.writa.feature.notes.sync.SyncEngine
+import com.mowtiie.writa.feature.settings.StartAtLogin
 import com.mowtiie.writa.feature.settings.backup.BackupFormat
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
@@ -112,6 +113,9 @@ class DesktopContainer(
     /** The desktop app has no built-in server; the user enters their own. */
     override val setupDefaults: SetupDefaults = SetupDefaults(url = "", key = "")
     override val versionName: String = BuildInfo.VERSION_NAME
+
+    /** "Start with Windows", for the installed app. */
+    override val startAtLogin: StartAtLogin by lazy { WindowsStartAtLogin() }
 
     // ------------------------------------------------------------- notes
 

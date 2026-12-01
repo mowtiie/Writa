@@ -48,15 +48,25 @@ import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.tray_new_note
 import com.mowtiie.writa.shared.generated.resources.tray_open
 import com.mowtiie.writa.shared.generated.resources.tray_quit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.stringResource
 import java.awt.image.BufferedImage
 import java.io.File
 import kotlin.math.roundToInt
 
-fun main() {
+fun main(args: Array<String>) {
     val container = DesktopContainer(DesktopDirs.data)
+    // Started with Windows: kept in the tray when it is on, or minimized, rather than opened over what the user does.
+    val background = WindowsStartAtLogin.BACKGROUND_ARG in args
+    val trayAtStart =
+        runBlocking {
+            container.settingsStore.settings
+                .first()
+                .keepInTray
+        }
     container.applicationScope.launch { container.sessionStore.warmUp() }
     container.reconnectSync.start()
     container.desktopSync.start()
@@ -69,6 +79,7 @@ fun main() {
         val state =
             rememberWindowState(
                 placement = if (saved?.maximized == true) WindowPlacement.Maximized else WindowPlacement.Floating,
+                isMinimized = background && !trayAtStart,
                 position = saved?.let { WindowPosition(it.x.dp, it.y.dp) } ?: WindowPosition(Alignment.Center),
                 size = saved?.let { DpSize(it.width.dp, it.height.dp) } ?: DpSize(1200.dp, 800.dp),
             )
@@ -98,8 +109,8 @@ fun main() {
 
         // The tray (a setting): while on, the X leaves Writa there, still syncing, until Quit in its menu.
         val keepInTray by remember { container.settingsStore.settings.map { it.keepInTray } }
-            .collectAsState(initial = false)
-        var visible by remember { mutableStateOf(true) }
+            .collectAsState(initial = trayAtStart)
+        var visible by remember { mutableStateOf(!(background && trayAtStart)) }
         // Turned off while the window is hidden: nothing would be left to bring it back from.
         LaunchedEffect(keepInTray) { if (!keepInTray) visible = true }
         var raise by remember { mutableIntStateOf(0) }

@@ -55,6 +55,8 @@ sealed interface Preference {
         val checked: Boolean,
         val onCheckedChange: (Boolean) -> Unit,
         val icon: DrawableResource? = null,
+        /** False greys the row out (a setting this build cannot change); its summary says why. */
+        val enabled: Boolean = true,
     ) : Preference
 
     /**
@@ -150,11 +152,12 @@ private fun ToggleItem(
 ) {
     SegmentedListItem(
         onClick = { item.onCheckedChange(!item.checked) },
+        enabled = item.enabled,
         shapes = shapes,
         colors = groupColors(),
         leadingContent = item.icon?.let { { Icon(painterResource(it), contentDescription = null) } },
         supportingContent = item.summary?.let { { Text(it) } },
-        trailingContent = { Switch(checked = item.checked, onCheckedChange = null) },
+        trailingContent = { Switch(checked = item.checked, onCheckedChange = null, enabled = item.enabled) },
         modifier =
             Modifier.semantics {
                 role = Role.Switch
@@ -211,7 +214,11 @@ private fun ChoiceItem(
 /** Filled rows that stand out from the screen's background, as the segmented list samples have them. */
 @Composable
 private fun groupColors() =
-    ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ListItemDefaults.segmentedColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        // A greyed-out row stays part of its group.
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+    )
 
 /** The space between the screen's edges and a group. */
 private val GroupMargin = 16.dp
