@@ -1,6 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -169,4 +170,22 @@ val releaseMsi by tasks.registering(Copy::class) {
             .writeText("$hex  $name.msi\n")
         logger.lifecycle("Wrote ${msi.path}\nSHA-256 $hex\nSign it: gpg --armor --detach-sign $name.msi")
     }
+}
+
+// The desktop side of the two-device sync test (SyncDriver.kt): one command per run, against the server in
+// local.properties. Not part of the build; see the driver for its commands.
+tasks.register<JavaExec>("syncDriver") {
+    group = "verification"
+    description = "Runs one SyncDriver command: -Pargs=\"<data dir>|<command>|<args…>\"."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.mowtiie.writa.desktop.SyncDriverKt"
+    val local = Properties()
+    rootProject
+        .file("local.properties")
+        .takeIf { it.exists() }
+        ?.inputStream()
+        ?.use(local::load)
+    environment("WRITA_URL", local.getProperty("SUPABASE_URL", ""))
+    environment("WRITA_KEY", local.getProperty("SUPABASE_KEY", ""))
+    args((project.findProperty("args") as String?)?.split(' ') ?: emptyList<String>())
 }
