@@ -3,6 +3,7 @@ package com.mowtiie.writa.desktop
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.stringResource
+import java.awt.Window
 import java.awt.image.BufferedImage
 import java.io.File
 import kotlin.math.roundToInt
@@ -170,7 +172,7 @@ fun main(args: Array<String>) {
             // Each time the window comes to the front, the notes are brought up to date.
             val focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(focused) { if (focused) container.desktopSync.onWindowFocused() }
-            WritaWindowContent(container, shortcuts, windowTitle)
+            WritaWindowContent(container, shortcuts, windowTitle, window)
         }
     }
 }
@@ -197,6 +199,8 @@ internal fun WritaWindowContent(
     container: DesktopContainer,
     shortcuts: Shortcuts = remember { Shortcuts() },
     windowTitle: WindowTitle = remember { WindowTitle() },
+    /** The real window, whose title bar takes the app's colours; none in tests. */
+    window: Window? = null,
 ) {
     val viewModel =
         viewModel { MainViewModel(container.connectionStore, container.sessionStore, container.settingsStore) }
@@ -207,6 +211,13 @@ internal fun WritaWindowContent(
     // Windows has no battery saver theme switch for apps to follow; "Battery saver" reads as light.
     val darkTheme = current.theme.isDark(isSystemInDarkTheme(), batterySaver = false)
     WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
+        // The title bar in the rail's colour, so the window's top runs into it; it follows the theme as it changes.
+        if (window != null) {
+            val colors = MaterialTheme.colorScheme
+            LaunchedEffect(colors, darkTheme) {
+                WindowChrome.apply(window, colors.surfaceContainer, colors.onSurface, colors.outlineVariant, darkTheme)
+            }
+        }
         CompositionLocalProvider(
             LocalAppContainer provides container,
             LocalShortcuts provides shortcuts,
