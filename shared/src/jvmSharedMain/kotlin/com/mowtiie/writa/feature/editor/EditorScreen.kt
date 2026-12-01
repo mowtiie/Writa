@@ -93,6 +93,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -141,12 +142,14 @@ import com.mowtiie.writa.core.ui.markdown.TableAction
 import com.mowtiie.writa.core.ui.markdown.TableCell
 import com.mowtiie.writa.core.ui.markdown.TableDocument
 import com.mowtiie.writa.core.ui.markdown.TableEditing
+import com.mowtiie.writa.core.ui.markdown.TableTransfer
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.setHeading
 import com.mowtiie.writa.core.ui.markdown.tableAction
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.menuItemIcon
+import com.mowtiie.writa.core.ui.plainTextClipEntry
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
@@ -235,6 +238,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
+import com.mowtiie.writa.shared.generated.resources.table_copied_csv
 import com.mowtiie.writa.shared.generated.resources.table_edit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -388,6 +392,19 @@ fun EditorScreen(
     var editingTable by remember { mutableStateOf<LocatedTable?>(null) }
     var pickingTable by remember { mutableStateOf(false) }
     val insertTable: (() -> Unit)? = content?.let { { pickingTable = true } }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val copiedCsv = stringResource(Res.string.table_copied_csv)
+    val copyTable: (TableDocument, Boolean) -> Unit = { table, say ->
+        scope.launch {
+            clipboard.setClipEntry(plainTextClipEntry(copiedCsv, TableTransfer.toCsv(table)))
+            if (say) snackbarHost.showSnackbar(copiedCsv)
+        }
+    }
+    val copyTableAt: ((Int) -> Unit)? =
+        content?.let { field ->
+            { offset -> TableDocument.at(field.text.toString(), offset)?.let { copyTable(it.table, true) } }
+        }
     val editTable: ((Int) -> Boolean)? =
         content?.let { field ->
             { offset: Int -> TableDocument.at(field.text.toString(), offset)?.also { editingTable = it } != null }
@@ -407,6 +424,7 @@ fun EditorScreen(
             LocalInlineTagField provides tagField,
             LocalTableEdit provides editTable,
             LocalTableInsert provides insertTable,
+            LocalTableCopy provides copyTableAt,
         ) {
             EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
         }
@@ -434,6 +452,8 @@ fun EditorScreen(
                 editingTable = null
             },
             onCancel = { editingTable = null },
+            // The dialog says so itself: the snackbar is behind it.
+            onCopy = { table -> copyTable(table, false) },
         )
     }
     if (showDiscard) {
@@ -1642,6 +1662,9 @@ internal fun TextFieldState.formatOrEditTable(
 
 /** Asks how big a new table is, then inserts it at the cursor; provided by the editor. */
 val LocalTableInsert = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Copies the table at an offset in the note as CSV, and says so; provided by the editor. */
+val LocalTableCopy = staticCompositionLocalOf<((Int) -> Unit)?> { null }
 
 /** An item of the editor's ⋮ menu, its icon in front. */
 @Composable

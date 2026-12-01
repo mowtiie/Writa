@@ -115,6 +115,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_drop_down
 import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
+import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_format_heading
 import com.mowtiie.writa.shared.generated.resources.ic_format_paragraph
@@ -124,6 +125,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_redo
 import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.table_copy_csv
 import com.mowtiie.writa.shared.generated.resources.table_edit
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
@@ -950,6 +952,8 @@ private fun tableMenu(
     cell: TableCell,
     editTable: ((Int) -> Boolean)?,
 ): TextMenuItem {
+    val copyTable = LocalTableCopy.current
+
     @Composable
     fun item(button: TableActionButton) =
         TextMenuItem(
@@ -970,13 +974,18 @@ private fun tableMenu(
             TableActionButtons.alignments.map { item(it) },
         ) +
             listOfNotNull(
-                editTable?.let { edit ->
-                    listOf(
+                listOfNotNull(
+                    editTable?.let { edit ->
                         TextMenuItem(stringResource(Res.string.table_edit), Res.drawable.ic_edit) {
                             edit(content.selection.start)
-                        },
-                    )
-                },
+                        }
+                    },
+                    copyTable?.let { copy ->
+                        TextMenuItem(stringResource(Res.string.table_copy_csv), Res.drawable.ic_copy) {
+                            copy(content.selection.start)
+                        }
+                    },
+                ).takeIf { it.isNotEmpty() },
             )
     return TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon, submenu = groups)
 }

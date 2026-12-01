@@ -474,6 +474,8 @@
     <string name="table_fewer">Fewer %1$s</string>
     <string name="table_more">More %1$s</string>
     <string name="table_insert">Insert</string>
+    <string name="table_copy_csv">Copy as CSV</string>
+    <string name="table_copied_csv">Table copied as CSV</string>
     <string name="editor_link_missing_title">No note called “%1$s”</string>
     <string name="editor_link_missing_message">Create it, and open it?</string>
     <string name="editor_link_create">Create</string>
