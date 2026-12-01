@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_cloud_done
 import com.mowtiie.writa.shared.generated.resources.ic_cloud_off
@@ -37,6 +38,7 @@ import com.mowtiie.writa.shared.generated.resources.sync_card_at
 import com.mowtiie.writa.shared.generated.resources.sync_card_changes
 import com.mowtiie.writa.shared.generated.resources.sync_card_just_now
 import com.mowtiie.writa.shared.generated.resources.sync_card_local
+import com.mowtiie.writa.shared.generated.resources.sync_card_local_phone
 import com.mowtiie.writa.shared.generated.resources.sync_card_local_short
 import com.mowtiie.writa.shared.generated.resources.sync_card_local_summary
 import com.mowtiie.writa.shared.generated.resources.sync_card_minutes_ago
@@ -163,7 +165,15 @@ private fun syncCardText(status: SyncStatus): SyncCardText =
         SyncStatus.LocalOnly -> {
             SyncCardText(
                 Res.drawable.ic_cloud_off,
-                stringResource(Res.string.sync_card_local),
+                stringResource(
+                    if (LocalShortcuts.current !=
+                        null
+                    ) {
+                        Res.string.sync_card_local
+                    } else {
+                        Res.string.sync_card_local_phone
+                    },
+                ),
                 stringResource(Res.string.sync_card_local_summary),
                 stringResource(Res.string.sync_card_local_short),
             )

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -86,6 +87,9 @@ internal enum class Place(
  * In a [wide] window the drawer stays open beside the top-level screens instead, and ☰ is hidden; other screens (the
  * editor, sign-in) still fill the window. The modal drawer and [content] keep their place in either case, so
  * changing the window's width keeps the screens and their state.
+ *
+ * At its foot, under Settings, the sync card the desktop's rail has ([syncStatus]): a tap syncs ([onSync]), or opens
+ * the settings while there is no account to sync with.
  */
 @Composable
 internal fun AppDrawer(
@@ -93,6 +97,8 @@ internal fun AppDrawer(
     selected: Place?,
     onSelect: (Place) -> Unit,
     wide: Boolean = false,
+    syncStatus: SyncStatus? = null,
+    onSync: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val permanent = wide && selected != null
@@ -100,7 +106,7 @@ internal fun AppDrawer(
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
     Row(Modifier.fillMaxSize()) {
         if (permanent) {
-            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { DrawerItems(selected, onSelect) }
+            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { DrawerItems(selected, onSelect, syncStatus, onSync) }
         }
         Box(Modifier.weight(1f)) {
             ModalNavigationDrawer(
@@ -110,7 +116,7 @@ internal fun AppDrawer(
                     // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
                     // would rest on screen. Only its items are left out while the permanent sheet shows them.
                     ModalDrawerSheet(drawerState) {
-                        if (!permanent) DrawerItems(selected, onSelect)
+                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync)
                     }
                 },
             ) {
@@ -131,6 +137,8 @@ private val PermanentWidth = 360.dp
 private fun DrawerItems(
     selected: Place?,
     onSelect: (Place) -> Unit,
+    syncStatus: SyncStatus?,
+    onSync: () -> Unit,
 ) {
     // The places scroll; Settings stays at the bottom, apart from them (About is a group in the settings).
     Column(Modifier.fillMaxHeight().padding(bottom = 12.dp)) {
@@ -149,6 +157,24 @@ private fun DrawerItems(
         }
         SectionDivider()
         PlaceItem(Place.Settings, selected, onSelect)
+        syncStatus?.let { status ->
+            SyncCard(
+                status = status,
+                expanded = true,
+                onClick = {
+                    when (syncCardAction(status)) {
+                        SyncCardAction.Sync -> onSync()
+                        SyncCardAction.OpenSettings -> onSelect(Place.Settings)
+                    }
+                },
+                modifier =
+                    Modifier
+                        .padding(
+                            NavigationDrawerItemDefaults.ItemPadding,
+                        ).padding(top = 8.dp)
+                        .fillMaxWidth(),
+            )
+        }
     }
 }
 

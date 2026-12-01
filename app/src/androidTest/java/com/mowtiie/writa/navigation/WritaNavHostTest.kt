@@ -53,8 +53,11 @@ import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.drawer_settings
 import com.mowtiie.writa.shared.generated.resources.drawer_tags
 import com.mowtiie.writa.shared.generated.resources.drawer_trash
+import com.mowtiie.writa.shared.generated.resources.sync_card_local_phone
+import com.mowtiie.writa.shared.generated.resources.sync_card_synced
 import com.mowtiie.writa.text
 import org.jetbrains.compose.resources.StringResource
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -74,6 +77,9 @@ class WritaNavHostTest {
         val handle: SavedStateHandle,
     ) : ViewModel()
 
+    private var syncStatus by mutableStateOf<SyncStatus?>(SyncStatus.Synced(null))
+    private var syncs = 0
+
     private fun show(initial: AuthState?) {
         authState = initial
         rule.setContent { AtTabletWidth { Host() } }
@@ -84,6 +90,7 @@ class WritaNavHostTest {
     private fun Host() {
         WritaNavHost(
             authState = authState,
+            syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
             login = { onBack ->
                 Column {
                     Text("login", Modifier.testTag(LOGIN))
@@ -519,6 +526,31 @@ class WritaNavHostTest {
     }
 
     @Test
+    fun theSyncCardSitsUnderSettingsAndATapSyncs() {
+        show(AuthState.SignedIn)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        val settings = rule.onNodeWithText(text(Res.string.drawer_settings)).fetchSemanticsNode().boundsInRoot
+        val card = rule.onNodeWithText(text(Res.string.sync_card_synced)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the card is under Settings", card.top >= settings.bottom)
+
+        rule.onNodeWithText(text(Res.string.sync_card_synced)).performClick()
+        assertEquals(1, syncs)
+    }
+
+    @Test
+    fun withoutAServerTheCardSaysThePhoneAndATapOpensTheSettings() {
+        syncStatus = SyncStatus.LocalOnly
+        show(AuthState.NotConfigured)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onNodeWithText(text(Res.string.sync_card_local_phone)).performClick()
+
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag(SETTINGS).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, syncs)
+    }
+
+    @Test
     fun settingsSitsAtTheBottomOfTheDrawerBelowTheOtherPlaces() {
         show(AuthState.SignedIn)
 
@@ -537,6 +569,7 @@ class WritaNavHostTest {
         rule.setContent {
             inputMode = LocalInputModeManager.current
             WritaNavHost(
+                syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
                 authState = AuthState.SignedIn,
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
@@ -789,6 +822,7 @@ class WritaNavHostTest {
     fun inAWideWindowTheMenuButtonIsHidden() {
         rule.setContent {
             WritaNavHost(
+                syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
                 authState = AuthState.SignedIn,
                 wide = true,
                 notes = { DrawerButton(it.onOpenDrawer) },

@@ -83,6 +83,8 @@ fun WritaNavHost(
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
     tags: @Composable (TagsNavigation) -> Unit = { TagsDestination(it) },
     settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
+    /** The sync card at the foot of the drawer or the rail. */
+    syncCard: @Composable () -> SyncCardState = { rememberSyncCardState() },
 ) {
     if (authState == null) return
 
@@ -267,7 +269,16 @@ fun WritaNavHost(
     }
     when (style) {
         NavigationStyle.Drawer -> {
-            AppDrawer(drawerState, showing, onSelect, wide, screens)
+            val sync = syncCard()
+            AppDrawer(
+                drawerState,
+                showing,
+                onSelect,
+                wide,
+                syncStatus = sync.status,
+                onSync = sync.onSync,
+                content = screens,
+            )
         }
 
         NavigationStyle.Rail -> {
@@ -281,7 +292,7 @@ fun WritaNavHost(
             OnShortcut(Shortcut.NewNote) { onNewNote() }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             val rail = collectRailPreference()
-            val syncViewModel = rememberSyncStatusViewModel()
+            val sync = syncCard()
             CompositionLocalProvider(
                 LocalDesktopEditor provides true,
                 // The list's width beside a note, as the user dragged it, in Notes, Archive and Trash alike.
@@ -291,8 +302,8 @@ fun WritaNavHost(
                     modalState = railState,
                     selected = showing,
                     onSelect = onSelect,
-                    syncStatus = collectSyncStatus(syncViewModel),
-                    onSync = syncViewModel::syncNow,
+                    syncStatus = sync.status,
+                    onSync = sync.onSync,
                     onNewNote = onNewNote,
                     collapsed = rail.collapsed,
                     onCollapsedChange = rail.onCollapsedChange,
