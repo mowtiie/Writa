@@ -143,15 +143,7 @@ class ShortcutsTest {
 
     private fun ComposeUiTest.openNote(title: String) {
         onNodeWithText(title).performClick()
-        waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
-            try {
-                onNodeWithContentDescription("Title").assertTextContains(title)
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
-        onNodeWithContentDescription("Title").requestFocus()
+        toWrite(title)
     }
 
     private fun ComposeUiTest.awaitText(text: String) =

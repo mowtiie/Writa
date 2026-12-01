@@ -75,14 +75,7 @@ class PaneExtrasTest {
 
     private fun ComposeUiTest.openNote(title: String) {
         onAllNodesWithText(title)[0].performClick()
-        waitUntil("$title opens", UI_TIMEOUT_MS) {
-            try {
-                onNodeWithContentDescription("Title").assertTextContains(title)
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
+        toWrite(title)
     }
 
     private fun ComposeUiTest.awaitText(text: String) =

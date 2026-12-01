@@ -5,13 +5,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -113,4 +118,37 @@ private class TestOwner :
     ViewModelStoreOwner {
     override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
     override val viewModelStore = ViewModelStore()
+}
+
+/**
+ * Waits for the note titled [title] and shows it in Write. Notes open in Preview; until the title field shows this
+ * note, Write is clicked again, since the note before may still be on show for a moment.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.toWrite(title: String) {
+    waitUntil("$title opens in Write", UI_TIMEOUT_MS) {
+        val field =
+            runCatching {
+                onNodeWithContentDescription("Title")
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.EditableText]
+                    .text
+            }.getOrNull()
+        if (field != title) {
+            runCatching { onAllNodesWithText("Write").onFirst().performClick() }
+        }
+        field == title
+    }
+}
+
+/** Shows the open note's text to type in: notes open in Preview, so tests that write switch to Write first. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.toWrite() {
+    waitUntil("the Write button shows", UI_TIMEOUT_MS) {
+        onAllNodesWithText("Write").fetchSemanticsNodes().isNotEmpty()
+    }
+    onAllNodesWithText("Write").onFirst().performClick()
+    waitUntil("the note's text shows", UI_TIMEOUT_MS) {
+        onAllNodesWithContentDescription("Content").fetchSemanticsNodes().isNotEmpty()
+    }
 }

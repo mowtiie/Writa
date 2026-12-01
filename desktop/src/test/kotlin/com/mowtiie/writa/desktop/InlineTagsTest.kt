@@ -107,6 +107,7 @@ class InlineTagsTest {
     private fun ComposeUiTest.openNote(title: String) {
         onAllNodesWithText(title).onFirst().performClick()
         waitUntil("$title opens", UI_TIMEOUT_MS) { onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty() }
+        toWrite()
     }
 
     private fun ComposeUiTest.awaitText(text: String) =

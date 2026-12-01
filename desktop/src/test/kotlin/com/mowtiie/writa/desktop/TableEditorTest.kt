@@ -227,6 +227,7 @@ class TableEditorTest {
     private fun ComposeUiTest.openNote() {
         onAllNodesWithText("Costs").onFirst().performClick()
         awaitText("Saved")
+        toWrite()
     }
 
     private fun ComposeUiTest.content(): String =

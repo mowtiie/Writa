@@ -96,10 +96,7 @@ class TagsTest {
 
             onAllNodesWithText("Groceries").onLast().performClick()
 
-            waitUntil("the note opens", UI_TIMEOUT_MS) {
-                onAllNodesWithText("Saved").fetchSemanticsNodes().isNotEmpty()
-            }
-            onNodeWithContentDescription("Title").assertTextContains("Groceries")
+            toWrite("Groceries")
         }
 
     @Test
@@ -176,14 +173,7 @@ class TagsTest {
 
     private fun ComposeUiTest.openNote(title: String) {
         onAllNodesWithText(title).onLast().performClick()
-        waitUntil("$title opens", UI_TIMEOUT_MS) {
-            try {
-                onNodeWithContentDescription("Title").assertTextContains(title)
-                true
-            } catch (_: AssertionError) {
-                false
-            }
-        }
+        toWrite(title)
     }
 
     private fun ComposeUiTest.awaitText(text: String) =

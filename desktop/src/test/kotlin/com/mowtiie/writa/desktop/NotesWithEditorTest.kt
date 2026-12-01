@@ -64,7 +64,7 @@ class NotesWithEditorTest {
             openNote("Groceries")
 
             onNodeWithText("Holiday plans").performClick()
-            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { titleIs("Holiday plans") }
+            toWrite("Holiday plans")
         }
 
     @Test
@@ -83,7 +83,7 @@ class NotesWithEditorTest {
             onNodeWithText("Holiday plans").performClick()
             awaitText("Discard changes?")
             onNodeWithText("Discard").performClick()
-            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { titleIs("Holiday plans") }
+            toWrite("Holiday plans")
         }
 
     @Test
@@ -114,6 +114,20 @@ class NotesWithEditorTest {
 
             awaitText("Saved")
             awaitText("Packing")
+        }
+
+    @Test
+    fun aNoteOpensInPreviewAndANewOneInWrite() =
+        app(width = 1400) {
+            onNodeWithText("Groceries").performClick()
+            awaitText("Milk, eggs")
+            onNodeWithText("Preview").assertIsOn()
+            assertEquals(0, onAllNodesWithContentDescription("Content").fetchSemanticsNodes().size)
+            screenshot("opens-in-preview")
+
+            onNodeWithText("New note").performClick()
+            awaitDescription("Content")
+            onNodeWithText("Write").assertIsOn()
         }
 
     @Test
@@ -399,7 +413,7 @@ class NotesWithEditorTest {
 
     private fun ComposeUiTest.openNote(title: String) {
         onNodeWithText(title).performClick()
-        waitUntil(timeoutMillis = UI_TIMEOUT_MS) { titleIs(title) }
+        toWrite(title)
     }
 
     private fun ComposeUiTest.awaitText(text: String) =

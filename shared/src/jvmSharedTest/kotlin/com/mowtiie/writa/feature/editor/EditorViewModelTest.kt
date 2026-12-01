@@ -767,4 +767,27 @@ class EditorViewModelTest {
             assertEquals("changed elsewhere", restored.draft.content)
             assertEquals(TextRange(2), restored.contentSelection)
         }
+
+    @Test
+    fun aNoteWithTextOpensInPreviewAndANewOrEmptyOneInWrite() =
+        runTest {
+            seed(note(7, "Seven", "body"))
+            seed(note(8, "Eight", null))
+            seed(note(9, "Nine", "   "))
+
+            assertEquals(EditorMode.Preview, open(7).state.value.mode)
+            assertEquals(EditorMode.Write, open(8).state.value.mode)
+            assertEquals(EditorMode.Write, open(9).state.value.mode)
+            assertEquals(EditorMode.Write, newNote().state.value.mode)
+        }
+
+    @Test
+    fun theViewChosenBeforeTheScreenWasRecreatedComesBack() =
+        runTest {
+            seed(note(7, "Seven", "body"))
+            val saved = route(7)
+            open(7, saved).onModeChange(EditorMode.Write)
+
+            assertEquals(EditorMode.Write, open(7, saved).state.value.mode)
+        }
 }
