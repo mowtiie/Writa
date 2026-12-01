@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -149,6 +150,18 @@ class MarkdownExtrasTest {
             waitUntil("closed", UI_TIMEOUT_MS) { onAllNodesWithText("Budget").fetchSemanticsNodes().size == before }
             onNodeWithContentDescription("Content").assertExists() // still editing
             assertEquals(true, contentText().endsWith(" [["))
+        }
+
+    @Test
+    fun renamingANoteUpdatesTheLinksToItAndSaysSo() =
+        app {
+            onAllNodesWithText("Packing list").onFirst().performClick()
+            awaitText("Saved")
+            onNodeWithContentDescription("Title").performTextReplacement("Packing")
+            onNodeWithText("Save").performClick()
+
+            awaitText("Updated the link in 1 note")
+            awaitText("First see Packing, then Somewhere new.", substring = true) // the linking note's card
         }
 
     @Test

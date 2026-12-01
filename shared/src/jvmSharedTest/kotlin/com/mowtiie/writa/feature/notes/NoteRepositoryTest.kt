@@ -564,6 +564,55 @@ class NoteRepositoryTest {
 
     private fun tagsOf(id: Long) = runBlocking { repository.get(id) }!!.tags
 
+    private fun seedWithContent(
+        id: Long,
+        title: String,
+        content: String,
+        archived: Boolean = false,
+        deletedAt: String? = null,
+    ) = runBlocking {
+        val note = note(id, title).copy(content = content, archived = archived, deletedAt = deletedAt)
+        dao.insert(fixture.codec.encode(note, id))
+    }
+
+    private fun contentOf(id: Long) = runBlocking { repository.get(id) }!!.content
+
+    @Test
+    fun renamingANotePointsTheLinksToItInEveryOtherNoteAndUploadsThemAsTextChanges() {
+        seedWithContent(1, "Packing", "the renamed note")
+        seedWithContent(2, "Plans", "See [[Packing list]].")
+        seedWithContent(3, "Old", "Also [[packing list]]", archived = true)
+        seedWithContent(4, "Gone", "[[Packing list]]", deletedAt = T1)
+        seedWithContent(5, "Other", "No link here")
+
+        val changed = runBlocking { repository.renameLinks(1, "Packing list", "Packing") }
+
+        assertEquals(3, changed)
+        assertEquals("See [[Packing]].", contentOf(2))
+        assertEquals("Also [[Packing]]", contentOf(3))
+        assertEquals("[[Packing]]", contentOf(4))
+        assertEquals("No link here", contentOf(5))
+        assertEquals(DirtyMask.TEXT, raw(2)!!.dirtyMask)
+    }
+
+    @Test
+    fun linksStayWhileAnotherNoteStillHasTheOldTitle() {
+        seedWithContent(1, "Packing", "renamed")
+        seedWithContent(2, "Packing list", "the other one with that title")
+        seedWithContent(3, "Plans", "See [[Packing list]].")
+
+        assertEquals(0, runBlocking { repository.renameLinks(1, "Packing list", "Packing") })
+        assertEquals("See [[Packing list]].", contentOf(3))
+    }
+
+    @Test
+    fun aRenameOnlyInCaseChangesNoLinks() {
+        seedWithContent(1, "packing list", "renamed")
+        seedWithContent(2, "Plans", "See [[Packing list]].")
+
+        assertEquals(0, runBlocking { repository.renameLinks(1, "Packing list", "packing list") })
+    }
+
     @Test
     fun aTagPutOnSeveralNotesGoesOnlyWhereItIsMissingAndUploadsAsATagChange() {
         seedSynced(1, tags = listOf("Home"))
