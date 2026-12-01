@@ -41,8 +41,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.text.TextRange
@@ -80,6 +78,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_menu_save
 import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_menu_unarchive
 import com.mowtiie.writa.shared.generated.resources.editor_menu_unpin
+import com.mowtiie.writa.shared.generated.resources.editor_mode_edit
 import com.mowtiie.writa.shared.generated.resources.editor_mode_preview
 import com.mowtiie.writa.shared.generated.resources.editor_mode_write
 import com.mowtiie.writa.shared.generated.resources.editor_preview_empty
@@ -128,7 +127,10 @@ class EditorScreenTest {
             onTitleChange = { state = state.copy(draft = state.draft.copy(title = it)) },
             onContentChange = { state = state.copy(draft = state.draft.copy(content = it)) },
             onContentSelectionChange = { state = state.copy(contentSelection = it) },
-            onModeChange = { modes += it },
+            onModeChange = {
+                modes += it
+                state = state.copy(mode = it)
+            },
             onPinToggle = { calls += "pin" },
             onTagInputChange = { state = state.copy(tagInput = it) },
             onTagCommit = { calls += "commit" },
@@ -283,7 +285,7 @@ class EditorScreenTest {
     fun previewShowsTheFormattedNoteAndWriteBringsTheFieldsBack() {
         show(existing.copy(draft = NoteDraft("Seven", "# Plan\n\nSome **bold** text", listOf("work"))))
 
-        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Plan").fetchSemanticsNodes().isNotEmpty() }
 
         rule.onAllNodes(isTextField).assertCountEquals(0)
@@ -293,7 +295,7 @@ class EditorScreenTest {
         rule.onAllNodesWithText("**", substring = true).assertCountEquals(0)
         rule.onNodeWithText("#work").assertIsDisplayed()
 
-        rule.onNodeWithText(text(Res.string.editor_mode_write)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_edit)).performClick()
 
         contentField().assert(hasText("# Plan", substring = true))
     }
@@ -302,7 +304,7 @@ class EditorScreenTest {
     fun anEmptyNoteSaysThereIsNothingToPreview() {
         show()
 
-        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_preview)).performClick()
 
         rule.onNodeWithText(text(Res.string.editor_preview_empty)).assertIsDisplayed()
     }
@@ -311,7 +313,7 @@ class EditorScreenTest {
     fun aNoteTooDeepToFormatIsShownAsPlainText() {
         show(existing.copy(draft = NoteDraft("Deep", ">".repeat(100) + " bottom")))
 
-        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) {
             rule
                 .onAllNodesWithText(
@@ -326,18 +328,17 @@ class EditorScreenTest {
     }
 
     @Test
-    fun swipingBetweenThePagesSwitchesThemAndReportsThePage() {
+    fun theTopBarsToggleSwitchesBetweenWriteAndPreviewAndReportsIt() {
         show(existing.copy(draft = NoteDraft("Seven", "Some **bold** text")))
+        rule.onAllNodesWithText(text(Res.string.editor_mode_write)).assertCountEquals(0) // no tabs
 
-        rule.onNodeWithTag("editor_pages").performTouchInput { swipeLeft() }
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Some bold text").fetchSemanticsNodes().isNotEmpty() }
-        rule.waitForIdle()
-
         assertEquals(EditorMode.Preview, modes.last())
+        rule.onAllNodes(isTextField).assertCountEquals(0)
 
-        rule.onNodeWithTag("editor_pages").performTouchInput { swipeRight() }
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_edit)).performClick()
         rule.waitForIdle()
-
         assertEquals(EditorMode.Write, modes.last())
         contentField().assertIsDisplayed()
     }
@@ -365,7 +366,7 @@ class EditorScreenTest {
     fun withMarkdownOffThereIsNoPreviewOrToolbar() {
         showPlain(existing.copy(draft = NoteDraft("Seven", "**not bold**")))
 
-        rule.onAllNodesWithText(text(Res.string.editor_mode_preview)).assertCountEquals(0)
+        rule.onAllNodesWithContentDescription(text(Res.string.editor_mode_preview)).assertCountEquals(0)
         rule.onAllNodesWithContentDescription(text(Res.string.editor_format_bold)).assertCountEquals(0)
         contentField().assert(hasText("**not bold**"))
     }
@@ -394,7 +395,7 @@ class EditorScreenTest {
 
     private fun previewWithTasks(content: String) {
         show(existing.copy(draft = NoteDraft("Seven", content), original = NoteDraft("Seven", content)))
-        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_preview)).performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(checkboxes).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -435,7 +436,7 @@ class EditorScreenTest {
         previewWithTasks("- [ ] milk")
 
         rule.onAllNodes(checkboxes)[0].performClick()
-        rule.onNodeWithText(text(Res.string.editor_mode_write)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_edit)).performClick()
 
         contentField().assert(hasText("- [x] milk"))
     }

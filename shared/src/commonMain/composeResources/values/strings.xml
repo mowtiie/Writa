@@ -422,6 +422,7 @@
     <string name="editor_menu_save">Save</string>
     <string name="editor_mode_preview">Preview</string>
     <string name="editor_mode_write">Write</string>
+    <string name="editor_mode_edit">Edit</string>
     <string name="editor_mode_split">Split</string>
     <string name="editor_view">View</string>
     <string name="editor_saved">Saved</string>

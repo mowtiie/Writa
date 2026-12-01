@@ -191,6 +191,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_menu_save
 import com.mowtiie.writa.shared.generated.resources.editor_menu_tags
 import com.mowtiie.writa.shared.generated.resources.editor_menu_unarchive
 import com.mowtiie.writa.shared.generated.resources.editor_menu_unpin
+import com.mowtiie.writa.shared.generated.resources.editor_mode_edit
 import com.mowtiie.writa.shared.generated.resources.editor_mode_preview
 import com.mowtiie.writa.shared.generated.resources.editor_mode_split
 import com.mowtiie.writa.shared.generated.resources.editor_mode_write
@@ -233,6 +234,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_redo
 import com.mowtiie.writa.shared.generated.resources.ic_save
 import com.mowtiie.writa.shared.generated.resources.ic_table
 import com.mowtiie.writa.shared.generated.resources.ic_undo
+import com.mowtiie.writa.shared.generated.resources.ic_visibility
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
@@ -522,6 +524,7 @@ private fun EditorScaffold(
                     onNavigateUp = onNavigateUp,
                     onTrash = onTrash,
                     onOpenTags = onOpenTags,
+                    onModeSelect = if (markdown) onModeSelect else null,
                 )
             }
         },
@@ -564,6 +567,8 @@ private fun EditorTopBar(
     onNavigateUp: () -> Unit,
     onTrash: () -> Unit,
     onOpenTags: () -> Unit,
+    /** Write ⇄ Preview; null for plain-text notes, which have no preview. */
+    onModeSelect: ((EditorMode) -> Unit)?,
 ) {
     val editable = state.load == EditorLoad.Ready
     TopAppBar(
@@ -579,14 +584,29 @@ private fun EditorTopBar(
         },
         actions = {
             if (!editable) return@TopAppBar
-            // Only Save sits in the bar, so the title has room; everything else is in ⋮.
+            // Write ⇄ Preview and Save sit in the bar, so the title has room; everything else is in ⋮. The toggle
+            // shows where it goes: a pencil to write while reading, an eye to read while writing.
+            if (onModeSelect != null) {
+                val previewing = state.mode == EditorMode.Preview
+                val label =
+                    stringResource(if (previewing) Res.string.editor_mode_edit else Res.string.editor_mode_preview)
+                TooltipIconButton(
+                    label = label,
+                    onClick = { onModeSelect(if (previewing) EditorMode.Write else EditorMode.Preview) },
+                ) {
+                    Icon(
+                        painterResource(if (previewing) Res.drawable.ic_edit else Res.drawable.ic_visibility),
+                        contentDescription = label,
+                    )
+                }
+            }
             val save = stringResource(Res.string.editor_menu_save)
             TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
                 Icon(painterResource(Res.drawable.ic_save), contentDescription = save)
             }
             EditorMoreMenu(state, actions, onTrash, onOpenTags)
         },
-        // The same colour as the tab row below, scrolled or not, so the header reads as one band.
+        // The page's colour, scrolled or not.
         colors =
             TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -654,10 +674,7 @@ internal fun EditorMoreMenu(
     }
 }
 
-/**
- * Write and Preview, side by side in a pager: swipe between them or pick a tab. The page is kept in the view model,
- * so it comes back after the app is restored.
- */
+/** The note's text to write in, or its preview, as the top bar's toggle chose; kept in the view model. */
 @Composable
 private fun EditorPages(
     state: EditorUiState,
@@ -670,28 +687,10 @@ private fun EditorPages(
         WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags, markdown = false) }
         return
     }
-    val pager = rememberPagerState(initialPage = PhoneModes.indexOf(state.mode).coerceAtLeast(0)) { PhoneModes.size }
-    val scope = rememberCoroutineScope()
-    val focus = LocalFocusManager.current
-    val currentActions by rememberUpdatedState(actions)
-    LaunchedEffect(pager) {
-        snapshotFlow { PhoneModes[pager.settledPage] }.collect { mode ->
-            // The keyboard has nothing to type into on the preview.
-            if (mode == EditorMode.Preview) focus.clearFocus()
-            currentActions.onModeChange(mode)
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        EditorModeTabs(
-            selected = PhoneModes[pager.currentPage],
-            onSelect = { scope.launch { pager.animateScrollToPage(PhoneModes.indexOf(it)) } },
-        )
-        HorizontalPager(pager, Modifier.weight(1f).testTag("editor_pages"), key = { it }) { page ->
-            when (PhoneModes[page]) {
-                EditorMode.Preview -> NotePreview(state, content)
-                else -> WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
-            }
-        }
+    if (state.mode == EditorMode.Preview) {
+        NotePreview(state, content)
+    } else {
+        WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
     }
 }
 
@@ -1462,35 +1461,12 @@ internal enum class FormatButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EditorModeTabs(
-    selected: EditorMode,
-    onSelect: (EditorMode) -> Unit,
-) {
-    PrimaryTabRow(
-        selectedTabIndex = PhoneModes.indexOf(selected),
-        containerColor = MaterialTheme.colorScheme.background,
-    ) {
-        for (option in PhoneModes) {
-            Tab(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                text = { Text(stringResource(modeLabel(option))) },
-            )
-        }
-    }
-}
-
 internal fun modeLabel(mode: EditorMode) =
     when (mode) {
         EditorMode.Write -> Res.string.editor_mode_write
         EditorMode.Preview -> Res.string.editor_mode_preview
         EditorMode.Split -> Res.string.editor_mode_split
     }
-
-/** The phone's pages: Split is the desktop's. */
-private val PhoneModes = listOf(EditorMode.Write, EditorMode.Preview)
 
 /**
  * The note as it reads once formatted. The title and tags scroll with it. It shows the content field's own text, so
