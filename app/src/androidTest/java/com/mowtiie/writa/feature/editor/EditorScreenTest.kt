@@ -65,6 +65,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_format_numbered_list
 import com.mowtiie.writa.shared.generated.resources.editor_format_outdent
 import com.mowtiie.writa.shared.generated.resources.editor_format_quote
 import com.mowtiie.writa.shared.generated.resources.editor_format_strikethrough
+import com.mowtiie.writa.shared.generated.resources.editor_format_table
 import com.mowtiie.writa.shared.generated.resources.editor_heading_level
 import com.mowtiie.writa.shared.generated.resources.editor_heading_none
 import com.mowtiie.writa.shared.generated.resources.editor_hint_content
@@ -626,6 +627,7 @@ class EditorScreenTest {
                 Res.string.editor_format_quote,
                 Res.string.editor_format_code,
                 Res.string.editor_format_link,
+                Res.string.editor_format_table,
             )
         show(existing.copy(draft = NoteDraft("Seven", "")))
         focusContent()
