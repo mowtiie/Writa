@@ -49,6 +49,8 @@ See [docs/SETUP.md](docs/SETUP.md) for the full steps and troubleshooting.
 
 Get the latest APK from [Releases](https://github.com/mowtiie/Writa/releases). To check that a download is genuine, see [docs/VERIFY.md](docs/VERIFY.md).
 
+On Windows, get the `.msi` from the same page: [docs/DESKTOP.md](docs/DESKTOP.md) covers installing, updating and where your data is kept.
+
 ## License
 
 This project is licensed under the GNU General Public License v3.0. See the [LICENSE](LICENSE) file for details.
