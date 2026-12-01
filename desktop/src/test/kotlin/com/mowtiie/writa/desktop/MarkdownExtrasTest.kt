@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -162,6 +164,23 @@ class MarkdownExtrasTest {
 
             awaitText("Updated the link in 1 note")
             awaitText("First see Packing, then Somewhere new.", substring = true) // the linking note's card
+        }
+
+    @Test
+    fun theNotesLinkingHereAreListedUnderTheNoteAndOpenFromThere() =
+        app {
+            openPreview("Packing list")
+            awaitText("Linked from 1 note")
+            screenshot("note-backlinks")
+
+            // The row under the note (its only text the title), not the note's card in the list.
+            onNode(
+                SemanticsMatcher("only the text Plans") {
+                    it.config.getOrElseNullable(SemanticsProperties.Text) { null }?.map { t -> t.text } ==
+                        listOf("Plans")
+                },
+            ).performClick()
+            waitUntil("the linking note opens", UI_TIMEOUT_MS) { titleIs("Plans") }
         }
 
     @Test

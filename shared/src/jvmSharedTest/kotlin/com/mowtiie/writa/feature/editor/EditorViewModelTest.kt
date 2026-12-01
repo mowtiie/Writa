@@ -166,6 +166,30 @@ class EditorViewModelTest {
         }
 
     @Test
+    fun theNotesThatLinkHereAreListedMostRecentFirst() =
+        runTest {
+            seed(note(1, "Packing list", "Passport, [[Packing list]] (itself)"))
+            seed(note(2, "Plans", "See [[packing list]]").copy(updatedAt = "2026-11-01T10:00:00+00:00"))
+            seed(note(3, "Trip", "And [[Packing list]]").copy(updatedAt = "2026-11-03T10:00:00+00:00"))
+            seed(note(4, "Code", "`[[Packing list]]` is code"))
+            seed(note(5, "Gone", "[[Packing list]]").copy(deletedAt = "2026-11-02T10:00:00+00:00"))
+            seed(note(6, "Other", "[[Packing]]"))
+            val viewModel = open(1)
+
+            assertEquals(listOf(Backlink(3, "Trip"), Backlink(2, "Plans")), viewModel.state.value.backlinks)
+        }
+
+    @Test
+    fun aNewNoteHasNoBacklinks() =
+        runTest {
+            seed(note(1, "Plans", "See [[]] and [[Untitled]]"))
+            val viewModel = newNote()
+            scheduler.advanceUntilIdle()
+
+            assertEquals(emptyList<Backlink>(), viewModel.state.value.backlinks)
+        }
+
+    @Test
     fun dismissingTheOfferCreatesNothing() =
         runTest {
             seed(note(1, "Plans"))

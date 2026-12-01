@@ -116,6 +116,8 @@ data class EditorUiState(
     val missingLink: String? = null,
     /** The other notes' titles, most recently edited first, for suggestions while a `[[` link is typed. */
     val noteTitles: List<String> = emptyList(),
+    /** The notes that link to this one (`[[Its title]]`), most recently edited first. */
+    val backlinks: List<Backlink> = emptyList(),
 ) {
     val hasUnsavedChanges: Boolean get() = !draft.sameAs(original)
 
@@ -125,3 +127,9 @@ data class EditorUiState(
     /** The new tag the picker offers to create from what is typed in its search. */
     val creatableTag: String? get() = TagEntry.creatable(pickerTags + knownTags, draft.tags, tagInput)
 }
+
+/** A note that links to the one open. */
+data class Backlink(
+    val id: Long,
+    val title: String,
+)
