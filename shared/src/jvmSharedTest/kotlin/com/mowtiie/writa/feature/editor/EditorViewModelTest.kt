@@ -132,6 +132,19 @@ class EditorViewModelTest {
         }
 
     @Test
+    fun linksCanPointAtTheOtherNotesMostRecentFirstNotThisOneNorTrashedOnes() =
+        runTest {
+            seed(note(1, "Plans"))
+            seed(note(2, "Older").copy(updatedAt = "2026-10-01T10:00:00+00:00"))
+            seed(note(3, "Newer").copy(updatedAt = "2026-11-03T10:00:00+00:00"))
+            seed(note(4, "Gone").copy(deletedAt = "2026-11-02T10:00:00+00:00"))
+            seed(note(5, "  "))
+            val viewModel = open(1)
+
+            assertEquals(listOf("Newer", "Older"), viewModel.state.value.noteTitles)
+        }
+
+    @Test
     fun dismissingTheOfferCreatesNothing() =
         runTest {
             seed(note(1, "Plans"))

@@ -105,6 +105,8 @@ data class EditorUiState(
     val updatedAt: String? = null,
     /** A `[[Title]]` link was followed to a note that doesn't exist: the title, while asking whether to create it. */
     val missingLink: String? = null,
+    /** The other notes' titles, most recently edited first, for suggestions while a `[[` link is typed. */
+    val noteTitles: List<String> = emptyList(),
 ) {
     val hasUnsavedChanges: Boolean get() = !draft.sameAs(original)
 
