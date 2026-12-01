@@ -1,5 +1,6 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.text.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -60,13 +62,15 @@ class TableEditorTest {
         }
 
     @Test
-    fun theTableButtonInATableOpensTheEditorAndAColumnMenuAlignsIt() =
+    fun editTableInTheBarOpensTheEditorAndAColumnMenuAlignsIt() =
         app {
             openNote()
             val text = onNodeWithContentDescription("Content")
             text.performClick()
             text.performTextInputSelection(TextRange(content().indexOf("Rent")))
-            onNodeWithContentDescription("Table").performClick()
+            // The table group's Edit table (the Table button, last in the bar, folds into ⋯ to make room).
+            awaitDescription("Edit table")
+            onNodeWithContentDescription("Edit table").performClick()
 
             awaitText("Edit table")
             assertEquals(0, onAllNodesWithText("| Column 1", substring = true).fetchSemanticsNodes().size)
@@ -134,6 +138,50 @@ class TableEditorTest {
                 content().contains("| Item | Amount |\n| ---- | -----: |\n| Rent |    900 |")
             }
             assertEquals(content().length, selectionStart()) // still at the end
+        }
+
+    @Test
+    fun inATableTheBarHasTheTablesActions() =
+        app {
+            openNote()
+            assertEquals(0, onAllNodesWithContentDescription("Insert row below").fetchSemanticsNodes().size)
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(content().indexOf("Rent")))
+
+            awaitDescription("Insert row below")
+            screenshot("table-bar")
+            onNodeWithContentDescription("Insert row below").performClick()
+            waitUntil("a row", UI_TIMEOUT_MS) { content().contains("| Rent |    900 |\n|      |        |\n| Food |") }
+
+            onNodeWithContentDescription("Centre").performClick()
+            waitUntil("centred", UI_TIMEOUT_MS) { content().contains("| :--: | -----: |") }
+
+            onNodeWithContentDescription("Delete column").performClick()
+            waitUntil("one column left", UI_TIMEOUT_MS) { content().startsWith("Costs:\n\n| Amount |") }
+
+            // Out of the table, the group goes.
+            text.performTextInputSelection(TextRange(content().length))
+            waitUntil("gone", UI_TIMEOUT_MS) {
+                onAllNodesWithContentDescription("Insert row below").fetchSemanticsNodes().isEmpty()
+            }
+        }
+
+    @Test
+    fun theTextsMenuHasATableSubmenuInATable() =
+        app {
+            openNote()
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(content().indexOf("Food")))
+            text.performMouseInput { rightClick(Offset(20f, 120f)) }
+            awaitText("Cut")
+            onNodeWithText("Table").performClick()
+            awaitText("Delete row")
+            screenshot("table-menu")
+            onNodeWithText("Delete row").performClick()
+
+            waitUntil("deleted", UI_TIMEOUT_MS) { !content().contains("Food") || !content().contains("Rent") }
         }
 
     private fun ComposeUiTest.selected(): String {

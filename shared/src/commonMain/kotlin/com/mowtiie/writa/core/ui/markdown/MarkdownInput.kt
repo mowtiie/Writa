@@ -87,6 +87,12 @@ fun Modifier.listIndentKeys(state: TextFieldState): Modifier =
         true
     }
 
+/** [action] on the table at the cursor, as one undoable change; nothing outside a table, or when it can't be done. */
+fun TextFieldState.tableAction(action: TableAction) {
+    val edit = TableEditing.apply(action, text, selection.start) ?: return
+    edit { apply(edit) }
+}
+
 /**
  * Flips the checkbox whose `[` is at [offset], replacing only the character between its brackets as one undoable
  * change. Does nothing when the text there is no longer a checkbox. The cursor stays where it was.

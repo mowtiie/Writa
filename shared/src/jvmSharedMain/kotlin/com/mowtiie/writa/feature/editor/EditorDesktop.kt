@@ -79,8 +79,11 @@ import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.LocalTableEdit
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
+import com.mowtiie.writa.core.ui.markdown.TableCell
+import com.mowtiie.writa.core.ui.markdown.TableEditing
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.setHeading
+import com.mowtiie.writa.core.ui.markdown.tableAction
 import com.mowtiie.writa.core.ui.menuItemIcon
 import com.mowtiie.writa.core.ui.menuItemKeys
 import com.mowtiie.writa.core.ui.menuItemTick
@@ -112,6 +115,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_drop_down
 import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
+import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_format_heading
 import com.mowtiie.writa.shared.generated.resources.ic_format_paragraph
 import com.mowtiie.writa.shared.generated.resources.ic_keyboard
@@ -120,6 +124,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_redo
 import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.table_edit
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -523,6 +528,10 @@ internal fun DesktopFormatBar(
         content.formatOrEditTable(action, editTable, insertTable)
         contentFocus.requestFocus()
     }
+    // The table the cursor is in, for the bar's table group.
+    val tableCell by remember(content) {
+        derivedStateOf { TableEditing.cellAt(content.text, content.selection.start) }
+    }
     val setStyle: (Int) -> Unit = { level ->
         content.setHeading(level)
         contentFocus.requestFocus()
@@ -594,7 +603,10 @@ internal fun DesktopFormatBar(
                     item(FormatButton.Table),
                 ),
             ),
-        )
+        ).toMutableList().apply {
+            // In a table, its group comes after the text style, so the later groups are the ones folded into ⋯.
+            tableCell?.let { cell -> add(2, tableGroup(content, cell, contentFocus, editTable)) }
+        }
     val barLabel = stringResource(Res.string.editor_format_bar)
     // Compact buttons for a mouse: the 48dp touch minimum is the phone's.
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
@@ -624,6 +636,47 @@ internal fun DesktopFormatBar(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
+}
+
+/**
+ * The bar's group while the cursor is in a table: a row below, a column to the right, delete either, the column's
+ * alignment (lit as it is), and Edit table for the grid.
+ */
+@Composable
+private fun tableGroup(
+    content: TextFieldState,
+    cell: TableCell,
+    contentFocus: FocusRequester,
+    editTable: ((Int) -> Boolean)?,
+): BarGroup {
+    @Composable
+    fun item(
+        button: TableActionButton,
+        checked: Boolean? = null,
+    ) = BarItem(
+        label = stringResource(button.label),
+        icon = button.icon,
+        enabled = TableActionButtons.enabled(button, cell),
+        checked = checked,
+    ) {
+        content.tableAction(button.action)
+        contentFocus.requestFocus()
+    }
+    val items =
+        listOf(
+            item(TableActionButtons.rowBelow),
+            item(TableActionButtons.columnRight),
+            item(TableActionButtons.deleteRow),
+            item(TableActionButtons.deleteColumn),
+        ) + TableActionButtons.alignments.map { item(it, checked = TableActionButtons.chosen(it, cell)) } +
+            listOfNotNull(
+                editTable?.let { edit ->
+                    BarItem(stringResource(Res.string.table_edit), Res.drawable.ic_edit) {
+                        edit(content.selection.start)
+                    }
+                },
+            )
+    return BarGroup(items)
 }
 
 /** How many groups, from the start, fit in [width] with dividers between them, leaving room for ⋯ when not all do. */
@@ -808,6 +861,7 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
 internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuItem>> {
     val editTable = LocalTableEdit.current
     val insertTable = LocalTableInsert.current
+    val tableCell = TableEditing.cellAt(content.text, content.selection.start)
     val start = content.selection.start
     val end = content.selection.end
     val active = MarkdownFormatting.activeStyles(content.text, start, end)
@@ -878,9 +932,51 @@ internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuIte
                 FormatButton.Quote.icon,
                 checked = FormatAction.Quote in active,
             ) { content.format(FormatAction.Quote) },
-            TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon) {
-                content.formatOrEditTable(FormatAction.Table, editTable, insertTable)
-            },
+            tableCell?.let { cell -> tableMenu(content, cell, editTable) }
+                ?: TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon) {
+                    content.formatOrEditTable(FormatAction.Table, editTable, insertTable)
+                },
         ),
     )
+}
+
+/**
+ * "Table ›" in the text's menu while the cursor is in a table: rows and columns inserted or deleted, the column's
+ * alignment (the current one in the accent colour), and Edit table for the grid.
+ */
+@Composable
+private fun tableMenu(
+    content: TextFieldState,
+    cell: TableCell,
+    editTable: ((Int) -> Boolean)?,
+): TextMenuItem {
+    @Composable
+    fun item(button: TableActionButton) =
+        TextMenuItem(
+            stringResource(button.label),
+            button.icon,
+            enabled = TableActionButtons.enabled(button, cell),
+            checked = TableActionButtons.chosen(button, cell),
+        ) { content.tableAction(button.action) }
+    val groups =
+        listOf(
+            listOf(
+                item(TableActionButtons.rowAbove),
+                item(TableActionButtons.rowBelow),
+                item(TableActionButtons.columnLeft),
+                item(TableActionButtons.columnRight),
+            ),
+            listOf(item(TableActionButtons.deleteRow), item(TableActionButtons.deleteColumn)),
+            TableActionButtons.alignments.map { item(it) },
+        ) +
+            listOfNotNull(
+                editTable?.let { edit ->
+                    listOf(
+                        TextMenuItem(stringResource(Res.string.table_edit), Res.drawable.ic_edit) {
+                            edit(content.selection.start)
+                        },
+                    )
+                },
+            )
+    return TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon, submenu = groups)
 }

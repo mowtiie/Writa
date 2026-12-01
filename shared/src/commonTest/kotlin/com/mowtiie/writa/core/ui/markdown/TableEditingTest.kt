@@ -122,4 +122,62 @@ class TableEditingTest {
             render(edit.applyTo("Costs"), edit.selectionStart, edit.selectionEnd),
         )
     }
+
+    private fun act(
+        action: TableAction,
+        marked: String,
+    ): String? {
+        val (text, cursor) = parse(marked)
+        val edit = TableEditing.apply(action, text, cursor) ?: return null
+        return render(edit.applyTo(text), edit.selectionStart, edit.selectionEnd)
+    }
+
+    private val small = "| A | B |\n|---|---|\n| x^ | y |"
+
+    @Test
+    fun theCursorsCellIsKnown() {
+        val (text, cursor) = parse(small)
+        assertEquals(TableCell(0, 0, ColumnAlignment.Start, rows = 1, columns = 2), TableEditing.cellAt(text, cursor))
+        val (header, at) = parse("| A | B^ |\n|---|--:|\n| x | y |")
+        assertEquals(TableCell(-1, 1, ColumnAlignment.End, rows = 1, columns = 2), TableEditing.cellAt(header, at))
+        assertNull(TableEditing.cellAt("plain", 2))
+    }
+
+    @Test
+    fun rowsGoAboveAndBelowTheCursorsAndTheCursorFollows() {
+        assertEquals("| A   | B   |\n| --- | --- |\n| ^    |     |\n| x   | y   |", act(TableAction.RowAbove, small))
+        assertEquals("| A   | B   |\n| --- | --- |\n| x   | y   |\n| ^    |     |", act(TableAction.RowBelow, small))
+        // Above the header there is no row: it goes first.
+        assertEquals(
+            "| A   | B   |\n| --- | --- |\n| ^    |     |\n| x   | y   |",
+            act(TableAction.RowAbove, "| A^ | B |\n|---|---|\n| x | y |"),
+        )
+    }
+
+    @Test
+    fun columnsGoBesideTheCursorsAndTheCursorFollows() {
+        assertEquals(
+            "| A   |     | B   |\n| --- | --- | --- |\n| x   | ^    | y   |",
+            act(TableAction.ColumnRight, small),
+        )
+        assertEquals(
+            "|     | A   | B   |\n| --- | --- | --- |\n| ^    | x   | y   |",
+            act(TableAction.ColumnLeft, small),
+        )
+    }
+
+    @Test
+    fun deletingLeavesTheCursorWhereTheRowOrColumnWas() {
+        assertEquals("| A   | B   |\n| --- | --- |", act(TableAction.DeleteRow, small)?.replace("^", ""))
+        assertEquals("| B   |\n| --- |\n| ^y   |", act(TableAction.DeleteColumn, small))
+        assertNull(act(TableAction.DeleteRow, "| A^ | B |\n|---|---|\n| x | y |")) // the header stays
+        assertNull(act(TableAction.DeleteColumn, "| A |\n|---|\n| x^ |")) // and the last column
+    }
+
+    @Test
+    fun aColumnIsLinedUpAsChosen() {
+        // The header lines up too.
+        assertEquals("|   A | B   |\n| --: | --- |\n|   ^x | y   |", act(TableAction.AlignEnd, small))
+        assertEquals("|  A  | B   |\n| :-: | --- |\n|  ^x  | y   |", act(TableAction.AlignCenter, small))
+    }
 }

@@ -137,11 +137,14 @@ import com.mowtiie.writa.core.ui.markdown.LocatedTable
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
+import com.mowtiie.writa.core.ui.markdown.TableAction
+import com.mowtiie.writa.core.ui.markdown.TableCell
 import com.mowtiie.writa.core.ui.markdown.TableDocument
 import com.mowtiie.writa.core.ui.markdown.TableEditing
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.setHeading
+import com.mowtiie.writa.core.ui.markdown.tableAction
 import com.mowtiie.writa.core.ui.markdown.toggleTask
 import com.mowtiie.writa.core.ui.menuItemIcon
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -199,6 +202,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_undo
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_format_bold
 import com.mowtiie.writa.shared.generated.resources.ic_format_checklist
 import com.mowtiie.writa.shared.generated.resources.ic_format_code
@@ -231,6 +235,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
+import com.mowtiie.writa.shared.generated.resources.table_edit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
@@ -840,6 +845,9 @@ internal fun WritePage(
             }
             val editTable = LocalTableEdit.current
             val insertTable = LocalTableInsert.current
+            val tableCell by remember(content) {
+                derivedStateOf { TableEditing.cellAt(content.text, content.selection.start) }
+            }
             FormatToolbar(
                 modifier = Modifier.onFocusChanged { toolbarFocused = it.hasFocus },
                 onAction = { action ->
@@ -862,7 +870,47 @@ internal fun WritePage(
                     }
                 },
                 checked = { button -> if (button.action in FormatToggles) button.action in active else null },
+                context = {
+                    tableCell?.let { cell ->
+                        PhoneTableButtons(
+                            cell,
+                            onEdit =
+                                editTable?.let { edit ->
+                                    { edit(content.selection.start) }
+                                },
+                        ) { action ->
+                            content.tableAction(action)
+                            contentFocus.requestFocus()
+                        }
+                        ToolbarDivider()
+                    }
+                },
             )
+        }
+    }
+}
+
+/** The phone toolbar's table buttons: a row below, a column to the right, delete either, and Edit table. */
+@Composable
+private fun PhoneTableButtons(
+    cell: TableCell,
+    onEdit: (() -> Unit)?,
+    onAction: (TableAction) -> Unit,
+) {
+    for (button in listOf(
+        TableActionButtons.rowBelow,
+        TableActionButtons.columnRight,
+        TableActionButtons.deleteRow,
+        TableActionButtons.deleteColumn,
+    )) {
+        IconButton(onClick = { onAction(button.action) }, enabled = TableActionButtons.enabled(button, cell)) {
+            Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
+        }
+    }
+    if (onEdit != null) {
+        val label = stringResource(Res.string.table_edit)
+        IconButton(onClick = { onEdit() }) {
+            Icon(painterResource(Res.drawable.ic_edit), contentDescription = label)
         }
     }
 }
@@ -1170,6 +1218,8 @@ private fun FormatToolbar(
     enabled: (FormatButton) -> Boolean = { true },
     checked: (FormatButton) -> Boolean? = { null },
     fixed: @Composable RowScope.() -> Unit = {},
+    /** Buttons for where the cursor is (in a table), first in the scrolling part. */
+    context: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
@@ -1193,6 +1243,7 @@ private fun FormatToolbar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
             ) {
+                context()
                 for ((index, group) in FormatButton.groups.withIndex()) {
                     if (index > 0) ToolbarDivider()
                     for (button in group) {
