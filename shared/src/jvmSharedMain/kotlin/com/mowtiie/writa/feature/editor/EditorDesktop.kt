@@ -518,8 +518,9 @@ internal fun DesktopFormatBar(
         derivedStateOf { MarkdownFormatting.canOutdent(content.text, content.selection.start, content.selection.end) }
     }
     val editTable = LocalTableEdit.current
+    val insertTable = LocalTableInsert.current
     val format: (FormatAction) -> Unit = { action ->
-        content.formatOrEditTable(action, editTable)
+        content.formatOrEditTable(action, editTable, insertTable)
         contentFocus.requestFocus()
     }
     val setStyle: (Int) -> Unit = { level ->
@@ -806,6 +807,7 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
 @Composable
 internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuItem>> {
     val editTable = LocalTableEdit.current
+    val insertTable = LocalTableInsert.current
     val start = content.selection.start
     val end = content.selection.end
     val active = MarkdownFormatting.activeStyles(content.text, start, end)
@@ -877,7 +879,7 @@ internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuIte
                 checked = FormatAction.Quote in active,
             ) { content.format(FormatAction.Quote) },
             TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon) {
-                content.formatOrEditTable(FormatAction.Table, editTable)
+                content.formatOrEditTable(FormatAction.Table, editTable, insertTable)
             },
         ),
     )

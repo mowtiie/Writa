@@ -177,7 +177,8 @@ class MarkdownEditingTest {
 
     @Test
     fun aTableGoesAfterTheLineSetApartWithItsFirstCellSelected() {
-        val table = "| «Column 1» | Column 2 |\n| --- | --- |\n|  |  |"
+        // Lined up, as every table Writa writes.
+        val table = "| «Column 1» | Column 2 |\n| -------- | -------- |\n|          |          |"
         assertEquals(table, format(FormatAction.Table, "|"))
         assertEquals("Costs\n\n$table", format(FormatAction.Table, "Co|sts"))
         // A line straight after a table would become a row of it.

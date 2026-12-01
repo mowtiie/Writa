@@ -90,19 +90,40 @@ data class TableDocument(
      * The table as Markdown, lined up: each column as wide as its widest cell (three at least, for the separator),
      * text padded as it is aligned, the separator showing the alignment.
      */
-    fun toMarkdown(): String {
+    fun toMarkdown(): String = layout().text
+
+    /**
+     * The table written out ([toMarkdown]) with where each cell's text landed: [WrittenTable.cells] has the header's
+     * cells first, then each row's, as ranges in [WrittenTable.text] (an empty cell, an empty range where its text
+     * would start).
+     */
+    fun layout(): WrittenTable {
         val written = header.map(::escape)
         val writtenRows = rows.map { row -> row.map(::escape) }
         val widths =
             IntArray(columns) { column ->
                 maxOf(MIN_WIDTH, written[column].length, writtenRows.maxOfOrNull { it[column].length } ?: 0)
             }
+        val text = StringBuilder()
+        val cells = mutableListOf<List<IntRange>>()
 
-        fun line(cells: List<String>) =
-            cells.indices.joinToString(" | ", "| ", " |") { column ->
-                pad(cells[column], widths[column], alignments[column])
+        fun line(row: List<String>) {
+            val ranges = mutableListOf<IntRange>()
+            text.append("| ")
+            for ((column, cell) in row.withIndex()) {
+                if (column > 0) text.append(" | ")
+                val padded = pad(cell, widths[column], alignments[column])
+                val lead = padded.length - padded.trimStart().length
+                val start = text.length + if (cell.isEmpty()) 0 else lead
+                text.append(padded)
+                ranges += start until start + cell.length
             }
-        val separator =
+            text.append(" |")
+            cells += ranges
+        }
+        line(written)
+        text.append('\n')
+        text.append(
             (0 until columns).joinToString(" | ", "| ", " |") { column ->
                 val width = widths[column]
                 when (alignments[column]) {
@@ -110,8 +131,13 @@ data class TableDocument(
                     ColumnAlignment.Center -> ":" + "-".repeat(width - 2) + ":"
                     ColumnAlignment.End -> "-".repeat(width - 1) + ":"
                 }
-            }
-        return (listOf(line(written), separator) + writtenRows.map(::line)).joinToString("\n")
+            },
+        )
+        for (row in writtenRows) {
+            text.append('\n')
+            line(row)
+        }
+        return WrittenTable(text.toString(), cells)
     }
 
     companion object {
@@ -183,6 +209,12 @@ data class TableDocument(
         }
     }
 }
+
+/** A table written out, and where each cell's text is in it: the header's cells first, then each row's. */
+data class WrittenTable(
+    val text: String,
+    val cells: List<List<IntRange>>,
+)
 
 /** A table found in a note: where its text starts and ends, and its cells. */
 data class LocatedTable(

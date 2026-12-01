@@ -138,6 +138,7 @@ import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
 import com.mowtiie.writa.core.ui.markdown.TableDocument
+import com.mowtiie.writa.core.ui.markdown.TableEditing
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.setHeading
@@ -380,6 +381,8 @@ fun EditorScreen(
     val content = if (ready) rememberContentField(state, actions) else null
     // The table editor, for the table at an offset in the note (from the formatted note, or the Table button).
     var editingTable by remember { mutableStateOf<LocatedTable?>(null) }
+    var pickingTable by remember { mutableStateOf(false) }
+    val insertTable: (() -> Unit)? = content?.let { { pickingTable = true } }
     val editTable: ((Int) -> Boolean)? =
         content?.let { field ->
             { offset: Int -> TableDocument.at(field.text.toString(), offset)?.also { editingTable = it } != null }
@@ -395,11 +398,28 @@ fun EditorScreen(
             },
         )
     } else {
-        CompositionLocalProvider(LocalInlineTagField provides tagField, LocalTableEdit provides editTable) {
+        CompositionLocalProvider(
+            LocalInlineTagField provides tagField,
+            LocalTableEdit provides editTable,
+            LocalTableInsert provides insertTable,
+        ) {
             EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
         }
     }
 
+    if (pickingTable && content != null) {
+        TableSizeDialog(
+            onPick = { columns, rows ->
+                pickingTable = false
+                val edit = TableEditing.insert(content.text, content.selection.end, columns, rows)
+                content.edit {
+                    replace(edit.start, edit.end, edit.replacement)
+                    selection = TextRange(edit.selectionStart, edit.selectionEnd)
+                }
+            },
+            onDismiss = { pickingTable = false },
+        )
+    }
     editingTable?.let { located ->
         TableEditorDialog(
             initial = located.table,
@@ -819,10 +839,11 @@ internal fun WritePage(
                 }
             }
             val editTable = LocalTableEdit.current
+            val insertTable = LocalTableInsert.current
             FormatToolbar(
                 modifier = Modifier.onFocusChanged { toolbarFocused = it.hasFocus },
                 onAction = { action ->
-                    content.formatOrEditTable(action, editTable)
+                    content.formatOrEditTable(action, editTable, insertTable)
                     contentFocus.requestFocus()
                 },
                 headingLevel = headingLevel,
@@ -911,6 +932,37 @@ private fun ContentField(
     val layout = remember { TextLayoutHolder() }
     var focused by remember { mutableStateOf(false) }
     val suggestions = rememberLinkSuggestions(content, noteTitles, enabled = markdown && focused)
+    // A table is lined up as the cursor leaves it, so its pipes stay tidy without stopping to line them up by hand.
+    if (markdown) {
+        LaunchedEffect(content) {
+            var table: Int? = null
+            snapshotFlow { content.selection.start }.collect { cursor ->
+                fun tableAt(at: Int) =
+                    if (TableEditing.isIn(
+                            content.text,
+                            at,
+                        )
+                    ) {
+                        TableDocument.at(content.text.toString(), at)?.start
+                    } else {
+                        null
+                    }
+                val left = table
+                val here = tableAt(cursor)
+                if (left != null && left != here) {
+                    TableEditing.lineUp(content.text, left, cursor)?.let { edit ->
+                        content.edit {
+                            replace(edit.start, edit.end, edit.replacement)
+                            selection = TextRange(edit.selectionStart)
+                        }
+                    }
+                    table = tableAt(content.selection.start)
+                } else {
+                    table = here
+                }
+            }
+        }
+    }
     Box {
         BasicTextField(
             state = content,
@@ -1527,10 +1579,18 @@ private fun MissingNoteDialog(
 internal fun TextFieldState.formatOrEditTable(
     action: FormatAction,
     editTable: ((Int) -> Boolean)?,
+    insertTable: (() -> Unit)? = null,
 ) {
-    if (action == FormatAction.Table && editTable?.invoke(selection.start) == true) return
+    if (action == FormatAction.Table) {
+        if (editTable?.invoke(selection.start) == true) return
+        // Out of a table: how big a new one is, when the editor can ask.
+        if (insertTable != null) return insertTable()
+    }
     format(action)
 }
+
+/** Asks how big a new table is, then inserts it at the cursor; provided by the editor. */
+val LocalTableInsert = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** An item of the editor's ⋮ menu, its icon in front. */
 @Composable

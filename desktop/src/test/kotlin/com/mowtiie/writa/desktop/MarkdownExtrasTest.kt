@@ -192,15 +192,27 @@ class MarkdownExtrasTest {
         }
 
     @Test
-    fun theTableButtonInsertsAStarterTableWithItsFirstCellSelected() =
+    fun theTableButtonAsksTheSizeAndInsertsATableWithItsFirstCellSelected() =
         app {
             onAllNodesWithText("Budget").onFirst().performClick()
             awaitText("Saved")
-            onNodeWithContentDescription("Content").performClick()
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            // Outside the note's table (in one, the button edits it).
+            text.performTextInputSelection(TextRange(contentText().length))
             onNodeWithContentDescription("Table").performClick()
 
-            waitUntil("inserted", UI_TIMEOUT_MS) { contentText().contains("| Column 1 | Column 2 |") }
-            onNodeWithContentDescription("Content").performTextInput("Item")
+            awaitText("Insert table")
+            awaitText("3 columns × 2 rows")
+            screenshot("table-size")
+            onNodeWithContentDescription("More Columns").performClick()
+            awaitText("4 columns × 2 rows")
+            onNodeWithText("Insert").performClick()
+
+            waitUntil("inserted", UI_TIMEOUT_MS) {
+                contentText().contains("| Column 1 | Column 2 | Column 3 | Column 4 |")
+            }
+            text.performTextInput("Item")
             waitUntil("typed over", UI_TIMEOUT_MS) { contentText().contains("| Item | Column 2 |") }
         }
 

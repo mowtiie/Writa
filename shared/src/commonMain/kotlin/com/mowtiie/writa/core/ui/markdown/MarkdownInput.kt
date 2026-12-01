@@ -16,7 +16,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 
-/** Continues or ends a list when a single line break is typed. Pastes and other edits pass through untouched. */
+/**
+ * Continues or ends a list, or adds a table row ([TableEditing.afterNewline]), when a single line break is typed. Pastes
+ * and other edits pass through untouched.
+ */
 object ListContinuationInput : InputTransformation {
     // `changes` is still experimental; it is the only way to tell a typed line break from a paste or a replacement.
     @OptIn(ExperimentalFoundationApi::class)
@@ -27,7 +30,10 @@ object ListContinuationInput : InputTransformation {
         if (!selection.collapsed || selection.start != inserted.end) return
         val text = asCharSequence()
         if (text[inserted.start] != '\n') return
-        val edit = ListContinuation.afterNewline(text, inserted.start) ?: return
+        val edit =
+            TableEditing.afterNewline(text, inserted.start)
+                ?: ListContinuation.afterNewline(text, inserted.start)
+                ?: return
         apply(edit)
     }
 }
@@ -50,8 +56,8 @@ fun TextFieldState.setHeading(level: Int) {
 }
 
 /**
- * Tab and Shift+Tab on a hardware keyboard indent and outdent the list items under the selection. Anywhere else the
- * keys keep their usual meaning, so keyboard users can still leave the field.
+ * Tab and Shift+Tab on a hardware keyboard: in a table, the next and previous cell ([TableEditing.tab]); on list items,
+ * indent and outdent them. Anywhere else the keys keep their usual meaning, so keyboard users can still leave the field.
  */
 fun Modifier.listIndentKeys(state: TextFieldState): Modifier =
     onPreviewKeyEvent { event ->
@@ -60,6 +66,14 @@ fun Modifier.listIndentKeys(state: TextFieldState): Modifier =
         }
         val start = state.selection.start
         val end = state.selection.end
+        if (TableEditing.isIn(state.text, start)) {
+            if (event.type == KeyEventType.KeyDown) {
+                TableEditing.tab(state.text, start, backwards = event.isShiftPressed)?.let { edit ->
+                    state.edit { apply(edit) }
+                }
+            }
+            return@onPreviewKeyEvent true
+        }
         val action = if (event.isShiftPressed) FormatAction.Outdent else FormatAction.Indent
         val applies =
             if (action == FormatAction.Indent) {

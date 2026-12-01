@@ -1,5 +1,6 @@
 package com.mowtiie.writa.desktop
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -9,9 +10,12 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -94,6 +98,55 @@ class TableEditorTest {
             onNodeWithText("Write").performClick()
             assertEquals(before, content())
         }
+
+    @Test
+    fun tabMovesToTheNextCellAndEnterAddsARow() =
+        app {
+            openNote()
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(content().indexOf("Rent") + 2))
+
+            text.performKeyInput { pressKey(Key.Tab) }
+            waitUntil("on to 900, lined up", UI_TIMEOUT_MS) {
+                content().contains("| Rent |    900 |") && selected() == "900"
+            }
+
+            text.performTextInputSelection(TextRange(content().indexOf("| Food |    300 |") + 17))
+            text.performTextInput("\n")
+            waitUntil("a row added", UI_TIMEOUT_MS) {
+                content().contains("| Food |    300 |\n|      |        |\n\nEnd.")
+            }
+        }
+
+    @Test
+    fun leavingATableLinesItUp() =
+        app {
+            openNote()
+            val text = onNodeWithContentDescription("Content")
+            text.performClick()
+            text.performTextInputSelection(TextRange(content().indexOf("Rent")))
+            waitForIdle()
+
+            text.performTextInputSelection(TextRange(content().length))
+
+            waitUntil("lined up", UI_TIMEOUT_MS) {
+                content().contains("| Item | Amount |\n| ---- | -----: |\n| Rent |    900 |")
+            }
+            assertEquals(content().length, selectionStart()) // still at the end
+        }
+
+    private fun ComposeUiTest.selected(): String {
+        val node = onNodeWithContentDescription("Content").fetchSemanticsNode().config
+        val range = node[SemanticsProperties.TextSelectionRange]
+        return node[SemanticsProperties.EditableText].text.substring(range.start, range.end)
+    }
+
+    private fun ComposeUiTest.selectionStart(): Int =
+        onNodeWithContentDescription("Content")
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.TextSelectionRange]
+            .start
 
     private fun ComposeUiTest.openNote() {
         onAllNodesWithText("Costs").onFirst().performClick()
