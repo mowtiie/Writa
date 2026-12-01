@@ -1,6 +1,6 @@
 # Setting up your Supabase project
 
-Writa keeps your notes in your own Supabase project. Setting one up takes a few minutes.
+Writa works on its own, with your notes kept on the device. To sync them between your phone and your PC, it uses your own Supabase project. Setting one up takes a few minutes.
 
 ## Requirements
 
@@ -13,7 +13,7 @@ Writa keeps your notes in your own Supabase project. Setting one up takes a few 
 2. In the **SQL Editor**, run [`schema.sql`](../schema.sql). It creates the `notes` table, its Row Level Security policies and the edit-time trigger. The script is safe to run again.
 3. Under **Authentication → Sign In / Providers**, enable **Email**. For the easiest setup, turn off **Confirm email**. Otherwise new users must confirm by email first, which needs working email delivery.
 4. Copy your **Project URL** and **publishable key** from the project's **Connect** dialog (or **Settings → API Keys**). Legacy `anon` keys still work but Supabase is phasing them out, so prefer the publishable key (`sb_publishable_...`).
-5. Open Writa, enter the URL and key on the setup screen, and create an account.
+5. In Writa, go to **Settings → Connect a server**, enter the URL and key, and create an account. Notes you wrote before connecting are added to your account.
 
 **Only use the publishable (or legacy anon) key.** Never paste a secret or `service_role` key into the app: it bypasses Row Level Security.
 
@@ -25,7 +25,7 @@ Go to **Settings → Change server**, or tap **Change server** on the sign-in sc
 
 **"Could not reach that server"**: check the URL. It must start with `https://`, for example `https://yourproject.supabase.co`.
 
-**"Couldn't make a secure connection"**: the server's HTTPS certificate isn't trusted by your phone. This is common with self-hosted servers that use a self-signed certificate.
+**"Couldn't make a secure connection"**: the server's HTTPS certificate isn't trusted by your phone or PC. This is common with self-hosted servers that use a self-signed certificate.
 
 **"The server rejected this key"**: you entered the wrong key. Use the publishable (or anon) key, not a secret key.
 
