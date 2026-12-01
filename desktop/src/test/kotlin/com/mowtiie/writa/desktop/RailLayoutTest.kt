@@ -3,12 +3,15 @@ package com.mowtiie.writa.desktop
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -37,6 +40,16 @@ class RailLayoutTest {
             // No wordmark: the window's title names the app.
             assertEquals(0, onAllNodesWithText("Writa").fetchSemanticsNodes().size)
             screenshot("rail-expanded")
+        }
+
+    @Test
+    fun settingsComesRightAfterTags() =
+        app(width = 1400) {
+            val tags = onNodeWithText("Tags").getBoundsInRoot()
+            val settings = onNodeWithText("Settings").getBoundsInRoot()
+            // The next item down, not pinned to the rail's foot.
+            assertTrue("Settings is at ${settings.top}, Tags at ${tags.top}", settings.top > tags.top)
+            assertTrue("Settings is ${settings.top - tags.bottom} under Tags", settings.top - tags.bottom < 80.dp)
         }
 
     @Test

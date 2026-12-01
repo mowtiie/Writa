@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.painterResource
 class TextMenuItem(
     val label: String,
     val icon: DrawableResource? = null,
-    /** The key that does the same ("Ctrl+B"), shown before the icon. */
+    /** The key that does the same ("Ctrl+B"), shown at the item's end. */
     val keys: String? = null,
     val enabled: Boolean = true,
     /** On where the cursor is (bold text, a heading's level): the name in the accent colour, or a tick in a submenu. */
@@ -70,7 +70,7 @@ expect fun TextFieldMenu(
 
 /**
  * The menu itself, open at [offset] from the bottom-left of the box it is in: [groups] with a line between them, each
- * item's keys and icon at its end. Choosing an item, a click outside or Esc closes it ([onDismiss]); in a submenu, Esc
+ * item's icon in front and its keys at its end. Choosing an item, a click outside or Esc closes it ([onDismiss]); in a submenu, Esc
  * or ← closes the submenu only.
  */
 @Composable
@@ -139,7 +139,8 @@ private fun MenuGroups(
                                 },
                         )
                     },
-                    trailingIcon = { ItemEnd(item, ticks) },
+                    leadingIcon = { ItemFront(item, ticks) },
+                    trailingIcon = menuItemKeys(item.keys),
                     enabled = item.enabled,
                     onClick = {
                         onChosen()
@@ -156,21 +157,16 @@ private fun MenuGroups(
     }
 }
 
-/** An item's end: its keys, then its icon; with [ticks] (a submenu of choices), a tick in place of the icon. */
+/** An item's front: its icon; with [ticks] (a submenu of choices), a tick on the chosen one and a blank on the rest. */
 @Composable
-private fun ItemEnd(
+private fun ItemFront(
     item: TextMenuItem,
     ticks: Boolean,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        item.keys?.let { keys ->
-            Text(keys, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(12.dp))
-        }
-        Box(Modifier.size(24.dp)) {
-            val icon = if (ticks) Res.drawable.ic_check.takeIf { item.checked } else item.icon
-            icon?.let { Icon(painterResource(it), contentDescription = null) }
-        }
+    if (ticks) {
+        menuItemTick(item.checked)()
+    } else {
+        Box(Modifier.size(24.dp)) { item.icon?.let { Icon(painterResource(it), contentDescription = null) } }
     }
 }
 
@@ -193,6 +189,7 @@ private fun SubmenuItem(
     ) {
         DropdownMenuItem(
             text = { Text(item.label) },
+            leadingIcon = { ItemFront(item, ticks = false) },
             trailingIcon = {
                 Icon(painterResource(Res.drawable.ic_chevron_right), contentDescription = null)
             },

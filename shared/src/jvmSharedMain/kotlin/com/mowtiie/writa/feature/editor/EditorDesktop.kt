@@ -77,7 +77,9 @@ import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.setHeading
-import com.mowtiie.writa.core.ui.menuItemEnd
+import com.mowtiie.writa.core.ui.menuItemIcon
+import com.mowtiie.writa.core.ui.menuItemKeys
+import com.mowtiie.writa.core.ui.menuItemTick
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_add_tag
@@ -102,6 +104,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_drop_down
 import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
+import com.mowtiie.writa.shared.generated.resources.ic_format_heading
 import com.mowtiie.writa.shared.generated.resources.ic_format_paragraph
 import com.mowtiie.writa.shared.generated.resources.ic_more_horiz
 import com.mowtiie.writa.shared.generated.resources.ic_plus
@@ -618,24 +621,8 @@ private fun TextStyleMenu(
             for (choice in TextStyles) {
                 DropdownMenuItem(
                     text = { Text(styleName(choice), style = styleTypography(choice)) },
-                    // The keys, and a tick on the current one (a blank in its place on the others, so the keys line up).
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                Shortcut.TextStyles[choice].keys,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Box(Modifier.size(24.dp)) {
-                                if (choice ==
-                                    level
-                                ) {
-                                    Icon(painterResource(Res.drawable.ic_check), contentDescription = null)
-                                }
-                            }
-                        }
-                    },
+                    leadingIcon = menuItemTick(choice == level),
+                    trailingIcon = menuItemKeys(Shortcut.TextStyles[choice].keys),
                     onClick = {
                         open = false
                         onPick(choice)
@@ -715,7 +702,8 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
                                 color = if (on) MaterialTheme.colorScheme.primary else Color.Unspecified,
                             )
                         },
-                        trailingIcon = menuItemEnd(item.icon, item.shortcut),
+                        leadingIcon = menuItemIcon(item.icon),
+                        trailingIcon = menuItemKeys(item.shortcut),
                         enabled = item.enabled,
                         onClick = {
                             open = false
@@ -771,9 +759,15 @@ internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuIte
             item(FormatButton.Link, Shortcut.Link),
         ),
         listOf(
-            TextMenuItem(stringResource(Res.string.editor_text_style), submenu = listOf(styles), ticks = true),
+            TextMenuItem(
+                stringResource(Res.string.editor_text_style),
+                Res.drawable.ic_format_heading,
+                submenu = listOf(styles),
+                ticks = true,
+            ),
             TextMenuItem(
                 stringResource(Res.string.editor_menu_list),
+                FormatButton.BulletList.icon,
                 submenu =
                     listOf(
                         listOf(
