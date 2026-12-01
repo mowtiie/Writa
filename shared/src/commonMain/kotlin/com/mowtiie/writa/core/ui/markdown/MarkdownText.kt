@@ -92,10 +92,13 @@ fun MarkdownPreview(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     onTaskToggle: ((offset: Int) -> Unit)? = null,
     onLinkBlocked: (String) -> Unit = {},
+    /** Rows after the note (the notes that link to it), scrolling with it. */
+    footer: LazyListScope.() -> Unit = {},
+    // Last, so callers' trailing lambda stays the header.
     header: LazyListScope.() -> Unit = {},
 ) {
     if (!MarkdownLimits.mayFormat(content)) {
-        PlainPreview(content, modifier, contentPadding, header)
+        PlainPreview(content, modifier, contentPadding, header, footer)
         return
     }
     RenderMarkdown(
@@ -114,7 +117,7 @@ fun MarkdownPreview(
             }
 
             false -> {
-                PlainPreview(content, successModifier, contentPadding, header)
+                PlainPreview(content, successModifier, contentPadding, header, footer)
             }
 
             true -> {
@@ -125,6 +128,7 @@ fun MarkdownPreview(
                         key = { it.startOffset },
                         contentType = { it.type },
                     ) { node -> MarkdownElement(node, components, state.content) }
+                    footer()
                 }
             }
         }
@@ -137,6 +141,7 @@ private fun PlainPreview(
     modifier: Modifier,
     contentPadding: PaddingValues,
     header: LazyListScope.() -> Unit,
+    footer: LazyListScope.() -> Unit = {},
 ) {
     val chunks = remember(content) { MarkdownLimits.plainChunks(content) }
     LazyColumn(modifier, contentPadding = contentPadding) {
@@ -153,6 +158,7 @@ private fun PlainPreview(
         items(chunks, contentType = { "plain" }) { chunk ->
             Text(chunk, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
         }
+        footer()
     }
 }
 

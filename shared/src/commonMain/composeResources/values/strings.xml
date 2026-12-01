@@ -445,6 +445,10 @@
     <string name="editor_link_missing_title">No note called “%1$s”</string>
     <string name="editor_link_missing_message">Create it, and open it?</string>
     <string name="editor_link_create">Create</string>
+    <plurals name="editor_backlinks">
+        <item quantity="one">Linked from %1$d note</item>
+        <item quantity="other">Linked from %1$d notes</item>
+    </plurals>
     <plurals name="editor_links_updated">
         <item quantity="one">Updated the link in %1$d note</item>
         <item quantity="other">Updated the links in %1$d notes</item>

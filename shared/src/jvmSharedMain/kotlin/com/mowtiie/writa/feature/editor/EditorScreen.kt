@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +82,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -143,6 +145,7 @@ import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.editor_backlinks
 import com.mowtiie.writa.shared.generated.resources.editor_content_placeholder
 import com.mowtiie.writa.shared.generated.resources.editor_discard
 import com.mowtiie.writa.shared.generated.resources.editor_discard_message
@@ -1333,6 +1336,7 @@ internal fun NotePreview(
 ) {
     val draft = state.draft
     val text = content.text.toString()
+    val openNote = LocalNoteOpener.current
     // Scrolls behind the navigation bar, with room to read the end of the note above it.
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     MarkdownPreview(
@@ -1340,6 +1344,7 @@ internal fun NotePreview(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + navigationBar),
         onTaskToggle = content::toggleTask,
+        footer = { backlinks(state.backlinks, openNote) },
     ) {
         if (draft.title.isNotBlank()) {
             item(contentType = "title") {
@@ -1430,6 +1435,51 @@ private fun pinToggleLabel(pinned: Boolean) = if (pinned) Res.string.editor_menu
 
 private fun archiveToggleLabel(archived: Boolean) =
     if (archived) Res.string.editor_menu_unarchive else Res.string.editor_menu_archive
+
+/** "Linked from" at the end of the formatted note: the notes that link here, each opening that note. */
+private fun LazyListScope.backlinks(
+    links: List<Backlink>,
+    onOpen: (Long) -> Unit,
+) {
+    if (links.isEmpty()) return
+    item(contentType = "backlinks") {
+        Column(Modifier.padding(top = 24.dp)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                pluralStringResource(Res.plurals.editor_backlinks, links.size, links.size),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
+            )
+            for (link in links) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onOpen(link.id) }
+                            .padding(horizontal = 4.dp, vertical = 10.dp),
+                ) {
+                    Icon(
+                        painterResource(Res.drawable.ic_notes),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        link.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** A link was followed to a note that doesn't exist: offers to create it, then opens it. */
 @Composable

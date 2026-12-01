@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mowtiie.writa.core.ui.markdown.NoteLinks
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.Tags
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -81,16 +84,38 @@ class EditorViewModel(
         viewModelScope.launch {
             repository.observeKnownTags().collect { tags -> _state.update { it.copy(knownTags = tags) } }
         }
-        // What a `[[` link can point at: notes in Notes and the Archive, but not this one.
+        // What a `[[` link can point at (notes in Notes and the Archive, but not this one), and which of them link
+        // here, by the title as saved: the links follow it once it is.
         viewModelScope.launch {
-            combine(repository.observeActive(), repository.observeArchived()) { active, archived -> active + archived }
-                .collect { notes ->
-                    val titles =
+            val savedTitle = _state.map { if (it.isNew) "" else it.original.title.trim() }.distinctUntilChanged()
+            combine(
+                repository.observeActive(),
+                repository.observeArchived(),
+                savedTitle,
+            ) { active, archived, title -> Triple(active + archived, title, noteId) }
+                .collect { (notes, title, self) ->
+                    val others =
                         notes
-                            .filter { it.id != noteId && it.title.isNotBlank() }
+                            .filter { it.id != self && it.title.isNotBlank() }
                             .sortedByDescending { it.updatedAt.orEmpty() }
-                            .map { it.title.trim() }
-                    _state.update { it.copy(noteTitles = titles) }
+                    val backlinks =
+                        if (title.isEmpty()) {
+                            emptyList()
+                        } else {
+                            others
+                                .filter { note ->
+                                    NoteLinks.titles(note.content.orEmpty()).any { it.equals(title, ignoreCase = true) }
+                                }.map { Backlink(it.id, it.title.trim()) }
+                        }
+                    _state.update {
+                        it.copy(
+                            noteTitles =
+                                others.map { note ->
+                                    note.title.trim()
+                                },
+                            backlinks = backlinks,
+                        )
+                    }
                 }
         }
     }
