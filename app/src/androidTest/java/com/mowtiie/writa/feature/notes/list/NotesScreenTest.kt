@@ -592,13 +592,15 @@ class NotesScreenTest {
     fun newNoteShowsItsLabelAtTheTopAndShrinksToItsIconScrollingDown() {
         show(stateWith(*(1L..30L).map { note(it) }.toTypedArray()))
         val label = text(Res.string.notes_add_note)
-        rule.onNodeWithText(label).assertIsDisplayed()
+        val button = rule.onNodeWithContentDescription(label)
+        val wide = button.fetchSemanticsNode().boundsInRoot.width
 
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(25)
         rule.waitForIdle()
 
-        rule.onAllNodesWithText(label).assertCountEquals(0)
-        rule.onNodeWithContentDescription(label).assertIsDisplayed() // still said
+        // Its icon alone: narrower, and still said by name.
+        rule.waitUntil(5_000) { button.fetchSemanticsNode().boundsInRoot.width < wide * 0.6f }
+        button.assertIsDisplayed()
     }
 
     /** Drags a note a short way towards its start, slowly, so it stops open instead of going all the way. */

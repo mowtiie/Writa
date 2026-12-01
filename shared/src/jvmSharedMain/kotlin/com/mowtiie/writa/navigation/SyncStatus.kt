@@ -136,6 +136,19 @@ fun rememberSyncStatusViewModel(): SyncStatusViewModel =
         SyncStatusViewModel(app.connectionStore, app.sessionStore, app.noteRepository, app.clock)
     }
 
+/** What the sync card shows and what a click on it syncs with. */
+class SyncCardState(
+    val status: SyncStatus?,
+    val onSync: () -> Unit,
+)
+
+/** The sync card's state, from the window's [SyncStatusViewModel]. */
+@Composable
+fun rememberSyncCardState(): SyncCardState {
+    val viewModel = rememberSyncStatusViewModel()
+    return SyncCardState(collectSyncStatus(viewModel), viewModel::syncNow)
+}
+
 /** The sync card's status. */
 @Composable
 fun collectSyncStatus(viewModel: SyncStatusViewModel = rememberSyncStatusViewModel()): SyncStatus? {

@@ -150,6 +150,7 @@
     <string name="shortcut_settings">Settings</string>
     <string name="shortcut_help">Show all shortcuts</string>
     <string name="sync_card_local">On this computer only</string>
+    <string name="sync_card_local_phone">On this phone only</string>
     <string name="sync_card_local_summary">Connect a server to sync</string>
     <string name="sync_card_local_short">Local</string>
     <string name="sync_card_signed_out">Not signed in</string>
