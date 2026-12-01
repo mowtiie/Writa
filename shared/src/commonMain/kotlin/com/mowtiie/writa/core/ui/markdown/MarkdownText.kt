@@ -57,6 +57,7 @@ import org.jetbrains.compose.resources.stringResource
  * - Links open only when [SafeLinks] allows them.
  * - Images are never loaded: no image module is included, and an image shows as its alt text.
  * - Tables are drawn by [MarkdownTableBlock], fenced code by [MarkdownCodeFenceBlock].
+ * - `[[Title]]` links to another note ([NoteLinks]); a click goes to [LocalNoteLinkClick].
  * - Checkboxes call `onTaskToggle` with the offset of their `[` in the content, for [TaskLists.toggle]. Without it
  *   they are read-only.
  */
@@ -113,7 +114,7 @@ fun MarkdownPreview(
             }
 
             false -> {
-                PlainPreview(state.content, successModifier, contentPadding, header)
+                PlainPreview(content, successModifier, contentPadding, header)
             }
 
             true -> {
@@ -165,7 +166,13 @@ private fun RenderMarkdown(
     success: @Composable (State.Success, MarkdownComponents, Modifier) -> Unit,
 ) {
     val platformHandler = LocalUriHandler.current
-    val safeHandler = remember(platformHandler, onLinkBlocked) { SafeUriHandler(platformHandler, onLinkBlocked) }
+    val onNoteLink = LocalNoteLinkClick.current
+    val safeHandler =
+        remember(platformHandler, onLinkBlocked, onNoteLink) {
+            SafeUriHandler(platformHandler, onLinkBlocked, onNoteLink)
+        }
+    // `[[Title]]` as links, every offset kept (see NoteLinks), so checkboxes still toggle the right character.
+    val prepared = remember(content) { NoteLinks.prepare(content) }
     val components = remember(onTaskToggle) { writaComponents(onTaskToggle) }
     // Images inside text become alt text while the text is built, so the renderer never makes an image placeholder.
     val altColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -182,7 +189,7 @@ private fun RenderMarkdown(
         }
     CompositionLocalProvider(LocalUriHandler provides safeHandler) {
         Markdown(
-            content = content,
+            content = prepared,
             typography = writaTypography(),
             imageTransformer = NoOpImageTransformerImpl(),
             annotator = annotator,

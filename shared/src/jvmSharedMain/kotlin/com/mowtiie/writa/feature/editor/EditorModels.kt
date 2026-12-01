@@ -68,7 +68,14 @@ enum class EditorLoad { Loading, Ready, Unavailable }
 
 enum class EditorMessage { SaveFailed, TrashFailed }
 
-enum class EditorEvent { Close }
+sealed interface EditorEvent {
+    data object Close : EditorEvent
+
+    /** A `[[Title]]` link led to this note (or made it): open it. */
+    data class OpenNote(
+        val id: Long,
+    ) : EditorEvent
+}
 
 /** Whether the editor shows the fields, the formatted note, or (on the desktop) both side by side. */
 enum class EditorMode { Write, Preview, Split }
@@ -96,6 +103,8 @@ data class EditorUiState(
     val mode: EditorMode = EditorMode.Write,
     /** When the stored note was last edited (a server timestamp), for the desktop's status line; null for a new note. */
     val updatedAt: String? = null,
+    /** A `[[Title]]` link was followed to a note that doesn't exist: the title, while asking whether to create it. */
+    val missingLink: String? = null,
 ) {
     val hasUnsavedChanges: Boolean get() = !draft.sameAs(original)
 

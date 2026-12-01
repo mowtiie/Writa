@@ -30,6 +30,7 @@ import com.mowtiie.writa.feature.auth.LoginDestination
 import com.mowtiie.writa.feature.auth.LoginDialogContent
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.LocalDesktopEditor
+import com.mowtiie.writa.feature.editor.LocalNoteOpener
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -197,7 +198,12 @@ fun WritaNavHost(
                 val tag = entry.toRoute<TagRoute>().tag
                 notesScreen(notesNavigation(tag), tag, entry)
             }
-            composable<EditorRoute> { editor { navController.popBackStack() } }
+            composable<EditorRoute> {
+                // A linked note opens over this one; Back comes back here.
+                CompositionLocalProvider(LocalNoteOpener provides { navController.navigate(EditorRoute(it)) }) {
+                    editor { navController.popBackStack() }
+                }
+            }
             composable<ArchiveRoute> {
                 when (style) {
                     NavigationStyle.Drawer -> {

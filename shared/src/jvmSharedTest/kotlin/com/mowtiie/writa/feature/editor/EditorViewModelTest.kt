@@ -85,6 +85,66 @@ class EditorViewModelTest {
 
     private suspend fun EditorViewModel.closed() = events.first() == EditorEvent.Close
 
+    // ---------------------------- links between notes ----------------------------
+
+    @Test
+    fun aLinkOpensTheNoteWithThatTitleWhateverItsCase() =
+        runTest {
+            seed(note(1, "Plans", "See [[packing list]]"))
+            seed(note(2, "Packing List"))
+            val viewModel = open(1)
+
+            viewModel.onNoteLink(" packing list ")
+
+            assertEquals(EditorEvent.OpenNote(2), viewModel.events.first())
+        }
+
+    @Test
+    fun aLinkFindsArchivedNotesButNotTrashedOnes() =
+        runTest {
+            seed(note(1, "Plans"))
+            seed(note(2, "Old").copy(archived = true))
+            seed(note(3, "Gone").copy(deletedAt = "2026-11-02T10:00:00+00:00"))
+            val viewModel = open(1)
+
+            viewModel.onNoteLink("Old")
+            assertEquals(EditorEvent.OpenNote(2), viewModel.events.first())
+
+            viewModel.onNoteLink("Gone")
+            scheduler.advanceUntilIdle()
+            assertEquals("Gone", viewModel.state.value.missingLink)
+        }
+
+    @Test
+    fun aLinkToNoNoteOffersToCreateItAndThenOpensIt() =
+        runTest {
+            seed(note(1, "Plans"))
+            val viewModel = open(1)
+
+            viewModel.onNoteLink("Somewhere new")
+            scheduler.advanceUntilIdle()
+            assertEquals("Somewhere new", viewModel.state.value.missingLink)
+
+            viewModel.onCreateLinkedNote()
+            val opened = viewModel.events.first() as EditorEvent.OpenNote
+            assertNull(viewModel.state.value.missingLink)
+            assertEquals("Somewhere new", repository.get(opened.id)?.title)
+        }
+
+    @Test
+    fun dismissingTheOfferCreatesNothing() =
+        runTest {
+            seed(note(1, "Plans"))
+            val viewModel = open(1)
+            viewModel.onNoteLink("Nowhere")
+            scheduler.advanceUntilIdle()
+
+            viewModel.onMissingLinkDismissed()
+
+            assertNull(viewModel.state.value.missingLink)
+            assertNull(repository.findByTitle("Nowhere"))
+        }
+
     // ---------------------------- a new note ----------------------------
 
     @Test

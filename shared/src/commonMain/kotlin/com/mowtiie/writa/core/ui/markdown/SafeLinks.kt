@@ -27,13 +27,20 @@ object SafeLinks {
 
 /**
  * Opens a link only when [SafeLinks] allows it, and drops it otherwise. The check runs on the final URI the renderer
- * hands over, after reference links are resolved, so link text can't swap in a different target.
+ * hands over, after reference links are resolved, so link text can't swap in a different target. A link to another
+ * note ([NoteLinks]) never leaves the app: it goes to [onNoteLink] with its title.
  */
 class SafeUriHandler(
     private val delegate: UriHandler,
     private val onBlocked: (String) -> Unit = {},
+    private val onNoteLink: ((String) -> Unit)? = null,
 ) : UriHandler {
     override fun openUri(uri: String) {
-        if (SafeLinks.isAllowed(uri)) delegate.openUri(uri) else onBlocked(uri)
+        val title = NoteLinks.titleOf(uri)
+        when {
+            title != null -> onNoteLink?.invoke(title)
+            SafeLinks.isAllowed(uri) -> delegate.openUri(uri)
+            else -> onBlocked(uri)
+        }
     }
 }

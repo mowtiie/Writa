@@ -74,6 +74,18 @@ class NoteRepository(
 
     suspend fun get(id: Long): Note? = cache.get(id)
 
+    /**
+     * The note a `[[Title]]` link means: one titled [title] (ignoring case and the spaces around it), in Notes or the
+     * Archive, not the Trash. When several are, the most recently edited.
+     */
+    suspend fun findByTitle(title: String): Note? {
+        val wanted = title.trim()
+        if (wanted.isEmpty()) return null
+        return (cache.observeActive().first() + cache.observeArchived().first())
+            .filter { it.title.trim().equals(wanted, ignoreCase = true) }
+            .maxByOrNull { it.updatedAt.orEmpty() }
+    }
+
     /** The id a note has now, for screens that still hold the temporary one it had before it was uploaded. */
     suspend fun resolveId(id: Long): Long = cache.resolveId(id)
 
