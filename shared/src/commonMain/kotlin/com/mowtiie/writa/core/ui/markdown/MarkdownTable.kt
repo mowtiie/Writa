@@ -2,17 +2,27 @@ package com.mowtiie.writa.core.ui.markdown
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -30,12 +40,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
+import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.ic_edit
+import com.mowtiie.writa.shared.generated.resources.table_edit
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Opens the table editor for the table that starts at the given offset in the note; true if one was there. Provided by
+ * the note's editor; without it, formatted tables are read-only.
+ */
+val LocalTableEdit = staticCompositionLocalOf<((offset: Int) -> Boolean)?> { null }
 
 /** How a table column's text lines up, from its `---`, `:---:` or `---:` under the header. */
-internal enum class ColumnAlignment { Start, Center, End }
+enum class ColumnAlignment { Start, Center, End }
 
 /** A GitHub table: its header's cells, its rows' cells (each as long as the header), and each column's alignment. */
 internal class TableModel(
@@ -128,7 +150,25 @@ internal fun MarkdownTableBlock(
     val headerFill = MaterialTheme.colorScheme.surfaceContainerHigh
     val bar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
     val scroll = rememberScrollState()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    // Editable where a note's editor offers it: the phone taps the table, the desktop's Edit shows on hover.
+    val edit = LocalTableEdit.current
+    val desktop = LocalShortcuts.current != null
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val editLabel = stringResource(Res.string.table_edit)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .hoverable(hover)
+            .then(
+                if (edit != null && !desktop) {
+                    Modifier.clickable(onClickLabel = editLabel) { edit(node.startOffset) }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         val shape = RoundedCornerShape(12.dp)
         val fill = maxWidth
         Box(
@@ -173,6 +213,18 @@ internal fun MarkdownTableBlock(
                         )
                     }
                 }
+            }
+        }
+        if (edit != null && desktop && hovered) {
+            FilledTonalIconButton(
+                onClick = { edit(node.startOffset) },
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(32.dp),
+            ) {
+                Icon(
+                    painterResource(Res.drawable.ic_edit),
+                    contentDescription = editLabel,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
