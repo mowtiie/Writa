@@ -30,6 +30,13 @@ class AppIconTest {
     }
 
     @Test
+    fun theTrayHasTheNibAlone() {
+        val tray = AppIcon.trayImage as BufferedImage
+        assertEquals(AppIcon.TRAY_SIZE, tray.width)
+        assertEquals(0, tray.getRGB(0, tray.height - 1) ushr 24) // clear at the corner: no square
+    }
+
+    @Test
     fun theInstallersIconHoldsEverySize() {
         val bytes = File("icons/writa.ico").readBytes()
         val ico = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)

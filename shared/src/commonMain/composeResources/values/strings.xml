@@ -307,6 +307,12 @@
     <string name="settings_render_markdown">Render Markdown</string>
     <string name="settings_render_markdown_summary">Format headings, lists, checkboxes and bold text. Turn off to keep notes as plain text.</string>
     <string name="settings_security">Security &amp; privacy</string>
+    <string name="settings_desktop">Desktop</string>
+    <string name="settings_keep_in_tray">Keep running in the tray</string>
+    <string name="settings_keep_in_tray_summary">Closing the window leaves Writa in the notification area, still syncing</string>
+    <string name="tray_open">Open Writa</string>
+    <string name="tray_new_note">New note</string>
+    <string name="tray_quit">Quit Writa</string>
     <string name="settings_screen_privacy">Screen privacy</string>
     <string name="settings_screen_privacy_summary">Prevents screenshots and screen recordings in the app</string>
     <string name="settings_backup">Backup &amp; restore</string>

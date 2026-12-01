@@ -4,6 +4,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -147,6 +150,26 @@ class SettingsAndAccountTest {
                 "the dialog closes",
                 UI_TIMEOUT_MS,
             ) { onAllNodesWithText("Email").fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun theTrayIsTurnedOnInTheDesktopGroup() =
+        runAppWith(folder.root, width = 1400) { container ->
+            openSettings()
+            onNodeWithText("Desktop").performScrollTo().assertIsDisplayed()
+            onNodeWithText("Keep running in the tray").performScrollTo().assertIsOff()
+
+            onNodeWithText("Keep running in the tray").performClick()
+
+            waitUntil("stored", UI_TIMEOUT_MS) {
+                kotlinx.coroutines.runBlocking {
+                    container.settingsStore.settings
+                        .first()
+                        .keepInTray
+                }
+            }
+            onNodeWithText("Keep running in the tray").assertIsOn()
+            screenshot("settings-desktop")
         }
 
     private fun ComposeUiTest.openSettings() {

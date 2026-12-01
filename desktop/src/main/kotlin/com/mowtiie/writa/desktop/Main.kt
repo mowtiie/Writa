@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,6 +23,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
@@ -43,6 +45,9 @@ import com.mowtiie.writa.navigation.NavigationStyle
 import com.mowtiie.writa.navigation.WritaNavHost
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
+import com.mowtiie.writa.shared.generated.resources.tray_new_note
+import com.mowtiie.writa.shared.generated.resources.tray_open
+import com.mowtiie.writa.shared.generated.resources.tray_quit
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -84,20 +89,67 @@ fun main() {
                 }
             }
         }
-        val appIconPainter =
-            remember { (AppIcon.image(256) as? BufferedImage)?.let { BitmapPainter(it.toComposeImageBitmap()) } }
+        val appIconPainter = remember { AppIcon.image(256)?.let(::painterOf) }
+        val quit = {
+            floating?.let { boundsStore.save(it.copy(maximized = state.placement == WindowPlacement.Maximized)) }
+            container.close()
+            exitApplication()
+        }
+
+        // The tray (a setting): while on, the X leaves Writa there, still syncing, until Quit in its menu.
+        val keepInTray by remember { container.settingsStore.settings.map { it.keepInTray } }
+            .collectAsState(initial = false)
+        var visible by remember { mutableStateOf(true) }
+        // Turned off while the window is hidden: nothing would be left to bring it back from.
+        LaunchedEffect(keepInTray) { if (!keepInTray) visible = true }
+        var raise by remember { mutableIntStateOf(0) }
+        val open: () -> Unit = {
+            visible = true
+            raise++
+        }
+        val trayPainter = remember { AppIcon.trayImage?.let(::painterOf) }
+        if (keepInTray && trayPainter != null) {
+            val appName = stringResource(Res.string.app_name)
+            val openLabel = stringResource(Res.string.tray_open)
+            val newNoteLabel = stringResource(Res.string.tray_new_note)
+            val quitLabel = stringResource(Res.string.tray_quit)
+            Tray(
+                icon = trayPainter,
+                tooltip = appName,
+                // A double-click on the icon.
+                onAction = open,
+                menu = {
+                    Item(openLabel, onClick = open)
+                    Item(
+                        newNoteLabel,
+                        onClick = {
+                            open()
+                            shortcuts.dispatch(Shortcut.NewNote)
+                        },
+                    )
+                    Separator()
+                    Item(quitLabel, onClick = quit)
+                },
+            )
+        }
+
         Window(
             // Keys that nothing focused took, such as Ctrl+N right after a note closed.
             onKeyEvent = { event -> Shortcut.of(event)?.let(shortcuts::dispatch) ?: false },
-            onCloseRequest = {
-                floating?.let { boundsStore.save(it.copy(maximized = state.placement == WindowPlacement.Maximized)) }
-                container.close()
-                exitApplication()
-            },
+            onCloseRequest = { if (keepInTray) visible = false else quit() },
+            visible = visible,
             title = windowTitle.text(stringResource(Res.string.app_name)),
             state = state,
             icon = appIconPainter,
         ) {
+            // Opened from the tray: restored if minimized, and in front of other windows.
+            LaunchedEffect(raise) {
+                if (raise > 0) {
+                    state.isMinimized = false
+                    window.toFront()
+                    window.requestFocus()
+                }
+            }
             // Every size: Windows picks the nib for the title bar and the square for the taskbar and Alt+Tab.
             LaunchedEffect(Unit) { if (AppIcon.images.isNotEmpty()) window.iconImages = AppIcon.images }
             // Screen privacy: the window kept out of screenshots and recordings while the setting is on.
@@ -111,6 +163,9 @@ fun main() {
         }
     }
 }
+
+private fun painterOf(image: java.awt.Image): BitmapPainter? =
+    (image as? BufferedImage)?.let { BitmapPainter(it.toComposeImageBitmap()) }
 
 /** The window's size and place between launches, in the data folder. */
 private const val WINDOW_FILE = "window.properties"

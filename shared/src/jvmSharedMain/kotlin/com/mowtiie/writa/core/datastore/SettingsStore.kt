@@ -36,6 +36,8 @@ class SettingsStore(
 
     suspend fun setListPaneWidth(width: Int) = write { it[LIST_PANE_WIDTH] = width }
 
+    suspend fun setKeepInTray(enabled: Boolean) = write { it[KEEP_IN_TRAY] = enabled }
+
     private suspend fun write(change: (MutablePreferences) -> Unit) {
         dataStore.edit(change)
     }
@@ -52,6 +54,7 @@ class SettingsStore(
             renderMarkdown = preferences[RENDER_MARKDOWN] ?: defaults.renderMarkdown,
             railCollapsed = preferences[RAIL_COLLAPSED] ?: defaults.railCollapsed,
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
+            keepInTray = preferences[KEEP_IN_TRAY] ?: defaults.keepInTray,
         )
     }
 
@@ -65,5 +68,6 @@ class SettingsStore(
         val RENDER_MARKDOWN = booleanPreferencesKey("render_markdown")
         val RAIL_COLLAPSED = booleanPreferencesKey("rail_collapsed")
         val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")
+        val KEEP_IN_TRAY = booleanPreferencesKey("keep_in_tray")
     }
 }

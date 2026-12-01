@@ -16,6 +16,14 @@ internal object AppIcon {
 
     fun fileName(size: Int) = "writa-$size.png"
 
+    /** The tray's: the nib alone, large enough for Windows to scale down to the tray at any display scaling. */
+    const val TRAY_FILE = "writa-tray.png"
+    const val TRAY_SIZE = 64
+
+    val trayImage: Image? by lazy {
+        AppIcon::class.java.getResourceAsStream("/$FOLDER/$TRAY_FILE")?.use(ImageIO::read)
+    }
+
     /** Every size, for the window: Windows picks the one closest to each place it shows the icon. */
     val images: List<Image> by lazy { SIZES.mapNotNull(::image) }
 
