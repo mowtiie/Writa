@@ -28,7 +28,6 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
-import com.mowtiie.writa.core.ui.WindowTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -181,20 +180,6 @@ class FramesTest {
             awaitDescription("Add a tag") // the field, in place under the title
         }
 
-    @Test
-    fun theWindowTitleNamesTheOpenNote() {
-        val title = WindowTitle()
-        app(title) {
-            assertEquals("Writa", title.text("Writa"))
-
-            openNote("Groceries")
-            assertEquals("Groceries — Writa", title.text("Writa"))
-
-            onNodeWithContentDescription("Navigate up").performClick()
-            waitUntil("the title goes back", UI_TIMEOUT_MS) { title.text("Writa") == "Writa" }
-        }
-    }
-
     // ---------------------------- helpers ----------------------------
 
     private fun ComposeUiTest.window() = onAllNodes(isRoot()).onFirst()
@@ -240,19 +225,16 @@ class FramesTest {
     private fun ComposeUiTest.awaitDescription(text: String) =
         waitUntil("\"$text\" shows", UI_TIMEOUT_MS) { count(text) > 0 }
 
-    private fun app(
-        title: WindowTitle = WindowTitle(),
-        checks: ComposeUiTest.() -> Unit,
-    ) = runApp(
-        folder.root,
-        width = 1400,
-        windowTitle = title,
-        seed = {
-            noteRepository.create("Holiday plans", "Beach, then mountains", emptyList(), pinned = false)
-            noteRepository.create("Groceries", "Milk, eggs", listOf("home"), pinned = false)
-            val old = noteRepository.create("Old letters", "From 2019", emptyList(), pinned = false)
-            noteRepository.setArchived(listOf(old.id), true)
-        },
-        checks = checks,
-    )
+    private fun app(checks: ComposeUiTest.() -> Unit) =
+        runApp(
+            folder.root,
+            width = 1400,
+            seed = {
+                noteRepository.create("Holiday plans", "Beach, then mountains", emptyList(), pinned = false)
+                noteRepository.create("Groceries", "Milk, eggs", listOf("home"), pinned = false)
+                val old = noteRepository.create("Old letters", "From 2019", emptyList(), pinned = false)
+                noteRepository.setArchived(listOf(old.id), true)
+            },
+            checks = checks,
+        )
 }

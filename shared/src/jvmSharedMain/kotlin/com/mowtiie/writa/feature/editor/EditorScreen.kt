@@ -121,7 +121,6 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
-import com.mowtiie.writa.core.ui.InWindowTitle
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
@@ -368,13 +367,6 @@ fun EditorScreen(
     BackHandler(enabled = !tagsOpen, onBack = requestClose)
     val currentRequestClose by rememberUpdatedState(requestClose)
     LaunchedEffect(closeRequests) { if (closeRequests > 0) currentRequestClose() }
-    // The desktop window's title names the note, as typed (nothing on the phone).
-    val newNote = stringResource(Res.string.editor_title_new)
-    InWindowTitle(
-        state.draft.title
-            .trim()
-            .ifEmpty { if (state.isNew) newNote else null },
-    )
     // The desktop's keys (nothing on the phone): Esc is Back, so unsaved changes are still asked about.
     val editable = state.load == EditorLoad.Ready && !tagsOpen && !showDiscard && !showTrash
     OnShortcut(Shortcut.Save, enabled = editable && !state.isSaving) { actions.onSave() }

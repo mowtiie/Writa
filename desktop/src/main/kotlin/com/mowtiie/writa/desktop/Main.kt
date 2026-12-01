@@ -35,11 +35,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.MainViewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.ui.LocalShortcuts
-import com.mowtiie.writa.core.ui.LocalWindowTitle
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.Shortcuts
-import com.mowtiie.writa.core.ui.WindowTitle
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.navigation.NavigationStyle
@@ -73,7 +71,6 @@ fun main(args: Array<String>) {
     container.reconnectSync.start()
     container.desktopSync.start()
     val shortcuts = Shortcuts()
-    val windowTitle = WindowTitle()
     // Where the window was last time, if that is still on a screen.
     val boundsStore = WindowBoundsStore(File(DesktopDirs.data, WINDOW_FILE))
     val saved = boundsStore.load()?.fittedTo(screenBounds())
@@ -151,7 +148,8 @@ fun main(args: Array<String>) {
             onKeyEvent = { event -> Shortcut.of(event)?.let(shortcuts::dispatch) ?: false },
             onCloseRequest = { if (keepInTray) visible = false else quit() },
             visible = visible,
-            title = windowTitle.text(stringResource(Res.string.app_name)),
+            // Always the app's name, whatever is open.
+            title = stringResource(Res.string.app_name),
             state = state,
             icon = appIconPainter,
         ) {
@@ -172,7 +170,7 @@ fun main(args: Array<String>) {
             // Each time the window comes to the front, the notes are brought up to date.
             val focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(focused) { if (focused) container.desktopSync.onWindowFocused() }
-            WritaWindowContent(container, shortcuts, windowTitle, window)
+            WritaWindowContent(container, shortcuts, window)
         }
     }
 }
@@ -198,7 +196,6 @@ private fun dispatch(
 internal fun WritaWindowContent(
     container: DesktopContainer,
     shortcuts: Shortcuts = remember { Shortcuts() },
-    windowTitle: WindowTitle = remember { WindowTitle() },
     /** The real window, whose title bar takes the app's colours; none in tests. */
     window: Window? = null,
 ) {
@@ -221,7 +218,6 @@ internal fun WritaWindowContent(
         CompositionLocalProvider(
             LocalAppContainer provides container,
             LocalShortcuts provides shortcuts,
-            LocalWindowTitle provides windowTitle,
         ) {
             CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
                 // Most keys are seen before the focused field gets them, so Ctrl+S and Esc work while typing. Ctrl+A and
