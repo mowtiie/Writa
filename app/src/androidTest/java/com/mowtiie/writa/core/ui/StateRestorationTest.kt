@@ -1,6 +1,9 @@
 package com.mowtiie.writa.core.ui
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -80,8 +83,10 @@ class StateRestorationTest {
 
     @Test
     fun theEditorStaysInPreview() {
-        show { EditorScreen(EditorUiState(draft = NoteDraft("Note", "Formatted **text**")), EditorActions()) }
-        rule.onNodeWithText(text(Res.string.editor_mode_preview)).performClick()
+        // The view lives in the view model, as here in this state; the screen shows it again once restored.
+        var state by mutableStateOf(EditorUiState(draft = NoteDraft("Note", "Formatted **text**")))
+        show { EditorScreen(state, EditorActions(onModeChange = { state = state.copy(mode = it) })) }
+        rule.onNodeWithContentDescription(text(Res.string.editor_mode_preview)).performClick()
 
         tester.emulateSavedInstanceStateRestore()
 
