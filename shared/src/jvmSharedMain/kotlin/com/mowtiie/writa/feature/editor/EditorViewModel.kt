@@ -9,6 +9,7 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.attempt
+import com.mowtiie.writa.feature.notes.dateTimeText
 import com.mowtiie.writa.navigation.EditorRoute
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -22,9 +23,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -381,15 +379,8 @@ class EditorViewModel(
     }
 }
 
-/**
- * The title a note saved without one gets: the date and time, in the device's own style ("Dec 2, 2026, 9:41 AM";
- * "2 Dec 2026, 09:41" in the UK), as the notes list shows dates.
- */
+/** The title a note saved without one gets: the date and time ([dateTimeText]). */
 internal fun untitledTitle(
     clock: Clock,
     locale: Locale = Locale.getDefault(),
-): String =
-    DateTimeFormatter
-        .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-        .withLocale(locale)
-        .format(LocalDateTime.now(clock))
+): String = dateTimeText(clock, locale)

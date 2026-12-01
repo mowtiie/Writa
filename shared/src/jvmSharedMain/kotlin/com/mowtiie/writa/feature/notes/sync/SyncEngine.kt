@@ -6,11 +6,14 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.PendingChange
 import com.mowtiie.writa.feature.notes.cache.ClientIdGenerator
 import com.mowtiie.writa.feature.notes.cache.NoteCache
+import com.mowtiie.writa.feature.notes.dateTimeText
 import com.mowtiie.writa.feature.notes.remote.DeletedAtChange
 import com.mowtiie.writa.feature.notes.remote.NoteInsert
 import com.mowtiie.writa.feature.notes.remote.NotePatch
 import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
 import com.mowtiie.writa.feature.notes.remote.toNote
+import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.note_conflict_copy_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -18,7 +21,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jetbrains.compose.resources.getString
 import java.io.IOException
+import java.time.Clock
 
 /**
  * Turns a note title into the title of its conflict copy. Not a `fun interface` on purpose: a lambda for a suspend
@@ -29,13 +34,24 @@ interface ConflictTitle {
 }
 
 /**
+ * "Desk note (conflict copy, Dec 2, 2026, 9:41 AM)": the date and time it was made tells two copies of a note apart.
+ */
+class DatedConflictTitle(
+    private val clock: Clock = Clock.systemDefaultZone(),
+) : ConflictTitle {
+    override suspend fun of(title: String): String =
+        getString(Res.string.note_conflict_copy_title, title, dateTimeText(clock))
+}
+
+/**
  * Uploads the changes made while offline. One pass takes every note with changes waiting (new notes first) and sends
  * them one at a time; the first network or server problem stops the pass and everything left stays queued for the
  * next one. A change the server refuses for good only marks that note as failed, so it cannot block the others.
  *
  * Conflicts: a text edit is sent only if the server's `updated_at` is still the one the edit was based on. If it is
  * not, the user's version is kept as a separate conflict copy and the original takes the server's version, so
- * neither side's text is lost. Changes that do not touch the text (pin, archive, trash, tags) simply win.
+ * neither side's text is lost. Changes that do not touch the text (pin, archive, trash, tags) simply win. An edit to
+ * a note trashed on another device brings it back: the newer change wins, so its author finds it in Notes.
  *
  * One worker coroutine consumes [trigger] signals; [runPass] is the same work for a caller that schedules itself.
  */
@@ -174,7 +190,16 @@ class SyncEngine(
             val updated = remote.update(id, patchOf(change.note, change.mask), base)
             when {
                 updated != null -> {
-                    cache.syncSucceeded(id, change.version, updated.toNote())
+                    // Edited here while it was trashed elsewhere (this device still had it out of the trash): the
+                    // edit is newer, so the note comes back with it rather than staying in the trash unseen.
+                    val trashedElsewhere = textChanged && change.note.deletedAt == null && updated.deletedAt != null
+                    val stored =
+                        if (trashedElsewhere) {
+                            remote.update(id, NotePatch(deletedAt = DeletedAtChange.Restore)) ?: updated
+                        } else {
+                            updated
+                        }
+                    cache.syncSucceeded(id, change.version, stored.toNote())
                     Outcome.Done
                 }
 
