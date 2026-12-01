@@ -551,14 +551,22 @@ class WritaNavHostTest {
     }
 
     @Test
-    fun settingsSitsAtTheBottomOfTheDrawerBelowTheOtherPlaces() {
+    fun settingsFollowsTheOtherPlacesAtTheTopAsInTheDesktopsRail() {
         show(AuthState.SignedIn)
 
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
-        val tags = rule.onNodeWithText(text(Res.string.drawer_tags)).fetchSemanticsNode().boundsInRoot
+        val places =
+            listOf(Res.string.drawer_notes, Res.string.drawer_archive, Res.string.drawer_trash, Res.string.drawer_tags)
+                .map { rule.onNodeWithText(text(it)).fetchSemanticsNode().boundsInRoot }
         val settings = rule.onNodeWithText(text(Res.string.drawer_settings)).fetchSemanticsNode().boundsInRoot
-        assertTrue("Settings is below Tags", settings.top > tags.bottom)
+        val tags = places.last()
+        val trash = places[2]
+        assertTrue("the places are in order", places.zipWithNext().all { (a, b) -> b.top > a.top })
+        // Settings is one more item in the same list: as far below Tags as Tags is below Trash.
+        assertEquals(tags.top - trash.top, settings.top - tags.top, 2f)
+        val card = rule.onNodeWithText(text(Res.string.sync_card_synced)).fetchSemanticsNode().boundsInRoot
+        assertTrue("the sync card is at the foot, apart from Settings", card.top - settings.bottom > settings.height)
         // About is a group in the settings now, not a place of its own.
         rule.onAllNodesWithText("About").assertCountEquals(0)
     }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -140,7 +139,8 @@ private fun DrawerItems(
     syncStatus: SyncStatus?,
     onSync: () -> Unit,
 ) {
-    // The places scroll; Settings stays at the bottom, apart from them (About is a group in the settings).
+    // As the desktop's rail: the places, then Settings right after them (About is a group in the settings), and the
+    // sync card at the foot.
     Column(Modifier.fillMaxHeight().padding(bottom = 12.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
@@ -149,14 +149,8 @@ private fun DrawerItems(
                 fontFamily = LocalSerifFont.current,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
             )
-            PlaceItem(Place.Notes, selected, onSelect)
-            PlaceItem(Place.Archive, selected, onSelect)
-            PlaceItem(Place.Trash, selected, onSelect)
-            SectionDivider()
-            PlaceItem(Place.Tags, selected, onSelect)
+            for (place in Place.content + Place.Settings) PlaceItem(place, selected, onSelect)
         }
-        SectionDivider()
-        PlaceItem(Place.Settings, selected, onSelect)
         syncStatus?.let { status ->
             SyncCard(
                 status = status,
@@ -178,10 +172,7 @@ private fun DrawerItems(
     }
 }
 
-@Composable
-private fun SectionDivider() = HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
-
-/** A drawer item: the place's icon and name. */
+/** A drawer item: the place's icon (filled for the place showing, as the rail's) and name. */
 @Composable
 private fun PlaceItem(
     place: Place,
@@ -190,7 +181,9 @@ private fun PlaceItem(
 ) {
     NavigationDrawerItem(
         label = { Text(stringResource(place.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        icon = { Icon(painterResource(place.icon), contentDescription = null) },
+        icon = {
+            Icon(painterResource(if (place == selected) place.selectedIcon else place.icon), contentDescription = null)
+        },
         selected = place == selected,
         onClick = { onSelect(place) },
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
