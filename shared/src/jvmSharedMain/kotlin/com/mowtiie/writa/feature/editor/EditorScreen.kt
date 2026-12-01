@@ -132,9 +132,12 @@ import com.mowtiie.writa.core.ui.markdown.LinkQuery
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
 import com.mowtiie.writa.core.ui.markdown.LocalNoteLinkClick
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
+import com.mowtiie.writa.core.ui.markdown.LocalTableEdit
+import com.mowtiie.writa.core.ui.markdown.LocatedTable
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.MarkdownPreview
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
+import com.mowtiie.writa.core.ui.markdown.TableDocument
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.listIndentKeys
 import com.mowtiie.writa.core.ui.markdown.setHeading
@@ -375,6 +378,12 @@ fun EditorScreen(
     val ready = state.load == EditorLoad.Ready
     // Held here rather than in the pages, so the text and its undo history survive a visit to the tags page.
     val content = if (ready) rememberContentField(state, actions) else null
+    // The table editor, for the table at an offset in the note (from the formatted note, or the Table button).
+    var editingTable by remember { mutableStateOf<LocatedTable?>(null) }
+    val editTable: ((Int) -> Boolean)? =
+        content?.let { field ->
+            { offset: Int -> TableDocument.at(field.text.toString(), offset)?.also { editingTable = it } != null }
+        }
 
     if (tagsOpen && ready) {
         TagsPage(
@@ -386,11 +395,22 @@ fun EditorScreen(
             },
         )
     } else {
-        CompositionLocalProvider(LocalInlineTagField provides tagField) {
+        CompositionLocalProvider(LocalInlineTagField provides tagField, LocalTableEdit provides editTable) {
             EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
         }
     }
 
+    editingTable?.let { located ->
+        TableEditorDialog(
+            initial = located.table,
+            // The table's text replaced in one go: one step to undo.
+            onDone = { table ->
+                content?.edit { replace(located.start, located.end, table.toMarkdown()) }
+                editingTable = null
+            },
+            onCancel = { editingTable = null },
+        )
+    }
     if (showDiscard) {
         AlertDialog(
             onDismissRequest = {
@@ -798,10 +818,11 @@ internal fun WritePage(
                     MarkdownFormatting.activeStyles(content.text, content.selection.start, content.selection.end)
                 }
             }
+            val editTable = LocalTableEdit.current
             FormatToolbar(
                 modifier = Modifier.onFocusChanged { toolbarFocused = it.hasFocus },
                 onAction = { action ->
-                    content.format(action)
+                    content.formatOrEditTable(action, editTable)
                     contentFocus.requestFocus()
                 },
                 headingLevel = headingLevel,
@@ -1500,6 +1521,15 @@ private fun MissingNoteDialog(
             }
         },
     )
+}
+
+/** The formatting [action] on the text; Table edits the table the cursor is in ([editTable]) or starts one. */
+internal fun TextFieldState.formatOrEditTable(
+    action: FormatAction,
+    editTable: ((Int) -> Boolean)?,
+) {
+    if (action == FormatAction.Table && editTable?.invoke(selection.start) == true) return
+    format(action)
 }
 
 /** An item of the editor's ⋮ menu, its icon in front. */

@@ -77,6 +77,7 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
+import com.mowtiie.writa.core.ui.markdown.LocalTableEdit
 import com.mowtiie.writa.core.ui.markdown.MarkdownFormatting
 import com.mowtiie.writa.core.ui.markdown.format
 import com.mowtiie.writa.core.ui.markdown.setHeading
@@ -516,8 +517,9 @@ internal fun DesktopFormatBar(
     val canOutdent by remember(content) {
         derivedStateOf { MarkdownFormatting.canOutdent(content.text, content.selection.start, content.selection.end) }
     }
+    val editTable = LocalTableEdit.current
     val format: (FormatAction) -> Unit = { action ->
-        content.format(action)
+        content.formatOrEditTable(action, editTable)
         contentFocus.requestFocus()
     }
     val setStyle: (Int) -> Unit = { level ->
@@ -803,6 +805,7 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
  */
 @Composable
 internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuItem>> {
+    val editTable = LocalTableEdit.current
     val start = content.selection.start
     val end = content.selection.end
     val active = MarkdownFormatting.activeStyles(content.text, start, end)
@@ -874,7 +877,7 @@ internal fun formattingMenuItems(content: TextFieldState): List<List<TextMenuIte
                 checked = FormatAction.Quote in active,
             ) { content.format(FormatAction.Quote) },
             TextMenuItem(stringResource(FormatButton.Table.label), FormatButton.Table.icon) {
-                content.format(FormatAction.Table)
+                content.formatOrEditTable(FormatAction.Table, editTable)
             },
         ),
     )
