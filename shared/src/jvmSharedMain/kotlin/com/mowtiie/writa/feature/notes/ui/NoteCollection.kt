@@ -235,16 +235,21 @@ internal fun NoteCollection(
                         onClose = { selection = emptySet() },
                         scrollBehavior = scrollBehavior,
                     )
-                } else if (search != null && search.isSearchOpen) {
-                    SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
                 } else if (search != null && desktop) {
+                    // The desktop's search is typed in the header's field, not a bar of its own.
                     DesktopListHeader(
                         title = title,
                         navigationIcon = { DrawerButton(onOpenDrawer) },
-                        onSearch = searchActions.onOpen,
+                        search = search.search,
+                        searchOpen = search.isSearchOpen,
+                        onSearchOpen = searchActions.onOpen,
+                        onSearchChange = searchActions.onChange,
+                        onSearchClose = searchActions.onClose,
                         onSort = { showSort = true },
                         actions = topBarActions,
                     )
+                } else if (search != null && search.isSearchOpen) {
+                    SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
                 } else {
                     TopAppBar(
                         title = { TopBarTitle(title) },

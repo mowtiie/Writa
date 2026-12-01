@@ -74,11 +74,12 @@ class SelectionTest {
     @Test
     fun ctrlAThenDeleteMovesEveryNoteToTheTrash() =
         app {
-            onNodeWithContentDescription("Search notes").requestFocus()
+            // Not the search field: Ctrl+A there selects its text, as in any text field.
+            onNodeWithContentDescription("Sort").requestFocus()
 
             window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.A) } }
             awaitText("3 selected")
-            // The selection bar replaced the focused Search button. In the app the window takes keys when nothing has
+            // The selection bar replaced the focused Sort button. In the app the window takes keys when nothing has
             // focus; offscreen there is no window, so focus the bar, as tabbing would.
             onNodeWithContentDescription("Clear selection").requestFocus()
 

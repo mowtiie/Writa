@@ -61,14 +61,17 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
+import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.notes.Tags
+import com.mowtiie.writa.feature.notes.list.DesktopListHeader
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
@@ -181,6 +184,8 @@ fun TagsScreen(
     var naming by rememberSaveable { mutableStateOf(false) }
     // The desktop has New tag in the bar, beside search and sort; the phone, as a floating button.
     val desktop = LocalShortcuts.current != null
+    // Ctrl+F: into the search field (the desktop's; the field itself answers once the search is open).
+    OnShortcut(Shortcut.Search, enabled = !state.isSearchOpen) { actions.onSearchOpen() }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     ReadableColumn {
@@ -188,7 +193,26 @@ fun TagsScreen(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 Column {
-                    if (state.isSearchOpen) {
+                    if (desktop) {
+                        // As Notes, Archive and Trash: the title, sort and New tag, the search field under them.
+                        DesktopListHeader(
+                            title = stringResource(Res.string.tags_title),
+                            navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
+                            search = state.search,
+                            searchOpen = state.isSearchOpen,
+                            onSearchOpen = actions.onSearchOpen,
+                            onSearchChange = actions.onSearchChange,
+                            onSearchClose = actions.onSearchClose,
+                            onSort = { showSort = true },
+                            hint = stringResource(Res.string.tags_search_hint),
+                            actions = {
+                                val newTag = stringResource(Res.string.tag_new)
+                                TooltipIconButton(label = newTag, onClick = { naming = true }) {
+                                    Icon(painterResource(Res.drawable.ic_new_label), contentDescription = newTag)
+                                }
+                            },
+                        )
+                    } else if (state.isSearchOpen) {
                         SearchTopBar(
                             search = state.search,
                             onChange = actions.onSearchChange,
@@ -201,20 +225,6 @@ fun TagsScreen(
                             title = { TopBarTitle(stringResource(Res.string.tags_title)) },
                             navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                             actions = {
-                                if (desktop) {
-                                    FilledTonalButton(
-                                        onClick = { naming = true },
-                                        modifier = Modifier.padding(end = 4.dp),
-                                    ) {
-                                        Icon(
-                                            painterResource(Res.drawable.ic_new_label),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(Res.string.tag_new))
-                                    }
-                                }
                                 val search = stringResource(Res.string.notes_menu_search)
                                 TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
                                     Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
