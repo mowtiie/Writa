@@ -423,7 +423,7 @@ private fun EditorScaffold(
         // The pages reach the bottom edge: the format toolbar's colour runs behind the navigation bar, and each page
         // keeps its own content clear of it.
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        bottomBar = { if (desktop && state.load == EditorLoad.Ready) EditorStatusLine(state) },
+        bottomBar = { if (desktop && state.load == EditorLoad.Ready) EditorStatusLine(state, content) },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (state.load) {

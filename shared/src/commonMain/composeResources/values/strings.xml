@@ -102,13 +102,32 @@
     <string name="editor_tag_field">Add a tag</string>
     <string name="editor_tag_remove">Remove #%1$s</string>
     <string name="editor_status_edited">Edited %1$s</string>
+    <string name="editor_status_edited_now">Edited just now</string>
+    <plurals name="editor_status_edited_minutes">
+        <item quantity="one">Edited %1$d minute ago</item>
+        <item quantity="other">Edited %1$d minutes ago</item>
+    </plurals>
+    <plurals name="editor_status_edited_hours">
+        <item quantity="one">Edited %1$d hour ago</item>
+        <item quantity="other">Edited %1$d hours ago</item>
+    </plurals>
+    <plurals name="editor_status_characters">
+        <item quantity="one">%1$d character</item>
+        <item quantity="other">%1$d characters</item>
+    </plurals>
+    <plurals name="editor_status_words_selected">
+        <item quantity="one">%1$d of %2$d word</item>
+        <item quantity="other">%1$d of %2$d words</item>
+    </plurals>
+    <plurals name="editor_status_characters_selected">
+        <item quantity="one">%1$d of %2$d character</item>
+        <item quantity="other">%1$d of %2$d characters</item>
+    </plurals>
+    <string name="editor_status_shortcuts_button">Keyboard shortcuts (Ctrl+/)</string>
     <plurals name="editor_status_words">
         <item quantity="one">%1$d word</item>
         <item quantity="other">%1$d words</item>
     </plurals>
-    <string name="editor_status_markdown">Markdown</string>
-    <string name="editor_status_plain">Plain text</string>
-    <string name="editor_status_shortcuts">Ctrl+/ shows all shortcuts</string>
     <string name="shortcuts_title">Keyboard shortcuts</string>
     <string name="shortcuts_close">Close</string>
     <string name="shortcut_new_note">New note</string>

@@ -20,12 +20,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.text.TextRange
 import com.mowtiie.writa.core.ui.WindowTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -159,10 +161,21 @@ class FramesTest {
             // On the chip, on the note in the list beside it, and in the list's tag filter.
             assertEquals(3, onAllNodesWithText("#home").fetchSemanticsNodes().size)
             onNodeWithText("Tag").assertIsDisplayed()
-            onNodeWithText("2 words").assertIsDisplayed()
-            onNodeWithText("Markdown").assertIsDisplayed()
-            awaitText("Ctrl+/ shows all shortcuts")
+            // When it was edited, then its words and characters; no fixed labels or tips.
+            onNodeWithText("Edited just now").assertIsDisplayed()
+            onNodeWithText("2 words · 10 characters").assertIsDisplayed()
+            assertEquals(0, onAllNodesWithText("Markdown").fetchSemanticsNodes().size)
+            assertEquals(0, onAllNodesWithText("Ctrl+/ shows all shortcuts").fetchSemanticsNodes().size)
             screenshot("frames-editor")
+
+            // A selection is counted against the whole.
+            onNodeWithContentDescription("Content").performTextInputSelection(TextRange(0, 4)) // "Milk"
+            awaitText("1 of 2 words · 4 of 10 characters")
+
+            // The keyboard button shows the shortcuts, as Ctrl+/ does.
+            onNodeWithContentDescription("Keyboard shortcuts (Ctrl+/)").performClick()
+            awaitText("Keyboard shortcuts")
+            onNodeWithText("Close").performClick()
 
             onNodeWithText("Tag").performClick()
             awaitDescription("Add a tag") // the field, in place under the title

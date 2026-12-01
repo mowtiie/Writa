@@ -80,8 +80,9 @@ class SettingsAndAccountTest {
             onAllNodesWithText("Notes").onFirst().performClick()
             onAllNodesWithText("Groceries").onLast().performClick()
 
-            awaitText("Plain text") // the status line
+            awaitText("Saved") // the note is open
             assertEquals(0, onAllNodesWithText("Split").fetchSemanticsNodes().size) // nothing to preview
+            assertEquals(0, onAllNodesWithContentDescription("Bold").fetchSemanticsNodes().size) // nor to format
         }
 
     @Test
