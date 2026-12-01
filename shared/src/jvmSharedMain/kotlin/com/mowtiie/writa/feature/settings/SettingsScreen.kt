@@ -76,6 +76,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_login
 import com.mowtiie.writa.shared.generated.resources.ic_logout
 import com.mowtiie.writa.shared.generated.resources.ic_mail
 import com.mowtiie.writa.shared.generated.resources.ic_palette
+import com.mowtiie.writa.shared.generated.resources.ic_power
 import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.ic_tray
 import com.mowtiie.writa.shared.generated.resources.ic_visibility_off
@@ -127,6 +128,11 @@ import com.mowtiie.writa.shared.generated.resources.settings_sign_out_message
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out_summary
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out_title
 import com.mowtiie.writa.shared.generated.resources.settings_signed_in
+import com.mowtiie.writa.shared.generated.resources.settings_start_failed
+import com.mowtiie.writa.shared.generated.resources.settings_start_installed_only
+import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows
+import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows_minimized
+import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows_tray
 import com.mowtiie.writa.shared.generated.resources.settings_sync
 import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_offline
 import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_other
@@ -156,6 +162,7 @@ class SettingsActions(
     val onDynamicColorChange: (Boolean) -> Unit = {},
     val onScreenPrivacyChange: (Boolean) -> Unit = {},
     val onKeepInTrayChange: (Boolean) -> Unit = {},
+    val onStartAtLoginChange: (Boolean) -> Unit = {},
     val onRenderMarkdownChange: (Boolean) -> Unit = {},
     val onExport: () -> Unit = {},
     val onImport: () -> Unit = {},
@@ -183,6 +190,8 @@ fun SettingsDestination(
                 app.connectionStore,
                 app.sessionStore,
                 app.applicationScope,
+                app.startAtLogin,
+                app.ioDispatcher,
             )
         },
 ) {
@@ -219,6 +228,7 @@ fun SettingsDestination(
                 onDynamicColorChange = viewModel::onDynamicColorChange,
                 onScreenPrivacyChange = viewModel::onScreenPrivacyChange,
                 onKeepInTrayChange = viewModel::onKeepInTrayChange,
+                onStartAtLoginChange = viewModel::onStartAtLoginChange,
                 onRenderMarkdownChange = viewModel::onRenderMarkdownChange,
                 onExport = viewModel::onExport,
                 onImport = files::chooseImportFile,
@@ -362,6 +372,21 @@ fun SettingsScreen(
                                 checked = state.settings.keepInTray,
                                 onCheckedChange = actions.onKeepInTrayChange,
                                 icon = Res.drawable.ic_tray,
+                            ),
+                            Preference.Toggle(
+                                title = stringResource(Res.string.settings_start_with_windows),
+                                summary =
+                                    stringResource(
+                                        when {
+                                            !state.startAtLoginAvailable -> Res.string.settings_start_installed_only
+                                            state.settings.keepInTray -> Res.string.settings_start_with_windows_tray
+                                            else -> Res.string.settings_start_with_windows_minimized
+                                        },
+                                    ),
+                                checked = state.startAtLogin,
+                                onCheckedChange = actions.onStartAtLoginChange,
+                                icon = Res.drawable.ic_power,
+                                enabled = state.startAtLoginAvailable,
                             ),
                         ),
                     )
@@ -628,6 +653,10 @@ private fun contrastLabel(contrast: Contrast): StringResource =
 @Composable
 private fun messageText(message: SettingsMessage): String =
     when (message) {
+        SettingsMessage.StartAtLoginFailed -> {
+            stringResource(Res.string.settings_start_failed)
+        }
+
         SettingsMessage.ExportDone -> {
             stringResource(Res.string.settings_export_done)
         }

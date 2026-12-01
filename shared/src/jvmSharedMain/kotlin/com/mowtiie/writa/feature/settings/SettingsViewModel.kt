@@ -20,7 +20,9 @@ import com.mowtiie.writa.feature.settings.backup.InvalidBackupException
 import com.mowtiie.writa.feature.settings.backup.UnsupportedBackupVersionException
 import com.mowtiie.writa.navigation.AuthState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URI
 
 enum class Busy { Exporting, Importing }
@@ -52,6 +55,9 @@ sealed interface SettingsMessage {
     data class ImportDone(
         val count: Int,
     ) : SettingsMessage
+
+    /** The system did not take "Start with Windows". */
+    data object StartAtLoginFailed : SettingsMessage
 }
 
 sealed interface SettingsEvent {
@@ -78,6 +84,9 @@ data class SettingsUiState(
     val syncing: Boolean = false,
     /** Why the last sync failed, until the next one starts. */
     val syncFailure: RefreshFailure? = null,
+    /** Whether "Start with Windows" can be set here (the installed desktop app), and whether it is on. */
+    val startAtLoginAvailable: Boolean = false,
+    val startAtLogin: Boolean = false,
 )
 
 /** Who is signed in where. */
@@ -102,6 +111,8 @@ class SettingsViewModel(
     private val connectionStore: ConnectionStore,
     sessionStore: SessionStore,
     private val applicationScope: CoroutineScope,
+    private val startAtLogin: StartAtLogin? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val local = MutableStateFlow(Local())
     private var chosenBackup: List<BackupNote> = emptyList()
@@ -133,6 +144,8 @@ class SettingsViewModel(
                 server = account.server,
                 syncing = refresh is RefreshState.Loading,
                 syncFailure = (refresh as? RefreshState.Failed)?.reason,
+                startAtLoginAvailable = startAtLogin?.available == true,
+                startAtLogin = local.startAtLogin,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
@@ -147,6 +160,26 @@ class SettingsViewModel(
     fun onKeepInTrayChange(enabled: Boolean) = write { settingsStore.setKeepInTray(enabled) }
 
     fun onRenderMarkdownChange(enabled: Boolean) = write { settingsStore.setRenderMarkdown(enabled) }
+
+    // What the system says, read once the settings open: it can change outside Writa.
+    init {
+        startAtLogin?.takeIf { it.available }?.let { startup ->
+            viewModelScope.launch {
+                val enabled = withContext(ioDispatcher) { startup.isEnabled() }
+                local.update { it.copy(startAtLogin = enabled) }
+            }
+        }
+    }
+
+    fun onStartAtLoginChange(enabled: Boolean) {
+        val startup = startAtLogin?.takeIf { it.available } ?: return
+        viewModelScope.launch {
+            val done = withContext(ioDispatcher) { startup.setEnabled(enabled) }
+            val now = withContext(ioDispatcher) { startup.isEnabled() }
+            local.update { it.copy(startAtLogin = now) }
+            if (!done) show(SettingsMessage.StartAtLoginFailed)
+        }
+    }
 
     fun onExport() {
         viewModelScope.launch {
@@ -260,6 +293,7 @@ class SettingsViewModel(
         val busy: Busy? = null,
         val importCount: Int? = null,
         val message: SettingsMessage? = null,
+        val startAtLogin: Boolean = false,
     )
 
     private companion object {

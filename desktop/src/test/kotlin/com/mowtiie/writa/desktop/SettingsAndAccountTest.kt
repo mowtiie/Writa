@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -169,6 +171,10 @@ class SettingsAndAccountTest {
                 }
             }
             onNodeWithText("Keep running in the tray").assertIsOn()
+            // A development run has no Writa.exe to start: the row says so and can't be changed.
+            onNodeWithText("Start with Windows").performScrollTo().assertIsOff()
+            onNodeWithText("Available in the installed app").assertIsDisplayed()
+            onNode(hasText("Start with Windows") and isEnabled()).assertDoesNotExist()
             screenshot("settings-desktop")
         }
 

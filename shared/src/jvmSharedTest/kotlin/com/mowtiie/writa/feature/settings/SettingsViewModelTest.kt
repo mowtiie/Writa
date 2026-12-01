@@ -101,7 +101,7 @@ class SettingsViewModelTest {
 
     // ---------------------------- helpers ----------------------------
 
-    private fun TestScope.viewModel(): SettingsViewModel {
+    private fun TestScope.viewModel(startAtLogin: StartAtLogin? = null): SettingsViewModel {
         val auth =
             AuthRepository(
                 fixture.backend.connectionStore,
@@ -124,6 +124,8 @@ class SettingsViewModelTest {
                 fixture.backend.connectionStore,
                 fixture.backend.sessionStore,
                 fixture.scope,
+                startAtLogin,
+                dispatcher,
             )
         backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.state.collect {} }
         return viewModel
@@ -168,6 +170,59 @@ class SettingsViewModelTest {
             assertTrue(settings.dynamicColor)
             assertTrue(settings.screenPrivacy)
             assertFalse(settings.renderMarkdown)
+        }
+
+    /** The system's "start with" setting, in memory; [refuses] makes every change fail. */
+    private class FakeStartAtLogin(
+        override val available: Boolean = true,
+        var on: Boolean = false,
+        val refuses: Boolean = false,
+    ) : StartAtLogin {
+        override fun isEnabled() = on
+
+        override fun setEnabled(enabled: Boolean): Boolean {
+            if (refuses) return false
+            on = enabled
+            return true
+        }
+    }
+
+    @Test
+    fun startWithWindowsShowsWhatTheSystemSaysAndChangesIt() =
+        runTest {
+            val startup = FakeStartAtLogin(on = true)
+            val viewModel = viewModel(startup)
+            viewModel.awaiting { it.startAtLoginAvailable && it.startAtLogin }
+
+            viewModel.onStartAtLoginChange(false)
+
+            viewModel.awaiting { !it.startAtLogin }
+            assertFalse(startup.on)
+        }
+
+    @Test
+    fun startWithWindowsRefusedStaysAsItWasAndSaysSo() =
+        runTest {
+            val viewModel = viewModel(FakeStartAtLogin(refuses = true))
+
+            viewModel.onStartAtLoginChange(true)
+
+            viewModel.awaiting { it.message == SettingsMessage.StartAtLoginFailed }
+            assertFalse(viewModel.settled().startAtLogin)
+        }
+
+    @Test
+    fun startWithWindowsIsUnavailableWithoutAnInstalledApp() =
+        runTest {
+            val startup = FakeStartAtLogin(available = false)
+            val viewModel = viewModel(startup)
+            assertFalse(viewModel.settled().startAtLoginAvailable)
+
+            viewModel.onStartAtLoginChange(true)
+            advanceUntilIdle()
+
+            assertFalse(startup.on)
+            assertFalse(viewModel.settled().startAtLoginAvailable)
         }
 
     @Test

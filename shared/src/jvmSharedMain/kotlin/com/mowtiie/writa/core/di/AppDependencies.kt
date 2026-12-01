@@ -7,6 +7,7 @@ import com.mowtiie.writa.core.security.SessionStore
 import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.crash.CrashReportStore
 import com.mowtiie.writa.feature.notes.NoteRepository
+import com.mowtiie.writa.feature.settings.StartAtLogin
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.setup.ServerProbe
@@ -42,4 +43,7 @@ interface AppDependencies {
 
     /** The version the About screen shows. */
     val versionName: String
+
+    /** Starting with the computer (the desktop's); none on the phone. */
+    val startAtLogin: StartAtLogin? get() = null
 }
