@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -206,12 +207,16 @@ private fun EditorPane(
                 EditorViewModel(SavedStateHandle(args), repository, keepOpenOnSave = true)
             }
         CompositionLocalProvider(LocalNoteOpener provides onOpenNote) {
-            EditorDestination(
-                onClose = onClose,
-                viewModel = viewModel,
-                closeRequests = closeRequests,
-                onCloseCancelled = onCloseCancelled,
-            )
+            // A new composition for each opening: what the editor remembers (the text field above all) must not
+            // carry over from the note before, or that note's text would show here and be saved as this one's.
+            key(session) {
+                EditorDestination(
+                    onClose = onClose,
+                    viewModel = viewModel,
+                    closeRequests = closeRequests,
+                    onCloseCancelled = onCloseCancelled,
+                )
+            }
         }
     }
 }
