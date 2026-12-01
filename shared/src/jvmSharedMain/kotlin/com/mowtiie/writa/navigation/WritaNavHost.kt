@@ -281,6 +281,7 @@ fun WritaNavHost(
             OnShortcut(Shortcut.NewNote) { onNewNote() }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             val rail = collectRailPreference()
+            val syncViewModel = rememberSyncStatusViewModel()
             CompositionLocalProvider(
                 LocalDesktopEditor provides true,
                 // The list's width beside a note, as the user dragged it, in Notes, Archive and Trash alike.
@@ -290,7 +291,8 @@ fun WritaNavHost(
                     modalState = railState,
                     selected = showing,
                     onSelect = onSelect,
-                    syncStatus = collectSyncStatus(),
+                    syncStatus = collectSyncStatus(syncViewModel),
+                    onSync = syncViewModel::syncNow,
                     onNewNote = onNewNote,
                     collapsed = rail.collapsed,
                     onCollapsedChange = rail.onCollapsedChange,

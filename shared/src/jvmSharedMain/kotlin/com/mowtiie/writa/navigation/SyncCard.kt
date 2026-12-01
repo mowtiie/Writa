@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,6 +31,8 @@ import com.mowtiie.writa.shared.generated.resources.ic_cloud_done
 import com.mowtiie.writa.shared.generated.resources.ic_cloud_off
 import com.mowtiie.writa.shared.generated.resources.ic_cloud_upload
 import com.mowtiie.writa.shared.generated.resources.ic_sync
+import com.mowtiie.writa.shared.generated.resources.settings_sync_now
+import com.mowtiie.writa.shared.generated.resources.settings_title
 import com.mowtiie.writa.shared.generated.resources.sync_card_at
 import com.mowtiie.writa.shared.generated.resources.sync_card_changes
 import com.mowtiie.writa.shared.generated.resources.sync_card_just_now
@@ -65,11 +68,11 @@ import java.time.format.FormatStyle
 /**
  * The sync card at the foot of the desktop's rail, under Settings (frames 01 and 04): whether the notes are synced,
  * kept on this computer only, or waiting to upload. In the expanded rail it says so in two lines; in the icon-only
- * rail it is an icon with a word under it, the rest read out. A click opens the settings, where sync is set up.
- * Changes are announced politely.
+ * rail it is an icon with a word under it, the rest read out. A click syncs now ([syncCardAction]), or opens the
+ * settings when there is no account to sync with yet; screen readers are told which. Changes are announced politely.
  */
 @Composable
-internal fun SyncCard(
+fun SyncCard(
     status: SyncStatus,
     expanded: Boolean,
     onClick: () -> Unit,
@@ -77,6 +80,11 @@ internal fun SyncCard(
 ) {
     val text = syncCardText(status)
     val description = listOfNotNull(text.title, text.summary).joinToString(", ")
+    val clickLabel =
+        when (syncCardAction(status)) {
+            SyncCardAction.Sync -> stringResource(Res.string.settings_sync_now)
+            SyncCardAction.OpenSettings -> stringResource(Res.string.settings_title)
+        }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -92,6 +100,10 @@ internal fun SyncCard(
             modifier.semantics {
                 contentDescription = description
                 liveRegion = LiveRegionMode.Polite
+                onClick(label = clickLabel) {
+                    onClick()
+                    true
+                }
             },
     ) {
         if (expanded) {
@@ -211,7 +223,7 @@ private fun syncCardText(status: SyncStatus): SyncCardText =
             SyncCardText(
                 Res.drawable.ic_cloud_done,
                 synced,
-                listOfNotNull(status.email, status.at?.let { syncedWhen(it) }).joinToString(" · ").ifEmpty { null },
+                status.at?.let { syncedWhen(it) },
                 synced,
             )
         }

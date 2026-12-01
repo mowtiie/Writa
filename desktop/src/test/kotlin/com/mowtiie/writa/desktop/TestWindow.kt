@@ -108,7 +108,7 @@ internal const val UI_TIMEOUT_MS = 10_000L
  * waiting for a first load that never finishes while the test thread waits for the UI thread (the real app's window
  * does not do this: checked with notes on screen).
  */
-private suspend fun warmUpStrings() {
+internal suspend fun warmUpStrings() {
     Res.allStringResources.values.forEach { getString(it) }
     Res.allPluralStringResources.values.forEach { getPluralString(it, 1) }
 }

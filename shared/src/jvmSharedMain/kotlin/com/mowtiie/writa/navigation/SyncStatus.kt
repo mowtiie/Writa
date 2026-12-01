@@ -45,14 +45,12 @@ sealed interface SyncStatus {
 
     /** Everything is up to date, as of [at] (null before the first sync this session). */
     data class Synced(
-        val email: String?,
         val at: Instant?,
     ) : SyncStatus
 
     companion object {
         fun of(
             auth: AuthState,
-            email: String?,
             refresh: RefreshState,
             pending: Int,
             lastSynced: Instant?,
@@ -72,7 +70,7 @@ sealed interface SyncStatus {
                         refresh is RefreshState.Failed && refresh.reason == RefreshFailure.Offline -> Offline(pending)
                         refresh is RefreshState.Failed && refresh.reason != RefreshFailure.Unavailable -> Problem
                         pending > 0 -> Waiting(pending)
-                        else -> Synced(email, lastSynced)
+                        else -> Synced(lastSynced)
                     }
                 }
             }
@@ -86,7 +84,7 @@ sealed interface SyncStatus {
 class SyncStatusViewModel(
     connectionStore: ConnectionStore,
     sessionStore: SessionStore,
-    repository: NoteRepository,
+    private val repository: NoteRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private val lastSynced = MutableStateFlow<Instant?>(null)
@@ -109,22 +107,38 @@ class SyncStatusViewModel(
             repository.observePendingCount(),
             lastSynced,
         ) { connection, session, refresh, pending, synced ->
-            SyncStatus.of(AuthState.of(connection, session), session?.email, refresh, pending, synced)
+            SyncStatus.of(AuthState.of(connection, session), refresh, pending, synced)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Uploads what waits and downloads the rest, as Settings → Sync now does. */
+    fun syncNow() {
+        viewModelScope.launch { repository.refresh() }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
 
-/** The sync card's status, from a [SyncStatusViewModel] kept as long as the window. */
+/** What a click on the sync card does: sync, or open the settings when there is no account to sync with yet. */
+enum class SyncCardAction { Sync, OpenSettings }
+
+fun syncCardAction(status: SyncStatus): SyncCardAction =
+    when (status) {
+        SyncStatus.LocalOnly, SyncStatus.SignedOut -> SyncCardAction.OpenSettings
+        else -> SyncCardAction.Sync
+    }
+
+/** The sync card's [SyncStatusViewModel], kept as long as the window. */
 @Composable
-fun collectSyncStatus(
-    viewModel: SyncStatusViewModel =
-        appViewModel { app ->
-            SyncStatusViewModel(app.connectionStore, app.sessionStore, app.noteRepository, app.clock)
-        },
-): SyncStatus? {
+fun rememberSyncStatusViewModel(): SyncStatusViewModel =
+    appViewModel { app ->
+        SyncStatusViewModel(app.connectionStore, app.sessionStore, app.noteRepository, app.clock)
+    }
+
+/** The sync card's status. */
+@Composable
+fun collectSyncStatus(viewModel: SyncStatusViewModel = rememberSyncStatusViewModel()): SyncStatus? {
     val status by viewModel.status.collectAsStateWithLifecycle()
     return status
 }

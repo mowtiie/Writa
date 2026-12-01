@@ -13,7 +13,7 @@ class SyncStatusTest {
         auth: AuthState = AuthState.SignedIn,
         refresh: RefreshState = RefreshState.Idle,
         pending: Int = 0,
-    ) = SyncStatus.of(auth, "ana@example.com", refresh, pending, at)
+    ) = SyncStatus.of(auth, refresh, pending, at)
 
     @Test
     fun withoutAServerTheNotesAreLocalOnly() {
@@ -46,15 +46,29 @@ class SyncStatusTest {
     }
 
     @Test
-    fun nothingWaitingIsSyncedWithTheAccountAndWhen() {
-        assertEquals(SyncStatus.Synced("ana@example.com", at), of())
+    fun nothingWaitingIsSyncedAndSaysWhen() {
+        assertEquals(SyncStatus.Synced(at), of())
     }
 
     @Test
     fun beingSignedOutMidRefreshIsNotAProblem() {
         assertEquals(
-            SyncStatus.Synced("ana@example.com", at),
+            SyncStatus.Synced(at),
             of(refresh = RefreshState.Failed(RefreshFailure.Unavailable)),
         )
+    }
+
+    @Test
+    fun aClickSyncsOnceThereIsAnAccountAndOpensTheSettingsBefore() {
+        assertEquals(SyncCardAction.OpenSettings, syncCardAction(SyncStatus.LocalOnly))
+        assertEquals(SyncCardAction.OpenSettings, syncCardAction(SyncStatus.SignedOut))
+        for (status in listOf(
+            SyncStatus.Synced(at),
+            SyncStatus.Waiting(2),
+            SyncStatus.Offline(1),
+            SyncStatus.Problem,
+        )) {
+            assertEquals(SyncCardAction.Sync, syncCardAction(status))
+        }
     }
 }
