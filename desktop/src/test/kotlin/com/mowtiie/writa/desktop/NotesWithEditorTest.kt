@@ -25,11 +25,13 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.withKeyDown
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.Year
 
 /**
  * The desktop's notes list with the editor in a pane beside it (or over it, in a narrow window), and the desktop
@@ -112,6 +114,25 @@ class NotesWithEditorTest {
 
             awaitText("Saved")
             awaitText("Packing")
+        }
+
+    @Test
+    fun aNewNoteWithTextButNoTitleIsSavedWithTheDateAndTime() =
+        app(width = 1400) {
+            onNodeWithText("New note").performClick()
+            awaitDescription("Title")
+            onNodeWithContentDescription("Content").performTextReplacement("Call the plumber")
+            onNodeWithText("Save").performClick()
+
+            awaitText("Saved")
+            val title =
+                onNodeWithContentDescription("Title")
+                    .fetchSemanticsNode()
+                    .config[SemanticsProperties.EditableText]
+                    .text
+            // "Dec 2, 2026, 9:41 AM" in this locale: the year, and the time after the last comma.
+            assertTrue(title, title.contains(Year.now().toString()) && title.contains(":"))
+            screenshot("untitled-saved")
         }
 
     @Test

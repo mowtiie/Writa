@@ -21,6 +21,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * Creates or edits one note. Only the note's id comes in through the route; the note itself is read from the local
@@ -35,6 +40,8 @@ class EditorViewModel(
      * phone). Archiving and trashing close it either way: the note leaves the list it was opened from.
      */
     private val keepOpenOnSave: Boolean = false,
+    /** For the title a note without one gets: the date and time it is saved, in the device's time zone. */
+    private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     private var noteId = savedState.get<Long>(EditorRoute.NOTE_ID_KEY) ?: EditorRoute.NEW_NOTE
     private val hasDraft = savedState.get<Boolean>(KEY_EDITED) == true
@@ -251,12 +258,16 @@ class EditorViewModel(
     private fun save(archived: Boolean) {
         val current = _state.value
         if (current.isSaving) return
-        if (current.draft.title.isBlank()) {
-            _state.update { it.copy(titleMissing = true) }
-            return
+        var draft = current.draft
+        if (draft.title.isBlank()) {
+            // A note with text but no title is named for when it was saved; one with neither has nothing to save.
+            if (draft.content.isBlank()) {
+                _state.update { it.copy(titleMissing = true) }
+                return
+            }
+            draft = draft.copy(title = untitledTitle(clock))
         }
-        _state.update { it.copy(isSaving = true, titleMissing = false) }
-        val draft = current.draft
+        _state.update { it.copy(isSaving = true, titleMissing = false, draft = draft) }
         val stayOpen = keepOpenOnSave && archived == current.archived
         viewModelScope.launch {
             val saved = attempt { if (current.isNew) create(draft) else update(draft, archived) }
@@ -360,3 +371,16 @@ class EditorViewModel(
         const val KEY_MODE = "mode"
     }
 }
+
+/**
+ * The title a note saved without one gets: the date and time, in the device's own style ("Dec 2, 2026, 9:41 AM";
+ * "2 Dec 2026, 09:41" in the UK), as the notes list shows dates.
+ */
+internal fun untitledTitle(
+    clock: Clock,
+    locale: Locale = Locale.getDefault(),
+): String =
+    DateTimeFormatter
+        .ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        .withLocale(locale)
+        .format(LocalDateTime.now(clock))

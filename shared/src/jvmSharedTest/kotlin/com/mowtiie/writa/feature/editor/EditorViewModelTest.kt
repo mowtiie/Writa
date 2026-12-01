@@ -32,6 +32,7 @@ import org.junit.rules.Timeout
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditorViewModelTest {
@@ -367,7 +368,31 @@ class EditorViewModelTest {
         }
 
     @Test
-    fun aMissingTitleIsReportedOnTheFieldAndNothingIsSaved() =
+    fun aNoteWithTextButNoTitleIsNamedForWhenItWasSaved() =
+        runTest {
+            val clock = Clock.fixed(Instant.parse("2026-12-02T09:41:00Z"), ZoneOffset.UTC)
+            val viewModel = EditorViewModel(route(EditorRoute.NEW_NOTE), repository, clock = clock)
+            viewModel.onTitleChange("  ")
+            viewModel.onContentChange("Milk, eggs")
+
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            val note = repository.observeActive().first().single()
+            assertEquals(untitledTitle(clock), note.title)
+            assertEquals("Milk, eggs", note.content)
+            assertFalse(viewModel.state.value.titleMissing)
+        }
+
+    @Test
+    fun theDateTitleFollowsTheLocale() {
+        val clock = Clock.fixed(Instant.parse("2026-12-02T09:41:00Z"), ZoneOffset.UTC)
+        assertEquals("Dec 2, 2026, 9:41\u202fAM", untitledTitle(clock, Locale.US))
+        assertEquals("2 Dec 2026, 09:41", untitledTitle(clock, Locale.UK))
+    }
+
+    @Test
+    fun aNoteWithNeitherTitleNorTextIsReportedAndNothingIsSaved() =
         runTest {
             val viewModel = newNote()
             viewModel.onTitleChange("   ")
