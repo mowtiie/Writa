@@ -60,3 +60,13 @@ expect fun rememberBackupFilePickers(
 ): BackupFilePickers
 
 const val BACKUP_MIME_TYPE = "application/json"
+
+/** The pickers for importing Markdown. Each calls back with what was chosen: files (zips among them) or a folder. */
+interface MarkdownPickers {
+    fun chooseFiles()
+
+    fun chooseFolder()
+}
+
+@Composable
+expect fun rememberMarkdownPickers(onChosen: (List<String>) -> Unit): MarkdownPickers

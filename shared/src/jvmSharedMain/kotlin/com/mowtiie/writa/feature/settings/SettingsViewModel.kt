@@ -13,16 +13,23 @@ import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.RefreshState
 import com.mowtiie.writa.feature.notes.attempt
+import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.settings.backup.BackupNote
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.settings.backup.InvalidBackupException
 import com.mowtiie.writa.feature.settings.backup.UnsupportedBackupVersionException
+import com.mowtiie.writa.feature.settings.importer.ImportTooLargeException
+import com.mowtiie.writa.feature.settings.importer.LoadedFiles
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportOptions
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportService
+import com.mowtiie.writa.feature.settings.importer.MarkdownPreview
 import com.mowtiie.writa.navigation.AuthState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +44,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URI
 
-enum class Busy { Exporting, Importing }
+enum class Busy { Exporting, Reading, Importing }
+
+/** A Markdown import waiting for the user's yes. */
+data class MarkdownImportState(
+    val preview: MarkdownPreview,
+    val options: MarkdownImportOptions = MarkdownImportOptions(),
+    /** Whether the notes already here are added again too. */
+    val addDuplicates: Boolean = false,
+    /** Whether any file was in a folder, so there is a folder tag to choose. */
+    val hasFolders: Boolean = false,
+    val tooLarge: List<String> = emptyList(),
+) {
+    /** What confirming adds. */
+    val chosen: List<NewNote> get() = if (addDuplicates) preview.result.notes else preview.fresh
+}
 
 sealed interface SettingsMessage {
     data object ExportDone : SettingsMessage
@@ -51,6 +72,12 @@ sealed interface SettingsMessage {
     data object ImportUnsupportedVersion : SettingsMessage
 
     data object ImportFailed : SettingsMessage
+
+    data object NoMarkdownFound : SettingsMessage
+
+    data object ImportTooLarge : SettingsMessage
+
+    data object MarkdownReadFailed : SettingsMessage
 
     data class ImportDone(
         val count: Int,
@@ -73,6 +100,7 @@ data class SettingsUiState(
     val busy: Busy? = null,
     /** How many notes the chosen backup holds, while the user is asked whether to import them. */
     val importCount: Int? = null,
+    val markdownImport: MarkdownImportState? = null,
     val message: SettingsMessage? = null,
     /** How far the user is with syncing: no server, a server but signed out, or signed in. */
     val account: AuthState = AuthState.NotConfigured,
@@ -106,6 +134,7 @@ class SettingsViewModel(
     private val settingsStore: SettingsStore,
     private val repository: NoteRepository,
     private val backup: BackupService,
+    private val markdown: MarkdownImportService,
     private val documents: DocumentOpener,
     private val auth: AuthRepository,
     private val connectionStore: ConnectionStore,
@@ -116,6 +145,8 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val local = MutableStateFlow(Local())
     private var chosenBackup: List<BackupNote> = emptyList()
+    private var loadedMarkdown: LoadedFiles? = null
+    private var previewing: Job? = null
 
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
@@ -138,6 +169,7 @@ class SettingsViewModel(
                 pendingChanges = pending,
                 busy = local.busy,
                 importCount = local.importCount,
+                markdownImport = local.markdownImport,
                 message = local.message,
                 account = account.state,
                 email = account.email,
@@ -232,6 +264,80 @@ class SettingsViewModel(
         local.update { it.copy(importCount = null) }
     }
 
+    fun onMarkdownChosen(uris: List<String>) {
+        viewModelScope.launch {
+            local.update { it.copy(busy = Busy.Reading) }
+            try {
+                offer(markdown.load(uris))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: ImportTooLargeException) {
+                show(SettingsMessage.ImportTooLarge)
+            } catch (_: Exception) {
+                show(SettingsMessage.MarkdownReadFailed)
+            }
+            local.update { it.copy(busy = null) }
+        }
+    }
+
+    /** Asks the user about importing [loaded], or says that there is nothing in it. */
+    private suspend fun offer(loaded: LoadedFiles) {
+        val preview = markdown.preview(loaded, MarkdownImportOptions())
+        if (preview.result.notes.isEmpty()) {
+            show(SettingsMessage.NoMarkdownFound)
+            return
+        }
+        loadedMarkdown = loaded
+        val state =
+            MarkdownImportState(
+                preview,
+                hasFolders = loaded.files.any { '/' in it.path },
+                tooLarge = loaded.tooLarge,
+            )
+        local.update { it.copy(markdownImport = state) }
+    }
+
+    fun onMarkdownOptionsChange(options: MarkdownImportOptions) {
+        val loaded = loadedMarkdown ?: return
+        // The choice shows at once; what it would import follows.
+        local.update { it.copy(markdownImport = it.markdownImport?.copy(options = options)) }
+        previewing?.cancel()
+        previewing =
+            viewModelScope.launch {
+                val preview = markdown.preview(loaded, options)
+                local.update { it.copy(markdownImport = it.markdownImport?.copy(preview = preview)) }
+            }
+    }
+
+    fun onAddDuplicatesChange(add: Boolean) =
+        local.update { it.copy(markdownImport = it.markdownImport?.copy(addDuplicates = add)) }
+
+    fun onMarkdownConfirm() {
+        val loaded = loadedMarkdown ?: return
+        val state = local.value.markdownImport ?: return
+        onMarkdownDismiss()
+        viewModelScope.launch {
+            local.update { it.copy(busy = Busy.Importing) }
+            val message =
+                try {
+                    // Read again: a change of options may still have been in the making.
+                    val latest = state.copy(preview = markdown.preview(loaded, state.options))
+                    SettingsMessage.ImportDone(markdown.import(latest.chosen))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    SettingsMessage.ImportFailed
+                }
+            local.update { it.copy(busy = null, message = message) }
+        }
+    }
+
+    fun onMarkdownDismiss() {
+        previewing?.cancel()
+        loadedMarkdown = null
+        local.update { it.copy(markdownImport = null) }
+    }
+
     /** Uploads the changes made on this device and fetches the account's notes. */
     fun onSyncNow() {
         viewModelScope.launch { repository.refresh() }
@@ -292,6 +398,7 @@ class SettingsViewModel(
     private data class Local(
         val busy: Busy? = null,
         val importCount: Int? = null,
+        val markdownImport: MarkdownImportState? = null,
         val message: SettingsMessage? = null,
         val startAtLogin: Boolean = false,
     )

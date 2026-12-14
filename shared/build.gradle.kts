@@ -58,6 +58,12 @@ kotlin {
             // Document pickers and the share sheet.
             implementation(libs.androidx.activity.compose)
         }
+        // Windows' folder picker, through COM; AWT has none.
+        named("desktopMain") {
+            dependencies {
+                implementation(libs.jna.platform)
+            }
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

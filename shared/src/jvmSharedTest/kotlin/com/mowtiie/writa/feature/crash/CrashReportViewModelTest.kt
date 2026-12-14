@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.crash
 
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
+import com.mowtiie.writa.feature.settings.backup.PickedFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -221,6 +222,11 @@ class CrashReportViewModelTest {
         override suspend fun <T> read(
             uri: String,
             block: suspend (InputStream) -> T,
+        ): T = error("not used")
+
+        override suspend fun <T> files(
+            uri: String,
+            block: (Sequence<PickedFile>) -> T,
         ): T = error("not used")
     }
 }

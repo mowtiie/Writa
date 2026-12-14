@@ -69,6 +69,26 @@ private class AndroidNoteTextActions(
 }
 
 @Composable
+actual fun rememberMarkdownPickers(onChosen: (List<String>) -> Unit): MarkdownPickers {
+    val files =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) onChosen(uris.map { it.toString() })
+        }
+    val folder =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            uri?.let { onChosen(listOf(it.toString())) }
+        }
+    return remember(files, folder) {
+        object : MarkdownPickers {
+            // Any type: providers disagree about what a .md file is, and many call it unknown.
+            override fun chooseFiles() = files.launch(arrayOf("*/*"))
+
+            override fun chooseFolder() = folder.launch(null)
+        }
+    }
+}
+
+@Composable
 actual fun rememberBackupFilePickers(
     onExportFileChosen: (String) -> Unit,
     onImportFileChosen: (String) -> Unit,

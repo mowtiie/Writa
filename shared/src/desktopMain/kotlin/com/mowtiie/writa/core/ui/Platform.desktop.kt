@@ -11,13 +11,17 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_export
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_import
+import com.mowtiie.writa.shared.generated.resources.markdown_dialog_files
+import com.mowtiie.writa.shared.generated.resources.markdown_dialog_folder
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Cursor
+import java.awt.EventQueue
 import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import kotlin.concurrent.thread
 
 @Composable
 actual fun FilterObscuredTouches() = Unit
@@ -47,6 +51,51 @@ private object DesktopNoteTextActions : NoteTextActions {
         return true
     }
 }
+
+/**
+ * Windows' Open dialog for several files and zips, and its folder dialog. The folder dialog runs on a thread of its
+ * own, so the app keeps painting behind it.
+ */
+@Composable
+actual fun rememberMarkdownPickers(onChosen: (List<String>) -> Unit): MarkdownPickers {
+    val filesTitle = stringResource(Res.string.markdown_dialog_files)
+    val folderTitle = stringResource(Res.string.markdown_dialog_folder)
+    val chosen by rememberUpdatedState(onChosen)
+    return remember(filesTitle, folderTitle) {
+        object : MarkdownPickers {
+            private var choosingFolder = false
+
+            override fun chooseFiles() {
+                val dialog =
+                    FileDialog(activeFrame(), filesTitle, FileDialog.LOAD).apply {
+                        isMultipleMode = true
+                        file = "*.md;*.markdown;*.zip"
+                    }
+                dialog.isVisible = true
+                val files = dialog.files.map { it.path }
+                if (files.isNotEmpty()) chosen(files)
+            }
+
+            override fun chooseFolder() {
+                if (choosingFolder) return
+                choosingFolder = true
+                val owner = activeFrame()
+                thread(name = "folder-dialog", isDaemon = true) {
+                    val folder = runCatching { WindowsFolderDialog.choose(owner, folderTitle) }.getOrNull()
+                    EventQueue.invokeLater {
+                        choosingFolder = false
+                        folder?.let { chosen(listOf(it)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun activeFrame(): Frame? =
+    java.awt.Window
+        .getWindows()
+        .firstOrNull { it.isActive } as? Frame
 
 /**
  * Windows' own Save and Open dialogs, over the app's window. Export suggests the backup's name and saves it as .json;
@@ -83,12 +132,8 @@ private fun chooseFile(
     mode: Int,
     file: String,
 ): String? {
-    val owner =
-        java.awt.Window
-            .getWindows()
-            .firstOrNull { it.isActive } as? Frame
     val dialog =
-        FileDialog(owner, title, mode).apply {
+        FileDialog(activeFrame(), title, mode).apply {
             this.file = file
             if (mode == FileDialog.LOAD) setFilenameFilter { _, name -> name.endsWith(JSON, ignoreCase = true) }
         }

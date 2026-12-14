@@ -16,7 +16,11 @@ import com.mowtiie.writa.feature.settings.backup.BackupNote
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
 import com.mowtiie.writa.feature.settings.backup.InvalidBackupException
+import com.mowtiie.writa.feature.settings.backup.PickedFile
 import com.mowtiie.writa.feature.settings.backup.UnsupportedBackupVersionException
+import com.mowtiie.writa.feature.settings.importer.FolderTags
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportOptions
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportService
 import com.mowtiie.writa.navigation.AuthState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +123,7 @@ class SettingsViewModelTest {
                 settings,
                 repository,
                 backup,
+                MarkdownImportService(repository, documents, ZoneOffset.UTC, dispatcher, dispatcher),
                 documents,
                 auth,
                 fixture.backend.connectionStore,
@@ -291,6 +296,100 @@ class SettingsViewModelTest {
 
             assertEquals(SettingsMessage.ExportFailed, state.message)
             assertNull(state.busy)
+        }
+
+    // ---------------------------- importing Markdown ----------------------------
+
+    private fun pick(vararg files: Pair<String, String>) {
+        documents.picked["picked"] =
+            files.map { (path, text) -> PickedFile(path, null) { text.encodeToByteArray().inputStream() } }
+    }
+
+    /** Waits for work that leaves the test's dispatcher, such as reading the notes already here. */
+    private suspend fun SettingsViewModel.settledUntil(done: (SettingsUiState) -> Boolean): SettingsUiState =
+        withContext(Dispatchers.Default) {
+            withTimeout(WAIT_MS) {
+                // The state that matched, not a later read of it, which may have moved on.
+                var seen = state.value
+                while (!done(seen)) {
+                    scheduler.advanceUntilIdle()
+                    delay(POLL_MS)
+                    seen = state.value
+                }
+                seen
+            }
+        }
+
+    @Test
+    fun chosenMarkdownIsShownForConfirmationBeforeAnythingIsAdded() =
+        runTest {
+            pick("Work/a.md" to "# A\nText #todo", "pic.png" to "")
+            val viewModel = viewModel()
+
+            viewModel.onMarkdownChosen(listOf("picked"))
+            val found = viewModel.settledUntil { it.markdownImport != null && it.busy == null }.markdownImport!!
+
+            assertEquals(listOf("A"), found.chosen.map { it.title })
+            assertEquals(listOf("Work"), found.chosen.single().tags)
+            assertTrue(found.hasFolders)
+            assertEquals(1, found.preview.result.otherFiles)
+            assertTrue(fixture.dao.rows.isEmpty())
+        }
+
+    @Test
+    fun changingAnOptionChangesWhatWouldBeImported() =
+        runTest {
+            pick("Work/a.md" to "Text #todo")
+            val viewModel = viewModel()
+            viewModel.onMarkdownChosen(listOf("picked"))
+            viewModel.settledUntil { it.markdownImport != null }
+
+            viewModel.onMarkdownOptionsChange(MarkdownImportOptions(FolderTags.None, inlineTags = true))
+            val state =
+                viewModel.settledUntil {
+                    it.markdownImport
+                        ?.chosen
+                        ?.single()
+                        ?.tags == listOf("todo")
+                }
+
+            assertEquals(FolderTags.None, state.markdownImport?.options?.folderTags)
+        }
+
+    @Test
+    fun confirmingAddsTheNotesNotAlreadyHereUnlessAskedForAll() =
+        runTest {
+            seed(note(1).copy(title = "A", content = "same"))
+            pick("A.md" to "same", "B.md" to "new")
+            val viewModel = viewModel()
+            viewModel.onMarkdownChosen(listOf("picked"))
+            val found = viewModel.settledUntil { it.markdownImport != null }.markdownImport!!
+            assertEquals(listOf("B"), found.chosen.map { it.title })
+            assertEquals(listOf("A"), found.preview.duplicates.map { it.title })
+
+            viewModel.onAddDuplicatesChange(true)
+            viewModel.onMarkdownConfirm()
+            val state = viewModel.settledWithRealIo()
+
+            assertEquals(SettingsMessage.ImportDone(2), state.message)
+            assertNull(state.markdownImport)
+        }
+
+    @Test
+    fun filesWithoutNotesAndUnreadableOnesAreSaidSo() =
+        runTest {
+            pick("pic.png" to "")
+            val viewModel = viewModel()
+
+            viewModel.onMarkdownChosen(listOf("picked"))
+            assertEquals(SettingsMessage.NoMarkdownFound, viewModel.settledUntil { it.message != null }.message)
+
+            viewModel.onMessageShown()
+            documents.failWith = IOException("gone")
+            viewModel.onMarkdownChosen(listOf("picked"))
+
+            val state = viewModel.settledUntil { it.message == SettingsMessage.MarkdownReadFailed }
+            assertNull(state.markdownImport)
         }
 
     // ---------------------------- import ----------------------------
@@ -533,6 +632,17 @@ class SettingsViewModelTest {
         ): T {
             failWith?.let { throw it }
             return block(ByteArrayInputStream(ByteArray(0)))
+        }
+
+        /** Picked files by address. */
+        val picked = mutableMapOf<String, List<PickedFile>>()
+
+        override suspend fun <T> files(
+            uri: String,
+            block: (Sequence<PickedFile>) -> T,
+        ): T {
+            failWith?.let { throw it }
+            return block(picked.getValue(uri).asSequence())
         }
     }
 

@@ -324,6 +324,56 @@
     <string name="settings_backup">Backup &amp; restore</string>
     <string name="settings_import">Import</string>
     <string name="settings_import_summary">Add notes from a Writa JSON backup file</string>
+    <string name="settings_import_markdown">Import Markdown</string>
+    <string name="settings_import_markdown_summary">Add notes from .md files, a zip or a folder, such as a Joplin or Obsidian export</string>
+    <string name="markdown_import_source_title">Import Markdown</string>
+    <string name="markdown_import_files">Files or a zip</string>
+    <string name="markdown_import_folder">A folder</string>
+    <string name="markdown_dialog_files">Import Markdown files or a zip</string>
+    <string name="markdown_dialog_folder">Import a folder of Markdown files</string>
+    <string name="markdown_import_title">Import Markdown notes?</string>
+    <plurals name="markdown_import_count">
+        <item quantity="one">%1$d note to add</item>
+        <item quantity="other">%1$d notes to add</item>
+    </plurals>
+    <string name="markdown_import_tags">Tags: %1$s</string>
+    <plurals name="markdown_import_more_tags">
+        <item quantity="one">%1$s and %2$d more</item>
+        <item quantity="other">%1$s and %2$d more</item>
+    </plurals>
+    <string name="markdown_import_folder_tags">Tag notes with their folder</string>
+    <string name="markdown_import_folder_full">Full path</string>
+    <string name="markdown_import_folder_last">Last folder only</string>
+    <string name="markdown_import_folder_none">Don't tag</string>
+    <string name="markdown_import_inline_tags">Turn #tags in the text into tags</string>
+    <plurals name="markdown_import_duplicates">
+        <item quantity="one">Also add %1$d note that is already here</item>
+        <item quantity="other">Also add %1$d notes that are already here</item>
+    </plurals>
+    <plurals name="markdown_import_skipped_unreadable">
+        <item quantity="one">%1$d file is not readable text and is skipped: %2$s</item>
+        <item quantity="other">%1$d files are not readable text and are skipped: %2$s</item>
+    </plurals>
+    <plurals name="markdown_import_skipped_large">
+        <item quantity="one">%1$d file is too large and is skipped: %2$s</item>
+        <item quantity="other">%1$d files are too large and are skipped: %2$s</item>
+    </plurals>
+    <plurals name="markdown_import_skipped_empty">
+        <item quantity="one">%1$d empty file is skipped</item>
+        <item quantity="other">%1$d empty files are skipped</item>
+    </plurals>
+    <plurals name="markdown_import_skipped_other">
+        <item quantity="one">%1$d other file, such as an image, is not imported</item>
+        <item quantity="other">%1$d other files, such as images, are not imported</item>
+    </plurals>
+    <plurals name="markdown_import_shortened">
+        <item quantity="one">%1$d tag is shortened to 30 characters</item>
+        <item quantity="other">%1$d tags are shortened to 30 characters</item>
+    </plurals>
+    <string name="markdown_import_reading">Reading files…</string>
+    <string name="markdown_import_nothing">No Markdown notes found</string>
+    <string name="markdown_import_too_large">That is too much to import at once</string>
+    <string name="markdown_import_failed">Couldn't read those files</string>
     <string name="settings_export">Export</string>
     <string name="backup_dialog_export">Export notes</string>
     <string name="backup_dialog_import">Import notes</string>

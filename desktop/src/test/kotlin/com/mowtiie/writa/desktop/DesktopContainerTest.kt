@@ -69,6 +69,34 @@ class DesktopContainerTest {
     }
 
     @Test
+    fun aPickedFolderListsItsFilesWithoutHiddenFolders() {
+        val vault = folder.newFolder("vault")
+        File(vault, "Sub").mkdirs()
+        File(vault, "a.md").writeText("A")
+        File(vault, "Sub/b.md").writeText("B")
+        File(vault, ".obsidian").mkdirs()
+        File(vault, ".obsidian/c.md").writeText("C")
+        val container = DesktopContainer(folder.newFolder("data"))
+
+        val (inFolder, single) =
+            runBlocking {
+                val inFolder =
+                    container.documents.files(vault.path) { files ->
+                        files.map { file -> file.path to file.open().use { it.readBytes().decodeToString() } }.toList()
+                    }
+                val single =
+                    container.documents.files(
+                        File(vault, "a.md").path,
+                    ) { files -> files.map { it.path }.toList() }
+                inFolder to single
+            }
+        container.close()
+
+        assertEquals(setOf("a.md" to "A", "Sub/b.md" to "B"), inFolder.toSet())
+        assertEquals(listOf("a.md"), single)
+    }
+
+    @Test
     fun settingsAreKeptAcrossRestarts() {
         val first = DesktopContainer(folder.root)
         runBlocking { first.settingsStore.setDynamicColor(true) }
