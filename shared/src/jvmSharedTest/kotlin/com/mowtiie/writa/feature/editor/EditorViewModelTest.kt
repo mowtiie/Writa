@@ -589,6 +589,16 @@ class EditorViewModelTest {
     // ---------------------------- tags ----------------------------
 
     @Test
+    fun levelsAboveATagAreOfferedAndNotCreatedAgain() {
+        val known = listOf("work/projects", "homework")
+
+        assertEquals(listOf("work", "work/projects", "homework"), TagEntry.choices(known, emptyList(), "wor"))
+        assertEquals(listOf("work/projects"), TagEntry.choices(known, emptyList(), "work/"))
+        assertEquals(null, TagEntry.creatable(known, emptyList(), "Work"))
+        assertEquals("work/new", TagEntry.creatable(known, emptyList(), "work/new"))
+    }
+
+    @Test
     fun aCommaEndsATagAndTheRestStaysInTheField() =
         runTest {
             val viewModel = newNote()

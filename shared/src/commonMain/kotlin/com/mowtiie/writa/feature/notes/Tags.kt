@@ -54,6 +54,24 @@ object Tags {
         return if (all) keys.all { matches(noteTags, it) } else keys.any { matches(noteTags, it) }
     }
 
+    /** [tags] with every level above each of them, parents first, each once: `work` is a tag while `work/a` is. */
+    fun withAncestors(tags: List<String>): List<String> = tags.flatMap { TagPath.ancestors(it) + it }.distinctBy(::key)
+
+    /**
+     * Whether [tag] is found by what is [typed] in a tag field or search: anywhere in its path, ignoring case and a
+     * leading `#`. Ending in `/`, such as `work/`, it finds what is under that level.
+     */
+    fun matchesTyped(
+        tag: String,
+        typed: String,
+    ): Boolean {
+        val path = key(clean(typed))
+        if (path.isEmpty()) return true
+        if (!typed.trimEnd().endsWith(TagPath.SEPARATOR)) return path in key(tag)
+        val slash = TagPath.SEPARATOR
+        return "$slash$path$slash" in "$slash${key(tag)}"
+    }
+
     fun usage(tagsPerNote: Iterable<List<String>>): Map<String, Int> {
         val spelling = LinkedHashMap<String, String>()
         val counts = LinkedHashMap<String, Int>()
