@@ -50,6 +50,7 @@ import com.mowtiie.writa.shared.generated.resources.settings_contrast_high
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_medium
 import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color
 import com.mowtiie.writa.shared.generated.resources.settings_export
+import com.mowtiie.writa.shared.generated.resources.settings_export_markdown
 import com.mowtiie.writa.shared.generated.resources.settings_export_summary
 import com.mowtiie.writa.shared.generated.resources.settings_exporting
 import com.mowtiie.writa.shared.generated.resources.settings_import
@@ -101,6 +102,7 @@ class SettingsScreenTest {
             onScreenPrivacyChange = { calls += "privacy:$it" },
             onRenderMarkdownChange = { calls += "markdown:$it" },
             onExport = { calls += "export" },
+            onExportMarkdown = { calls += "exportMarkdown" },
             onImport = { calls += "import" },
             onImportConfirm = { calls += "importConfirm" },
             onImportDismiss = { calls += "importDismiss" },
@@ -268,8 +270,9 @@ class SettingsScreenTest {
 
         rule.onNodeWithText(text(Res.string.settings_export)).performScrollTo().performClick()
         rule.onNodeWithText(text(Res.string.settings_import)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_export_markdown)).performScrollTo().performClick()
 
-        assertEquals(listOf("export", "import"), calls)
+        assertEquals(listOf("export", "import", "exportMarkdown"), calls)
     }
 
     @Test

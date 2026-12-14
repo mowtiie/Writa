@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.OutputStream
 import java.net.URI
 
 enum class Busy { Exporting, Reading, Importing }
@@ -89,6 +90,10 @@ sealed interface SettingsMessage {
 
 sealed interface SettingsEvent {
     data class ChooseExportFile(
+        val fileName: String,
+    ) : SettingsEvent
+
+    data class ChooseMarkdownExportFile(
         val fileName: String,
     ) : SettingsEvent
 }
@@ -213,22 +218,34 @@ class SettingsViewModel(
         }
     }
 
-    fun onExport() {
+    fun onExport() = askWhereToExport { SettingsEvent.ChooseExportFile(backup.suggestedFileName()) }
+
+    fun onExportMarkdown() =
+        askWhereToExport { SettingsEvent.ChooseMarkdownExportFile(backup.suggestedMarkdownFileName()) }
+
+    fun onExportFileChosen(uri: String) = exportTo(uri, backup::export)
+
+    fun onMarkdownExportFileChosen(uri: String) = exportTo(uri, backup::exportMarkdown)
+
+    private fun askWhereToExport(event: () -> SettingsEvent) {
         viewModelScope.launch {
             if (backup.exportableCount() == 0) {
                 show(SettingsMessage.NothingToExport)
             } else {
-                _events.send(SettingsEvent.ChooseExportFile(backup.suggestedFileName()))
+                _events.send(event())
             }
         }
     }
 
-    fun onExportFileChosen(uri: String) {
+    private fun exportTo(
+        uri: String,
+        export: suspend (OutputStream) -> Unit,
+    ) {
         viewModelScope.launch {
             local.update { it.copy(busy = Busy.Exporting) }
             val message =
                 if (attempt {
-                        documents.write(uri) { out -> backup.export(out) }
+                        documents.write(uri) { out -> export(out) }
                         true
                     }
                 ) {

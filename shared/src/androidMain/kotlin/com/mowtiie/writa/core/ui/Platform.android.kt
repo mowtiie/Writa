@@ -91,19 +91,26 @@ actual fun rememberMarkdownPickers(onChosen: (List<String>) -> Unit): MarkdownPi
 @Composable
 actual fun rememberBackupFilePickers(
     onExportFileChosen: (String) -> Unit,
+    onMarkdownExportFileChosen: (String) -> Unit,
     onImportFileChosen: (String) -> Unit,
 ): BackupFilePickers {
     val exportFile =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { uri ->
             uri?.let { onExportFileChosen(it.toString()) }
         }
+    val exportZip =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+            uri?.let { onMarkdownExportFileChosen(it.toString()) }
+        }
     val importFile =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let { onImportFileChosen(it.toString()) }
         }
-    return remember(exportFile, importFile) {
+    return remember(exportFile, exportZip, importFile) {
         object : BackupFilePickers {
             override fun chooseExportFile(suggestedName: String) = exportFile.launch(suggestedName)
+
+            override fun chooseMarkdownExportFile(suggestedName: String) = exportZip.launch(suggestedName)
 
             override fun chooseImportFile() = importFile.launch(arrayOf(BACKUP_MIME_TYPE))
         }

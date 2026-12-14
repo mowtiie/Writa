@@ -36,6 +36,12 @@ class BackupService(
         ) { codec.write(out.asSink().buffered(), backup, clock.instant().toKotlinInstant()) }
     }
 
+    /** Writes the same notes as [export] as a zip of Markdown files, see [MarkdownExport]. */
+    suspend fun exportMarkdown(out: OutputStream) {
+        val notes = exportable()
+        withContext(ioDispatcher) { MarkdownExport.write(out, notes) }
+    }
+
     /** The notes of a backup, for the user to confirm. Throws [InvalidBackupException] or [UnsupportedBackupVersionException]. */
     suspend fun read(input: InputStream): List<BackupNote> =
         withContext(ioDispatcher) { codec.read(input.asSource().buffered()) }
@@ -50,6 +56,8 @@ class BackupService(
         BackupRules.selectForExport(notes.observeActive().first() + notes.observeArchived().first())
 
     fun suggestedFileName(): String = "writa_backup_${FILE_STAMP.format(clock.instant())}.json"
+
+    fun suggestedMarkdownFileName(): String = "writa_notes_${FILE_STAMP.format(clock.instant())}.zip"
 
     private companion object {
         val FILE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").withZone(ZoneOffset.UTC)

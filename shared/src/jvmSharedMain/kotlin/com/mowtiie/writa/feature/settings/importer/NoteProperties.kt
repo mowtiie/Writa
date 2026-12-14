@@ -15,6 +15,8 @@ import java.time.format.DateTimeParseException
  */
 internal class NoteProperties(
     private val values: Map<String, List<String>>,
+    /** The keys whose value was written on one line, rather than as a list. */
+    private val scalars: Set<String>,
     /** The text without the block. */
     val body: String,
 ) {
@@ -22,10 +24,12 @@ internal class NoteProperties(
 
     val tags: List<String>
         get() {
-            val listed = values["tags"] ?: values["tag"] ?: return emptyList()
-            // `tags: a, b` is one value; Logseq writes `[[a]]` as often as `a`.
+            val key = if ("tags" in values) "tags" else "tag"
+            val listed = values[key] ?: return emptyList()
+            // `tags: a, b` is one value, while a tag in a list may have a comma of its own. Logseq writes `[[a]]`
+            // as often as `a`.
             return listed
-                .flatMap { it.split(',') }
+                .flatMap { if (key in scalars) it.split(',') else listOf(it) }
                 .map { it.trim().removeSurrounding("[[", "]]").trim() }
                 .filter { it.isNotEmpty() }
         }
@@ -33,6 +37,12 @@ internal class NoteProperties(
     fun created(zone: ZoneId): String? = date(listOf("created", "date", "created_at"), zone)
 
     fun updated(zone: ZoneId): String? = date(listOf("updated", "modified", "updated_at"), zone)
+
+    val pinned: Boolean get() = flag("pinned")
+
+    val archived: Boolean get() = flag("archived")
+
+    private fun flag(key: String): Boolean = first(key).equals("true", ignoreCase = true)
 
     private fun first(key: String): String? = values[key]?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -61,6 +71,7 @@ internal class NoteProperties(
             val end = (1 until lines.size).firstOrNull { lines[it].trimEnd() == "---" || lines[it].trimEnd() == "..." }
             if (end == null) return null
             val values = mutableMapOf<String, List<String>>()
+            val scalars = mutableSetOf<String>()
             var i = 1
             while (i < end) {
                 val line = lines[i++]
@@ -72,11 +83,18 @@ internal class NoteProperties(
                     if (lines[i].isNotBlank()) block += lines[i].trim()
                     i++
                 }
-                values[match.groupValues[1].lowercase()] = valueOf(match.groupValues[2], block)
+                val key = match.groupValues[1].lowercase()
+                val value = match.groupValues[2]
+                values[key] = valueOf(value, block)
+                if (value.isNotEmpty() && !value.startsWith("[")) scalars += key
             }
             if (values.isEmpty()) return null
-            return NoteProperties(values, lines.drop(end + 1).dropWhile { it.isBlank() }.joinToString("\n"))
+            return NoteProperties(values, scalars, body(lines.drop(end + 1)))
         }
+
+        /** The text after a block, without the blank line that usually sets it off. Any more are the note's own. */
+        private fun body(lines: List<String>): String =
+            lines.drop(if (lines.firstOrNull()?.isBlank() == true) 1 else 0).joinToString("\n")
 
         private fun valueOf(
             value: String,
@@ -121,9 +139,9 @@ internal class NoteProperties(
         private fun logseq(text: String): NoteProperties {
             val lines = text.split('\n')
             val properties = lines.map(logseqKey::find).takeWhile { it != null }.filterNotNull()
-            if (properties.isEmpty()) return NoteProperties(emptyMap(), text)
+            if (properties.isEmpty()) return NoteProperties(emptyMap(), emptySet(), text)
             val values = properties.associate { it.groupValues[1].lowercase() to listOf(it.groupValues[2]) }
-            return NoteProperties(values, lines.drop(properties.size).dropWhile { it.isBlank() }.joinToString("\n"))
+            return NoteProperties(values, values.keys, body(lines.drop(properties.size)))
         }
 
         /**

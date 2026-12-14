@@ -375,6 +375,9 @@
     <string name="markdown_import_too_large">That is too much to import at once</string>
     <string name="markdown_import_failed">Couldn't read those files</string>
     <string name="settings_export">Export</string>
+    <string name="settings_export_markdown">Export as Markdown</string>
+    <string name="settings_export_markdown_summary">Save your notes as a zip of .md files for Obsidian, Joplin and other apps (not encrypted)</string>
+    <string name="backup_dialog_export_markdown">Export notes as Markdown</string>
     <string name="backup_dialog_export">Export notes</string>
     <string name="backup_dialog_import">Import notes</string>
     <string name="settings_export_summary">Save your notes to a JSON backup file (not encrypted)</string>
