@@ -27,6 +27,9 @@ data class NoteInsert(
     val archived: Boolean = false,
     val clientId: String? = null,
     val deletedAt: String? = null,
+    /** Left out, the server dates the note when it arrives. */
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
 )
 
 /** The columns to change; null means leave as it is. */

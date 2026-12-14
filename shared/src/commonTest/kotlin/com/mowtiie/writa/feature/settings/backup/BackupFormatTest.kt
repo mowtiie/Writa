@@ -122,6 +122,16 @@ class BackupFormatTest {
     }
 
     @Test
+    fun theEditDateIsWrittenAndReadBack() {
+        val dated = note("T", createdAt = "2026-01-01T00:00:00Z").copy(updatedAt = "2026-02-01T00:00:00Z")
+
+        val text = write(dated)
+
+        assertTrue(text.contains("\"updatedAt\": \"2026-02-01T00:00:00Z\""))
+        assertEquals(dated, read(text).single())
+    }
+
+    @Test
     fun anEmptyBackupIsStillAValidFile() {
         assertEquals(JsonArray(emptyList()), root(write()).getValue("notes"))
         assertEquals(emptyList(), read(write()))

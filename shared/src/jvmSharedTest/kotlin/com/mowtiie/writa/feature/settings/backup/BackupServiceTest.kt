@@ -218,8 +218,8 @@ class BackupServiceTest {
     // ---------------------------- import ----------------------------
 
     @Test
-    fun importAddsTheNotesToThisDeviceDatedWhenImported() {
-        val imported = import(listOf(backupNote("Imported", pinned = true)))
+    fun importAddsTheNotesToThisDeviceAndDatesAnUndatedOneNow() {
+        val imported = import(listOf(backupNote("Imported", pinned = true).copy(createdAt = null)))
 
         assertEquals(1, imported)
         val note = runBlocking { notes.observeActive().first() }.single()
@@ -227,6 +227,17 @@ class BackupServiceTest {
         assertTrue(note.pinned)
         assertTrue(note.isLocalOnly)
         assertEquals(clock.instant().toString(), note.createdAt)
+    }
+
+    @Test
+    fun importKeepsTheDatesOfTheFile() {
+        val note = backupNote("Old").copy(createdAt = "2020-03-04T05:06:07+00:00", updatedAt = "2021-01-01T00:00:00Z")
+
+        import(listOf(note))
+
+        val stored = runBlocking { notes.observeActive().first() }.single()
+        assertEquals("2020-03-04T05:06:07Z", stored.createdAt)
+        assertEquals("2021-01-01T00:00:00Z", stored.updatedAt)
     }
 
     @Test

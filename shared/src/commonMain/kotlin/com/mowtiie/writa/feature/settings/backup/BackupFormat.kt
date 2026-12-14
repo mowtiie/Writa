@@ -46,7 +46,7 @@ interface BackupCodec {
 
 /**
  * The JSON backup file:
- * `{"version":1,"exportedAt":<epoch ms>,"notes":[{"title","content","createdAt"?,"pinned"?,"archived"?,"tags"?}]}`.
+ * `{"version":1,"exportedAt":<epoch ms>,"notes":[{"title","content","createdAt"?,"updatedAt"?,"pinned"?,"archived"?,"tags"?}]}`.
  * Both directions stream, so a large backup never exists as one string. The reader accepts the keys in any order
  * (`version` may follow `notes`), ignores what it does not know, and drops values of the wrong type. The file is
  * plain text: it is not encrypted.
@@ -73,6 +73,7 @@ class BackupFormat : BackupCodec {
                             it.pinned,
                             it.archived,
                             it.tags,
+                            it.updatedAt,
                         )
                     },
             )
@@ -152,6 +153,7 @@ private class BackupFileNote(
     val pinned: Boolean = false,
     val archived: Boolean = false,
     val tags: List<String> = emptyList(),
+    val updatedAt: String? = null,
 )
 
 /**
@@ -212,6 +214,7 @@ private object RawBackupReader : DeserializationStrategy<RawBackup> {
             title = entry.text("title"),
             content = entry.text("content"),
             createdAt = entry.text("createdAt"),
+            updatedAt = entry.text("updatedAt"),
             pinned = entry.flag("pinned"),
             archived = entry.flag("archived"),
             tags =

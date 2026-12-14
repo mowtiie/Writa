@@ -209,8 +209,8 @@ class NoteCache(
                             tags = Tags.normalize(new.tags),
                             pinned = new.pinned,
                             archived = new.archived,
-                            createdAt = now,
-                            updatedAt = null,
+                            createdAt = new.createdAt ?: new.updatedAt ?: now,
+                            updatedAt = new.updatedAt,
                             deletedAt = null,
                         )
                     codec.encode(note, top + index).copy(version = 1, clientId = clientIds.next())

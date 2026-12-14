@@ -150,7 +150,11 @@ class SyncEngine(
     private suspend fun pushCreate(change: PendingChange): Outcome {
         val id = change.note.id
         return try {
-            cache.syncSucceeded(id, change.version, remote.create(insertOf(change.note, change.clientId)).toNote())
+            cache.syncSucceeded(
+                id,
+                change.version,
+                remote.create(insertOf(change.note, change.clientId, keepDates = true)).toNote(),
+            )
             Outcome.Done
         } catch (e: IOException) {
             if (change.clientId != null &&
@@ -241,9 +245,14 @@ class SyncEngine(
 
     // ---------------------------- request bodies ----------------------------
 
+    /**
+     * [keepDates] for a note that only this device has had: it is dated when it was written, or as the file it was
+     * imported from says. Without it, as for a conflict copy, the server dates it now.
+     */
     private fun insertOf(
         note: Note,
         clientId: String?,
+        keepDates: Boolean = false,
     ) = NoteInsert(
         title = note.title,
         content = note.content,
@@ -252,6 +261,9 @@ class SyncEngine(
         archived = note.archived,
         clientId = clientId,
         deletedAt = note.deletedAt,
+        createdAt = note.createdAt.takeIf { keepDates && it.isNotEmpty() },
+        // A note never edited since has no edit date of its own, and the server's default would read as an edit.
+        updatedAt = (note.updatedAt ?: note.createdAt).takeIf { keepDates && it.isNotEmpty() },
     )
 
     private fun patchOf(

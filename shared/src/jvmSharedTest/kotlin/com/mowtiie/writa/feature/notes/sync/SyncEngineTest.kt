@@ -137,7 +137,11 @@ class SyncEngineTest {
         val request = next()
         assertEquals("POST", request.method)
         val sent = requestBody(request)
-        assertEquals(setOf("title", "content", "tags", "pinned", "archived", "client_id"), sent.keys)
+        val dates = setOf("created_at", "updated_at")
+        assertEquals(setOf("title", "content", "tags", "pinned", "archived", "client_id") + dates, sent.keys)
+        // Dated when it was written, and not as edited since.
+        assertEquals(local.createdAt, sent.getValue("created_at").jsonPrimitive.content)
+        assertEquals(local.createdAt, sent.getValue("updated_at").jsonPrimitive.content)
         assertEquals("Idea", sent.getValue("title").jsonPrimitive.content)
         assertEquals(
             "work",

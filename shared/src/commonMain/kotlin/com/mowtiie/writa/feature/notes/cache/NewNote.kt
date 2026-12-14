@@ -7,4 +7,7 @@ data class NewNote(
     val tags: List<String>,
     val pinned: Boolean,
     val archived: Boolean,
+    /** When the note was first written and last edited, if it was before now. ISO-8601, see `noteDate`. */
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
 )

@@ -137,7 +137,7 @@ object NoteLinks {
     }
 
     /** Where code is (spans, fenced and indented blocks): links there are code, not links. */
-    private fun codeRanges(content: String): List<IntRange> {
+    internal fun codeRanges(content: String): List<IntRange> {
         val ranges = mutableListOf<IntRange>()
         val stack = ArrayDeque<ASTNode>().apply { add(parseMarkdown(content)) }
         while (stack.isNotEmpty()) {

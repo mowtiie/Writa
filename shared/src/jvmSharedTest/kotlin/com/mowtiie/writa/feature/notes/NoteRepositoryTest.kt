@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import com.mowtiie.writa.core.database.CacheMeta
 import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
+import com.mowtiie.writa.core.network.apiJson
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -12,6 +13,8 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.QueueDispatcher
@@ -879,6 +882,29 @@ class NoteRepositoryTest {
         assertEquals(listOf("First"), active().map { it.title })
         assertEquals(listOf("Second"), archived().map { it.title })
         assertEquals("POST", awaitRequest().method)
+    }
+
+    @Test
+    fun anImportedNoteKeepsItsDatesOnTheServer() {
+        server.enqueue(list(row(101)))
+        server.enqueue(list(row(102)))
+
+        runBlocking {
+            repository.createAll(
+                listOf(
+                    NewNote("Old", null, emptyList(), false, false, createdAt = T0, updatedAt = T1),
+                    NewNote("Never edited", null, emptyList(), false, false, createdAt = T0),
+                ),
+            )
+        }
+
+        val sent =
+            List(2) { apiJson.parseToJsonElement(awaitRequest().body.readUtf8()).jsonObject }.associate { body ->
+                fun text(key: String) = body.getValue(key).jsonPrimitive.content
+                text("title") to (text("created_at") to text("updated_at"))
+            }
+        assertEquals(T0 to T1, sent["Old"])
+        assertEquals(T0 to T0, sent["Never edited"])
     }
 
     @Test
