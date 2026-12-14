@@ -50,9 +50,12 @@ import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_new_create
 import com.mowtiie.writa.shared.generated.resources.tag_new_exists
 import com.mowtiie.writa.shared.generated.resources.tag_note_count
+import com.mowtiie.writa.shared.generated.resources.tag_pin
+import com.mowtiie.writa.shared.generated.resources.tag_pinned
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
 import com.mowtiie.writa.shared.generated.resources.tag_rename_under
+import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import com.mowtiie.writa.shared.generated.resources.tags_archived
 import com.mowtiie.writa.shared.generated.resources.tags_empty
 import com.mowtiie.writa.shared.generated.resources.tags_empty_search
@@ -105,6 +108,7 @@ class TagsScreenTest {
                             onSearchClose = { calls += "searchClose" },
                             onSortSelected = { calls += "sort:$it" },
                             onToggle = { tag, open -> calls += "toggle:$tag:$open" },
+                            onPin = { tag, pinned -> calls += "pin:$tag:$pinned" },
                         ),
                     navigation =
                         TagsNavigation(
@@ -261,10 +265,9 @@ class TagsScreenTest {
                 .fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
                 .map { it.label }
-        assertEquals(
-            listOf(text(Res.string.tag_collapse), text(Res.string.tag_rename), text(Res.string.tag_delete)),
-            actions,
-        )
+        val expected =
+            listOf(Res.string.tag_collapse, Res.string.tag_pin, Res.string.tag_rename, Res.string.tag_delete)
+        assertEquals(expected.map { text(it) }, actions)
     }
 
     private fun askToDeleteWork() {
@@ -307,6 +310,29 @@ class TagsScreenTest {
 
         rule.onNodeWithText(text(Res.string.tag_move_under_itself)).assertIsDisplayed()
         rule.onNode(renameButton).assertIsNotEnabled()
+    }
+
+    // ---------------------------- pinning ----------------------------
+
+    @Test
+    fun aTagIsPinnedFromItsSwipe() {
+        show()
+        swipeOpen("home")
+
+        rule.onNodeWithContentDescription(text(Res.string.tag_pin)).performClick()
+
+        assertEquals(listOf("pin:home:true"), calls)
+    }
+
+    @Test
+    fun aPinnedTagSaysSoAndCanBeUnpinned() {
+        state = state.copy(pinned = setOf("home"))
+        show()
+
+        rule.onNode(hasContentDescription(text(Res.string.tag_pinned), substring = true)).assertIsDisplayed()
+        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_unpin))
+
+        assertEquals(listOf("pin:home:false"), calls)
     }
 
     // ---------------------------- swiping ----------------------------

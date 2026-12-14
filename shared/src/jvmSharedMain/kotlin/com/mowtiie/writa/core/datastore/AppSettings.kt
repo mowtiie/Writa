@@ -44,4 +44,6 @@ data class AppSettings(
     val keepInTray: Boolean = false,
     /** The branches open in the Tags tree, as [tagBranch] names them. */
     val openTagBranches: Set<String> = emptySet(),
+    /** The tags pinned to the drawer or the rail, as [tagBranch] names them. */
+    val pinnedTags: Set<String> = emptySet(),
 )

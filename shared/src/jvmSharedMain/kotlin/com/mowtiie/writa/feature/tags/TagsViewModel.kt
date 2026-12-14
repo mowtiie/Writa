@@ -41,6 +41,8 @@ data class TagsUiState(
     val isSearchOpen: Boolean = false,
     val sort: TagSort = TagSort.MOST_USED,
     val empty: TagsEmpty? = null,
+    /** The keys of the tags pinned to the drawer or the rail. */
+    val pinned: Set<String> = emptySet(),
 )
 
 /**
@@ -68,9 +70,13 @@ class TagsViewModel(
 
     private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
     private val openBranches = settingsStore.settings.map { it.openTagBranches }.distinctUntilChanged()
+    private val pins = settingsStore.settings.map { it.pinnedTags }.distinctUntilChanged()
+
+    /** Which branches are open and which tags are pinned, both by hash. */
+    private val marks = combine(openBranches, pins, ::Pair)
 
     val state: StateFlow<TagsUiState> =
-        combine(everyTag, search, searchOpen, sort, openBranches) { all, search, searchOpen, sort, open ->
+        combine(everyTag, search, searchOpen, sort, marks) { all, search, searchOpen, sort, (open, pinned) ->
             val shown = all.rows(search, sort) { tagBranch(it) in open }
             TagsUiState(
                 tags = shown,
@@ -80,6 +86,7 @@ class TagsViewModel(
                 isSearchOpen = searchOpen,
                 sort = sort,
                 empty = emptyReason(isLoaded = true, all.size, shown.size, search),
+                pinned = all.filter { tagBranch(it.name) in pinned }.mapTo(HashSet()) { Tags.key(it.name) },
             )
         }.distinctUntilChanged()
             .stateIn(
@@ -114,6 +121,13 @@ class TagsViewModel(
         viewModelScope.launch { settingsStore.setTagBranchOpen(tag, open) }
     }
 
+    fun onPin(
+        tag: String,
+        pinned: Boolean,
+    ) {
+        viewModelScope.launch { settingsStore.setTagPinned(tag, pinned) }
+    }
+
     fun onSearchOpen() {
         savedState[KEY_SEARCH_OPEN] = true
         searchOpen.value = true
@@ -144,7 +158,11 @@ class TagsViewModel(
             val target = Tags.clean(to)
             val open = openBranches.first()
             val moved = everyTag.first().map { it.name }.filter { tagBranch(it) in open && TagPath.isUnder(it, from) }
+            val pinned = pinnedUnder(from)
             repository.renameTag(from, target)
+            // Pins go with their tags.
+            for (tag in pinned) settingsStore.setTagPinned(tag, false)
+            for (tag in pinned) settingsStore.setTagPinned(TagPath.rename(tag, from, target), true)
             // The tag is in sight under its new name, with the branches that were open still open.
             for (tag in TagPath.ancestors(target) + moved.map { TagPath.rename(it, from, target) }) {
                 settingsStore.setTagBranchOpen(tag, true)
@@ -154,7 +172,21 @@ class TagsViewModel(
     suspend fun delete(
         tag: String,
         keepUnder: Boolean = false,
-    ): Boolean = written { repository.deleteTag(tag, keepUnder) }
+    ): Boolean =
+        written {
+            val pinned = pinnedUnder(tag)
+            repository.deleteTag(tag, keepUnder)
+            for (name in pinned) settingsStore.setTagPinned(name, false)
+            if (keepUnder) {
+                for (name in pinned) TagPath.withoutLevel(name, tag)?.let { settingsStore.setTagPinned(it, true) }
+            }
+        }
+
+    /** The pinned tags that are [tag] or under it. */
+    private suspend fun pinnedUnder(tag: String): List<String> {
+        val pinned = pins.first()
+        return everyTag.first().map { it.name }.filter { tagBranch(it) in pinned && TagPath.isUnder(it, tag) }
+    }
 
     /** The repository throws when the device's storage or its key fails; nothing is written then. */
     private suspend fun written(block: suspend () -> Unit): Boolean =

@@ -31,6 +31,7 @@ import com.mowtiie.writa.feature.auth.LoginDialogContent
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.editor.LocalNoteOpener
+import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -85,6 +86,8 @@ fun WritaNavHost(
     settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
     /** The sync card at the foot of the drawer or the rail. */
     syncCard: @Composable () -> SyncCardState = { rememberSyncCardState() },
+    /** The tags pinned under the places in the drawer or the rail. */
+    pinnedTags: @Composable () -> PinnedTags = { rememberPinnedTags() },
 ) {
     if (authState == null) return
 
@@ -108,6 +111,13 @@ fun WritaNavHost(
                 ?.destination
                 ?.takeIf { style == NavigationStyle.Rail && current?.destination?.hasRoute(LoginRoute::class) == true }
                 ?.place()
+
+    // The tag whose view is showing.
+    val shownTag =
+        current?.takeIf { it.destination.hasRoute(TagRoute::class) }?.toRoute<TagRoute>()?.tag
+    val pins = pinnedTags()
+    // Marked in the navigation instead of Tags, when its view is showing.
+    val selectedTag = shownTag?.let { tag -> pins.tags.firstOrNull { Tags.key(it) == Tags.key(tag) } }
 
     /** The list's ways out; in a tag view, [tag], a new note starts with the tag and Back returns to the Tags screen. */
     fun notesNavigation(tag: String? = null) =
@@ -175,8 +185,22 @@ fun WritaNavHost(
         // Tags is selected in a tag view too; picking it there goes back to the list of tags below.
         val inTagView = current?.destination?.hasRoute(TagRoute::class) == true
         when {
-            target == Place.Tags && inTagView -> navController.popBackStack<TagsRoute>(inclusive = false)
-            target != showing -> navController.open(target)
+            target == Place.Tags && inTagView -> {
+                // A pinned tag's view may have no list of tags below it.
+                if (!navController.popBackStack<TagsRoute>(inclusive = false)) navController.open(target)
+            }
+
+            target != showing -> {
+                navController.open(target)
+            }
+        }
+    }
+
+    // A pinned tag's view takes the place of whatever was above the notes, as a place does.
+    val onSelectTag: (String) -> Unit = { tag ->
+        scope.launch { drawerState.close() }
+        if (shownTag == null || Tags.key(shownTag) != Tags.key(tag)) {
+            navController.navigate(TagRoute(tag)) { popUpTo<NotesRoute>() }
         }
     }
 
@@ -280,6 +304,9 @@ fun WritaNavHost(
                 wide,
                 syncStatus = sync.status,
                 onSync = sync.onSync,
+                pins = pins,
+                selectedTag = selectedTag,
+                onSelectTag = onSelectTag,
                 content = screens,
             )
         }
@@ -310,6 +337,9 @@ fun WritaNavHost(
                     onNewNote = onNewNote,
                     collapsed = rail.collapsed,
                     onCollapsedChange = rail.onCollapsedChange,
+                    pins = pins,
+                    selectedTag = selectedTag,
+                    onSelectTag = onSelectTag,
                     content = screens,
                 )
             }
