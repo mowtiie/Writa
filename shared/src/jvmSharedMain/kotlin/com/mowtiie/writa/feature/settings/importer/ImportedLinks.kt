@@ -8,7 +8,7 @@ import org.intellij.markdown.ast.ASTNode
 
 /**
  * The files being imported, to point the links between them at the notes they become. A relative link to one of them
- * becomes `[[Title]]`, and a `[[link]]` by file name (Obsidian's way) gets the title the note ended up with. Every
+ * becomes `[[Title]]`, or `[[Title|its words]]` when it says something else, and a `[[link]]` by file name (Obsidian's way) gets the title the note ended up with. Every
  * other link, and everything in code, stays as written.
  */
 internal class ImportedLinks(
@@ -50,12 +50,39 @@ internal class ImportedLinks(
                 continue
             }
             val destination = node.children.firstOrNull { it.type == MarkdownElementTypes.LINK_DESTINATION } ?: continue
-            val target = resolve(folder, body.substring(destination.startOffset, destination.endOffset)) ?: continue
+            val address = body.substring(destination.startOffset, destination.endOffset)
+            val target = resolve(folder, address) ?: continue
             val title = byPath[target.lowercase()]?.takeIf(::canBeLinked) ?: continue
-            found += (node.startOffset until node.endOffset) to "[[$title]]"
+            val words = node.children.firstOrNull { it.type == MarkdownElementTypes.LINK_TEXT }
+            val text = words?.let { body.substring(it.startOffset + 1, it.endOffset - 1).trim() }.orEmpty()
+            found += (node.startOffset until node.endOffset) to link(title, heading(address), text, target)
         }
         return found
     }
+
+    private fun link(
+        title: String,
+        heading: String?,
+        text: String,
+        path: String,
+    ): String {
+        val target = if (heading == null) title else "$title#$heading"
+        // Words that only repeat the note's name add nothing, and some cannot be written inside a link.
+        val plain =
+            text.isEmpty() ||
+                text.equals(title, ignoreCase = true) ||
+                text.equals(plainName(path), ignoreCase = true) ||
+                text.any { it in "[]|\n" }
+        return if (plain) "[[$target]]" else "[[$target|$text]]"
+    }
+
+    /** The `#heading` of [destination], if it has one that can be written inside a link. */
+    private fun heading(destination: String): String? =
+        destination
+            .removeSurrounding("<", ">")
+            .substringAfter('#', "")
+            .let(::percentDecoded)
+            .takeIf { it.isNotBlank() && it.none { c -> c in "[]|\n" } }
 
     private fun wikiLinks(
         body: String,

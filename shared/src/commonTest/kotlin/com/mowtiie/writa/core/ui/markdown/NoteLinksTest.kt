@@ -2,8 +2,10 @@ package com.mowtiie.writa.core.ui.markdown
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class NoteLinksTest {
     @Test
@@ -36,8 +38,68 @@ class NoteLinksTest {
 
     @Test
     fun whatIsNoTitleIsLeftAlone() {
-        for (content in listOf("[[]]", "[[ ]]", "[[a|b]]", "[[a\nb]]", "[[a]b]]", "plain [text]")) {
+        for (content in listOf("[[]]", "[[ ]]", "[[|b]]", "[[a\nb]]", "[[a]b]]", "![[photo.PNG]]", "plain [text]")) {
             assertSame(content, NoteLinks.prepare(content), content)
+        }
+    }
+
+    @Test
+    fun shownTextAndEmbedsKeepEveryOffsetAfterThem() {
+        for (link in listOf(
+            "[[a|b]]",
+            "[[Trip plan|the trip]]",
+            "[[ a | b ]]",
+            "![[Trip]]",
+            "![[Trip|it]]",
+            "[[a\\|b]]",
+        )) {
+            val content = "$link - [ ] milk"
+
+            val body = NoteLinks.prepare(content).substringBefore("\n\n")
+
+            assertEquals(content.length, body.length, link)
+            assertEquals(content.indexOf("[ ]"), body.indexOf("[ ]"), link)
+        }
+        assertEquals(
+            "[the trip][Trip plan]\n\n[Trip plan]: writa-note:Trip%20plan\n",
+            NoteLinks.prepare("[[Trip plan|the trip]]").trimStart('\u200B'),
+        )
+    }
+
+    @Test
+    fun aHeadingIsPartOfTheTargetAndShownTextIsNot() {
+        assertEquals(listOf("Trip#Day 1", "Trip"), NoteLinks.titles("[[Trip#Day 1|first]] ![[Trip]]"))
+        assertEquals(
+            "See first and Trip#Day 2 and Trip",
+            NoteLinks.plain("See [[Trip#Day 1|first]] and [[Trip#Day 2]] and ![[Trip]]"),
+        )
+    }
+
+    @Test
+    fun aNoteIsLinkedToByItsTitleOrAHeadingInIt() {
+        assertTrue(NoteLinks.linksTo("[[trip|x]]", "Trip"))
+        assertTrue(NoteLinks.linksTo("![[Trip#Day 1]]", "Trip"))
+        assertTrue(NoteLinks.linksTo("[[C# notes]]", "C# notes"))
+        assertFalse(NoteLinks.linksTo("[[Trips]] [[x|Trip]] `[[Trip]]`", "Trip"))
+    }
+
+    @Test
+    fun renamingKeepsTheHeadingAndTheShownText() {
+        assertEquals(
+            "[[New|x]] ![[New#Day 1]] | [[New#d\\|y]] | [[Old things]]",
+            NoteLinks.renameIn("[[Old|x]] ![[old#Day 1]] | [[Old#d\\|y]] | [[Old things]]", "Old", "New"),
+        )
+        // A title that cannot be written in a link leaves the links with the old one.
+        assertNull(NoteLinks.renameIn("[[Old]]", "Old", "a|b"))
+    }
+
+    @Test
+    fun completingBeforeShownTextOrAHeadingKeepsThem() {
+        for (rest in listOf("|shown]]", "#Day 1]]")) {
+            val typed = "[[Pa$rest"
+            val edit = NoteLinks.complete(typed, NoteLinks.queryAt(typed, 4)!!, 4, "Packing")
+
+            assertEquals("[[Packing$rest", typed.replaceRange(edit.start, edit.end, edit.replacement))
         }
     }
 

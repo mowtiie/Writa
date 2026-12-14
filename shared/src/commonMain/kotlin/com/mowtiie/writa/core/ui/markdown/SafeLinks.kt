@@ -28,17 +28,22 @@ object SafeLinks {
 /**
  * Opens a link only when [SafeLinks] allows it, and drops it otherwise. The check runs on the final URI the renderer
  * hands over, after reference links are resolved, so link text can't swap in a different target. A link to another
- * note ([NoteLinks]) never leaves the app: it goes to [onNoteLink] with its title.
+ * note ([NoteLinks]) never leaves the app: it goes to [onNoteLink] with its target. A link to a heading of the same
+ * note (`#slug`, or `[[#Heading]]`) goes to [onAnchor].
  */
 class SafeUriHandler(
     private val delegate: UriHandler,
     private val onBlocked: (String) -> Unit = {},
     private val onNoteLink: ((String) -> Unit)? = null,
+    private val onAnchor: (String) -> Unit = {},
 ) : UriHandler {
     override fun openUri(uri: String) {
-        val title = NoteLinks.titleOf(uri)
+        val target = NoteLinks.titleOf(uri)
+        val address = uri.removeSurrounding("<", ">")
         when {
-            title != null -> onNoteLink?.invoke(title)
+            target != null && target.startsWith('#') -> onAnchor(target.drop(1))
+            target != null -> onNoteLink?.invoke(target)
+            address.startsWith('#') -> onAnchor(HeadingAnchors.decoded(address.drop(1)))
             SafeLinks.isAllowed(uri) -> delegate.openUri(uri)
             else -> onBlocked(uri)
         }

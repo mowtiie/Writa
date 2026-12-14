@@ -108,9 +108,8 @@ class EditorViewModel(
                             emptyList()
                         } else {
                             others
-                                .filter { note ->
-                                    NoteLinks.titles(note.content.orEmpty()).any { it.equals(title, ignoreCase = true) }
-                                }.map { Backlink(it.id, it.title.trim()) }
+                                .filter { NoteLinks.linksTo(it.content.orEmpty(), title) }
+                                .map { Backlink(it.id, it.title.trim()) }
                         }
                     _state.update {
                         it.copy(
@@ -133,6 +132,8 @@ class EditorViewModel(
             return
         }
         val stored = note.toDraft()
+        // Once: restored after the app was closed, the note is where the user left it.
+        val heading = savedState.remove<String>(EditorRoute.HEADING_KEY)
         _state.update {
             val draft = if (hasDraft) it.draft else stored
             it.copy(
@@ -145,10 +146,16 @@ class EditorViewModel(
                 // was closed comes back as it was.
                 mode =
                     when {
+                        // A heading is shown in the preview.
+                        heading != null -> EditorMode.Preview
+
                         savedState.contains(KEY_MODE) -> it.mode
+
                         draft.content.isBlank() -> EditorMode.Write
+
                         else -> EditorMode.Preview
                     },
+                jumpTo = heading,
             )
         }
     }
@@ -239,16 +246,34 @@ class EditorViewModel(
 
     fun onMessageShown() = _state.update { it.copy(message = null) }
 
-    /** A `[[Title]]` link in the formatted note: opens the note it means, or asks to create one when none is. */
-    fun onNoteLink(title: String) {
+    /**
+     * A link in the formatted note to [target], a title or `Title#Heading`: opens the note it means, or asks to create
+     * one when none is.
+     */
+    fun onNoteLink(target: String) {
         viewModelScope.launch {
+            // A title may have a # of its own, so the whole of it is tried first.
+            val whole = repository.findByTitle(target)
+            val hash = target.indexOf('#')
+            if (whole != null || hash <= 0) {
+                when {
+                    whole == null -> _state.update { it.copy(missingLink = target.trim()) }
+                    whole.id != noteId -> _events.send(EditorEvent.OpenNote(whole.id))
+                }
+                return@launch
+            }
+            val title = target.substring(0, hash).trim()
+            val heading = target.substring(hash + 1).trim().ifEmpty { null }
             val note = repository.findByTitle(title)
             when {
-                note == null -> _state.update { it.copy(missingLink = title.trim()) }
-                note.id != noteId -> _events.send(EditorEvent.OpenNote(note.id))
+                note == null -> _state.update { it.copy(missingLink = title) }
+                note.id != noteId -> _events.send(EditorEvent.OpenNote(note.id, heading))
+                else -> _state.update { it.copy(jumpTo = heading) }
             }
         }
     }
+
+    fun onJumped() = _state.update { it.copy(jumpTo = null) }
 
     /** Creates the note the followed link names, empty but for its title, and opens it. */
     fun onCreateLinkedNote() {

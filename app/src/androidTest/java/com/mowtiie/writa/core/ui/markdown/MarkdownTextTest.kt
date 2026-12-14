@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.R
@@ -179,6 +180,19 @@ class MarkdownTextTest {
         rule.onNodeWithText("Header row").assertExists()
         rule.onNodeWithTag("preview").performScrollToNode(hasText("Paragraph 2000"))
         rule.onNodeWithText("Paragraph 2000").assertExists()
+    }
+
+    @Test
+    fun aLinkToAHeadingScrollsThePreviewToIt() {
+        val filler = (1..60).joinToString("\n\n") { "Paragraph $it" }
+        preview("[Down](#the-end-2) and [[#The end: 2]]\n\n$filler\n\n## The end: 2\n\nLast words")
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Down", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Last words").assertDoesNotExist()
+
+        rule.onNodeWithText("Down", substring = true).performFirstLinkClick()
+
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Last words")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("The end: 2").assertExists()
     }
 
     @Test

@@ -6,7 +6,7 @@ import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 
 /**
- * Links between notes, written `[[Title]]`. The renderer knows no such syntax, so before a note is formatted each one
+ * Links between notes, written `[[Title]]`, `[[Title|shown text]]`, `[[Title#Heading]]` or `![[Title]]`. The renderer knows no such syntax, so before a note is formatted each one
  * becomes a reference link of the same length (`​[Title]​`, with a zero-width space for each bracket that goes) and
  * the link targets are added at the end, where they show nothing. Every offset in the text stays where it was, so a
  * ticked checkbox still changes the right character. Links inside code stay as typed.
@@ -14,35 +14,92 @@ import org.intellij.markdown.ast.ASTNode
 object NoteLinks {
     const val SCHEME = "writa-note:"
 
-    /** A title: no brackets, pipes or line breaks, so it reads back as one reference label. */
-    private val link = Regex("\\[\\[([^\\[\\]|\\n]*[^\\[\\]|\\n\\s][^\\[\\]|\\n]*)]]")
-    private const val HIDDEN = '​'
+    /** `[[inside]]`, or the embed `![[inside]]`, which shows as a link too: nothing is embedded. */
+    private val link = Regex("(!?)\\[\\[([^\\[\\]\\n]+)]]")
+    private const val HIDDEN = '\u200B'
 
-    /** The titles linked to in [content], in order, each once (ignoring case), code left out. */
-    fun titles(content: String): List<String> =
-        matches(content).map { it.groupValues[1].trim() }.distinctBy { it.lowercase() }
+    /** Embeds of these are attachments, not notes, and stay as written. */
+    private val media = Regex("""(?i).*\.(png|jpe?g|gif|webp|svg|bmp|pdf|mp3|mp4|wav|m4a)""")
 
-    /** [content] ready to format: each `[[Title]]` a link to [SCHEME] plus the title, the rest unchanged. */
+    private class Link(
+        val range: IntRange,
+        val embed: Boolean,
+        /** What it points at: a title, with `#Heading` if it names one. */
+        val target: String,
+        /** What it shows instead of the target. */
+        val shown: String?,
+        /** The `|shown` part as written, the `\` a table needs included; empty without one. */
+        val suffix: String,
+    )
+
+    private fun read(match: MatchResult): Link? {
+        val embed = match.groupValues[1].isNotEmpty()
+        val inside = match.groupValues[2]
+        val pipe = inside.indexOf('|')
+        // In a table the pipe is written `\|`.
+        val written = if (pipe < 0) inside else inside.substring(0, pipe).removeSuffix("\\")
+        val target = written.trim()
+        if (target.isEmpty() || (embed && media.matches(target))) return null
+        return Link(
+            range = match.range,
+            embed = embed,
+            target = target,
+            shown = if (pipe < 0) null else inside.substring(pipe + 1).trim().ifEmpty { null },
+            suffix = inside.substring(written.length),
+        )
+    }
+
+    /** The targets linked to in [content], in order, each once (ignoring case), code left out. */
+    fun titles(content: String): List<String> = links(content).map { it.target }.distinctBy { it.lowercase() }
+
+    /** Whether [content] links to the note called [title], or to a heading in it. */
+    fun linksTo(
+        content: String,
+        title: String,
+    ): Boolean = links(content).any { retargeted(it.target, title, title) != null }
+
+    /** [target] with the title [from] in it replaced by [to], or null if it points somewhere else. */
+    private fun retargeted(
+        target: String,
+        from: String,
+        to: String,
+    ): String? {
+        val key = from.trim()
+        if (target.equals(key, ignoreCase = true)) return to
+        val hash = target.indexOf('#')
+        if (hash < 0 || !target.substring(0, hash).trim().equals(key, ignoreCase = true)) return null
+        return to + target.substring(hash)
+    }
+
+    /** [content] ready to format: each link a link to [SCHEME] plus its target, every other offset unchanged. */
     fun prepare(content: String): String {
         if (!content.contains("[[")) return content
-        val found = matches(content)
+        val found = links(content)
         if (found.isEmpty()) return content
         val text = StringBuilder(content)
-        for (match in found) {
-            val start = match.range.first
-            val end = match.range.last
-            text.setCharAt(start, HIDDEN)
-            text.setCharAt(end, HIDDEN)
+        for (link in found) {
+            val start = link.range.first
+            val length = link.range.last - start + 1
+            if (link.shown == null) {
+                if (link.embed) text.setCharAt(start, HIDDEN)
+                text.setCharAt(if (link.embed) start + 1 else start, HIDDEN)
+                text.setCharAt(link.range.last, HIDDEN)
+            } else {
+                // A full reference link, filled up to the length of what it replaces.
+                val reference = "[${link.shown}][${link.target}]"
+                val padding = HIDDEN.toString().repeat(length - reference.length)
+                text.setRange(start, start + length, padding + reference)
+            }
         }
         text.append("\n\n")
         // No angle brackets round the target: the renderer would keep them, and an encoded title has no spaces.
-        for (title in found.map { it.groupValues[1].trim() }.distinctBy { it.lowercase() }) {
+        for (target in found.map { it.target }.distinctBy { it.lowercase() }) {
             text
                 .append('[')
-                .append(title)
+                .append(target)
                 .append("]: ")
                 .append(SCHEME)
-                .append(encode(title))
+                .append(encode(target))
                 .append('\n')
         }
         return text.toString()
@@ -94,7 +151,8 @@ object NoteLinks {
 
     /**
      * The edit that finishes [query] in [text] as a link to [title]: from its `[[` to the [cursor] (and a `]]` right
-     * after it, if one was typed already), with the cursor after the link.
+     * after it, if one was typed already), with the cursor after the link. Before a `|` or `#` only the title is
+     * written, and what follows stays.
      */
     fun complete(
         text: CharSequence,
@@ -102,38 +160,54 @@ object NoteLinks {
         cursor: Int,
         title: String,
     ): TextEdit {
+        if (cursor < text.length && (text[cursor] == '|' || text[cursor] == '#')) {
+            val start = "[[${title.trim()}"
+            return TextEdit(query.start, cursor, start, query.start + start.length)
+        }
         val end = if (text.startsWith("]]", cursor)) cursor + 2 else cursor
         val link = "[[${title.trim()}]]"
         return TextEdit(query.start, end, link, query.start + link.length)
     }
 
     /**
-     * [content] with its links to [from] (`[[From]]`, whatever the case or spaces inside) pointing at [to] instead,
-     * links in code left as typed; null when it has none.
+     * [content] with its links to [from] (whatever the case or spaces inside) pointing at [to] instead, keeping the
+     * heading or shown text they have; links in code are left as typed. Null when nothing changes.
      */
     fun renameIn(
         content: String,
         from: String,
         to: String,
     ): String? {
-        val key = from.trim().lowercase()
-        val found = matches(content).filter { it.groupValues[1].trim().lowercase() == key }
-        if (found.isEmpty()) return null
+        // A title with these in it cannot be linked to, so the links keep the old one.
+        if (to.any { it in "[]|" }) return null
+        val changes =
+            links(content).mapNotNull { link ->
+                val target = retargeted(link.target, from, to.trim()) ?: return@mapNotNull null
+                link.range to "${if (link.embed) "!" else ""}[[$target${link.suffix}]]"
+            }
+        if (changes.isEmpty()) return null
         val text = StringBuilder(content)
-        for (match in found.asReversed()) text.replace(match.range.first, match.range.last + 1, "[[${to.trim()}]]")
+        for ((range, replacement) in changes.asReversed()) text.setRange(range.first, range.last + 1, replacement)
         return text.toString()
     }
 
     private const val MAX_QUERY = 100
     private const val SUGGESTIONS = 6
 
-    /** [text] with each `[[Title]]` shown as its title, for places that show a note unformatted (note cards). */
-    fun plain(text: String): String = if (text.contains("[[")) link.replace(text) { it.groupValues[1].trim() } else text
+    /** [text] with each link as what it shows, for places that show a note unformatted (note cards). */
+    fun plain(text: String): String {
+        if (!text.contains("[[")) return text
+        return link.replace(text) { match -> read(match)?.let { it.shown ?: it.target } ?: match.value }
+    }
 
-    private fun matches(content: String): List<MatchResult> {
+    private fun links(content: String): List<Link> {
         if (!content.contains("[[")) return emptyList()
         val code = codeRanges(content)
-        return link.findAll(content).filter { match -> code.none { match.range.first in it } }.toList()
+        return link
+            .findAll(content)
+            .filter { match -> code.none { match.range.first in it } }
+            .mapNotNull(::read)
+            .toList()
     }
 
     /** Where code is (spans, fenced and indented blocks): links there are code, not links. */

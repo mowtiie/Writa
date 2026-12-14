@@ -55,7 +55,7 @@ class MarkdownImportTest {
         assertEquals("2025-03-04T18:20:11Z", router.updatedAt)
         assertTrue(router.content!!.startsWith("## Contents\n"))
         // A link to another exported file points at its note; a heading link is left for the renderer.
-        assertTrue("See [[Weekly plan: home]]." in router.content!!)
+        assertTrue("See [[Weekly plan: home|the shopping list]]." in router.content!!)
         assertTrue("[Step 1](#step-1)" in router.content!!)
         val long =
             result.note(
@@ -121,7 +121,7 @@ class MarkdownImportTest {
         assertEquals(emptyList<String>(), trip.tags)
         assertEquals(listOf("Trip planning"), packing.tags)
         assertTrue("See the [[Packing list]]." in trip.content!!)
-        assertTrue("- [[Trip planning]]" in packing.content!!)
+        assertTrue("- [[Trip planning|Back]]" in packing.content!!)
         assertTrue("Missing%20page%2000000000000000000000000000000000.md)" in packing.content!!)
     }
 
@@ -226,7 +226,7 @@ class MarkdownImportTest {
                 .notes
                 .single { it.title == "a" }
 
-        assertEquals("[[Bee]] [[Bee#Part]] [[Bee|bee]] | [[Bee\\|x]] | [[b c]] [[other]]", note.content)
+        assertEquals("[[Bee]] [[Bee#Part]] [[Bee|bee]] | [[Bee\\|x]] | [[b c#part|e]] [[other]]", note.content)
     }
 
     @Test
