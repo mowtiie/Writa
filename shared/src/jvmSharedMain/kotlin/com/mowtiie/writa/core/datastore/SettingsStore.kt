@@ -7,11 +7,14 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.Sort
+import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.tags.TagSort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.security.MessageDigest
 
 class SettingsStore(
     private val dataStore: DataStore<Preferences>,
@@ -29,6 +32,14 @@ class SettingsStore(
     suspend fun setSort(sort: Sort) = write { it[SORT_MODE] = sort.name }
 
     suspend fun setTagSort(sort: TagSort) = write { it[TAG_SORT_MODE] = sort.name }
+
+    suspend fun setTagBranchOpen(
+        tag: String,
+        open: Boolean,
+    ) = write {
+        val branches = it[OPEN_TAG_BRANCHES].orEmpty()
+        it[OPEN_TAG_BRANCHES] = if (open) branches + tagBranch(tag) else branches - tagBranch(tag)
+    }
 
     suspend fun setRenderMarkdown(enabled: Boolean) = write { it[RENDER_MARKDOWN] = enabled }
 
@@ -55,6 +66,7 @@ class SettingsStore(
             railCollapsed = preferences[RAIL_COLLAPSED] ?: defaults.railCollapsed,
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
             keepInTray = preferences[KEEP_IN_TRAY] ?: defaults.keepInTray,
+            openTagBranches = preferences[OPEN_TAG_BRANCHES] ?: defaults.openTagBranches,
         )
     }
 
@@ -69,5 +81,16 @@ class SettingsStore(
         val RAIL_COLLAPSED = booleanPreferencesKey("rail_collapsed")
         val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")
         val KEEP_IN_TRAY = booleanPreferencesKey("keep_in_tray")
+        val OPEN_TAG_BRANCHES = stringSetPreferencesKey("open_tag_branches")
     }
 }
+
+/**
+ * What the settings remember a tag by. Tag names are encrypted in the database and the settings file is not, so
+ * only a hash of the name goes there.
+ */
+fun tagBranch(tag: String): String =
+    MessageDigest
+        .getInstance("SHA-256")
+        .digest(Tags.key(tag).toByteArray())
+        .joinToString("") { "%02x".format(it) }

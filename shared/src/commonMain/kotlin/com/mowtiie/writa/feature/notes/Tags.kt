@@ -4,6 +4,9 @@ object Tags {
     /** The longest one level of a tag can be; see [TagPath]. */
     const val MAX_TAG_LENGTH = 30
 
+    /** Whether [typed] can go in a tag name field: no level of it is too long. */
+    fun fits(typed: String): Boolean = !TagPath.isShortened(typed)
+
     fun clean(raw: String?): String = if (raw == null) "" else TagPath.tidy(raw)
 
     fun key(tag: String): String = tag.lowercase()
@@ -32,11 +35,14 @@ object Tags {
         b: List<String>,
     ): Boolean = a.size == b.size && a.map(::key).toSet() == b.map(::key).toSet()
 
-    /** Whether a note with [noteTags] belongs in the view of the tag with [selectedKey]; null is every note. */
+    /**
+     * Whether a note with [noteTags] belongs in the view of the tag with [selectedKey], which takes in the tags
+     * under it; null is every note.
+     */
     fun matches(
         noteTags: List<String>,
         selectedKey: String?,
-    ): Boolean = selectedKey == null || noteTags.any { key(it) == selectedKey }
+    ): Boolean = selectedKey == null || noteTags.any { TagPath.isUnder(it, selectedKey) }
 
     /** Whether a note with [noteTags] passes a filter of [keys]: all of them, or any ([all] false); none passes all. */
     fun matchesFilter(
@@ -45,8 +51,7 @@ object Tags {
         all: Boolean,
     ): Boolean {
         if (keys.isEmpty()) return true
-        val own = noteTags.mapTo(HashSet(), ::key)
-        return if (all) own.containsAll(keys) else keys.any { it in own }
+        return if (all) keys.all { matches(noteTags, it) } else keys.any { matches(noteTags, it) }
     }
 
     fun usage(tagsPerNote: Iterable<List<String>>): Map<String, Int> {

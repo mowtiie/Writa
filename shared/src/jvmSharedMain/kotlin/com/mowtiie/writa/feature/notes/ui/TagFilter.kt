@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notes.ui
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,9 +57,18 @@ class TagFilter(
         choice: TagChoice,
     ): TagFilterState {
         val used = Tags.usage(notes.map { it.tags }).map { (name, count) -> TagCount(name, count) }
-        // A picked tag whose notes have all gone (or left this list) stays, so it can be unpicked.
-        val gone = choice.selected.filter { key -> used.none { Tags.key(it.name) == key } }.map { TagCount(it, 0) }
-        return TagFilterState(used + gone, choice.selected, choice.matchAll)
+        // A picked tag that is on no note itself stays, so it can be unpicked: a level above some tags, or one
+        // whose notes have all gone (or left this list).
+        val others =
+            choice.selected
+                .filter { key -> used.none { Tags.key(it.name) == key } }
+                .map { key ->
+                    val below = used.firstOrNull { TagPath.isUnder(it.name, key) }
+                    val name =
+                        below?.let { TagPath.parts(it.name).take(TagPath.parts(key).size).joinToString("/") } ?: key
+                    TagCount(name, notes.count { Tags.matches(it.tags, key) })
+                }
+        return TagFilterState(used + others, choice.selected, choice.matchAll)
     }
 
     /** Only [key] picked (the Tags page's "Show in Notes"). */

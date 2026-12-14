@@ -1,6 +1,9 @@
 package com.mowtiie.writa.feature.tags
 
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.TagNode
+import com.mowtiie.writa.feature.notes.TagPath
+import com.mowtiie.writa.feature.notes.TagTree
 import com.mowtiie.writa.feature.notes.Tags
 
 /** A tag on the Tags screen, with how many notes have it in the list, in the archive and in the trash. */
@@ -12,33 +15,43 @@ data class TagSummary(
 ) {
     val total: Int get() = inNotes + archived + trashed
 
+    /** This level's own part of [name], the full path. */
+    val part: String get() = TagPath.name(name)
+
+    val depth: Int get() = TagPath.depth(name)
+
     companion object {
         /**
-         * Every tag on any of the notes, most used first and then by name. A tag spelled differently on different
-         * notes is one tag, named as in the list first, then the archive, then the trash.
+         * Every tag on any of the notes, and every level above one, most used first and then by name. Each counts
+         * the notes under it. A tag spelled differently on different notes is one tag, named as in the list first,
+         * then the archive, then the trash.
          */
         fun of(
             active: List<Note>,
             archived: List<Note>,
             trashed: List<Note>,
         ): List<TagSummary> {
-            val counts = listOf(active, archived, trashed).map { notes -> Tags.usage(notes.map { it.tags }) }
-            val names = LinkedHashMap<String, String>()
-            for (usage in counts) for (name in usage.keys) names.getOrPut(Tags.key(name)) { name }
-
-            fun countIn(
-                usage: Map<String, Int>,
-                key: String,
-            ) = usage.entries.firstOrNull { Tags.key(it.key) == key }?.value ?: 0
-            return names
-                .map { (key, name) ->
-                    TagSummary(name, countIn(counts[0], key), countIn(counts[1], key), countIn(counts[2], key))
-                }.sortedWith(
-                    compareByDescending<TagSummary> { it.total }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
-                )
+            fun flatten(nodes: List<TagNode>): List<TagSummary> =
+                nodes.flatMap { node ->
+                    val inTrash = node.under.count { it.isTrashed }
+                    val inArchive = node.under.count { it.archived && !it.isTrashed }
+                    val summary =
+                        TagSummary(node.path, node.under.size - inArchive - inTrash, inArchive, inTrash)
+                    listOf(summary) + flatten(node.children)
+                }
+            return flatten(TagTree.of(active + archived + trashed)).sortedWith(comparator(TagSort.MOST_USED))
         }
     }
 }
+
+/** A row of the Tags screen's tree. */
+data class TagEntry(
+    val tag: TagSummary,
+    val hasChildren: Boolean = false,
+    val isOpen: Boolean = false,
+    /** False while searching, which keeps every branch with a match open. */
+    val canToggle: Boolean = hasChildren,
+)
 
 /** The orders the Tags screen offers. Most used first is the default. */
 enum class TagSort {
@@ -57,19 +70,46 @@ sealed interface TagsEmpty {
     ) : TagsEmpty
 }
 
-/** The tags to show: those matching [search] (anywhere in the name, ignoring case and a leading `#`), in [sort] order. */
-fun List<TagSummary>.shown(
+/**
+ * The tree as rows: the top-level tags in [sort] order, each followed by its children when [isOpen] says so.
+ * [search] (anywhere in the path, ignoring case and a leading `#`) keeps the matches and the levels above them,
+ * all open.
+ */
+fun List<TagSummary>.rows(
     search: String,
     sort: TagSort,
-): List<TagSummary> {
+    isOpen: (tag: String) -> Boolean,
+): List<TagEntry> {
     val needle = search.trim().removePrefix("#").trim()
-    val matching = if (needle.isEmpty()) this else filter { it.name.contains(needle, ignoreCase = true) }
-    val byName = compareBy(String.CASE_INSENSITIVE_ORDER, TagSummary::name)
+    val kept =
+        if (needle.isEmpty()) {
+            this
+        } else {
+            val found = filter { it.name.contains(needle, ignoreCase = true) }
+            val wanted = found.flatMapTo(HashSet()) { TagPath.ancestors(it.name) + it.name }.mapTo(HashSet(), Tags::key)
+            filter { Tags.key(it.name) in wanted }
+        }
+    val children = kept.groupBy { tag -> TagPath.parent(tag.name)?.let(Tags::key) }
+    val order = comparator(sort)
+
+    fun under(parent: String?): List<TagEntry> =
+        children[parent].orEmpty().sortedWith(order).flatMap { tag ->
+            val key = Tags.key(tag.name)
+            val hasChildren = key in children
+            val open = hasChildren && (needle.isNotEmpty() || isOpen(tag.name))
+            val entry = TagEntry(tag, hasChildren, open, canToggle = hasChildren && needle.isEmpty())
+            listOf(entry) + if (open) under(key) else emptyList()
+        }
+    return under(null)
+}
+
+private fun comparator(sort: TagSort): Comparator<TagSummary> {
+    val byName = compareBy(String.CASE_INSENSITIVE_ORDER, TagSummary::part)
     return when (sort) {
-        TagSort.MOST_USED -> matching.sortedWith(compareByDescending<TagSummary> { it.total }.then(byName))
-        TagSort.LEAST_USED -> matching.sortedWith(compareBy<TagSummary> { it.total }.then(byName))
-        TagSort.NAME_AZ -> matching.sortedWith(byName)
-        TagSort.NAME_ZA -> matching.sortedWith(byName.reversed())
+        TagSort.MOST_USED -> compareByDescending<TagSummary> { it.total }.then(byName)
+        TagSort.LEAST_USED -> compareBy<TagSummary> { it.total }.then(byName)
+        TagSort.NAME_AZ -> byName
+        TagSort.NAME_ZA -> byName.reversed()
     }
 }
 

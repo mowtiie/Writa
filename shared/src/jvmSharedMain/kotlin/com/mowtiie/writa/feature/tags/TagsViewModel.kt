@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.datastore.tagBranch
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
+import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,15 +21,18 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
 
-/** The tag picked on the desktop's Tags page, and the notes in the list that have it. */
+/** The tag picked on the desktop's Tags page, and the notes in the list under it. */
 data class TagSelection(
     val tag: String,
     val notes: List<Note>,
+    /** Null once no note anywhere has the tag. */
+    val summary: TagSummary? = null,
+    val hasChildren: Boolean = false,
 )
 
 data class TagsUiState(
-    /** The tags shown: searched and sorted. */
-    val tags: List<TagSummary> = emptyList(),
+    /** The rows shown: the tree's open branches, searched and sorted. */
+    val tags: List<TagEntry> = emptyList(),
     /** False until the notes have been read once, so an empty list is not mistaken for no tags. */
     val isLoaded: Boolean = false,
     /** Every tag, for the rename dialog's merge check: a name can clash with a tag the search hides. */
@@ -62,10 +67,11 @@ class TagsViewModel(
         }
 
     private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
+    private val openBranches = settingsStore.settings.map { it.openTagBranches }.distinctUntilChanged()
 
     val state: StateFlow<TagsUiState> =
-        combine(everyTag, search, searchOpen, sort) { all, search, searchOpen, sort ->
-            val shown = all.shown(search, sort)
+        combine(everyTag, search, searchOpen, sort, openBranches) { all, search, searchOpen, sort, open ->
+            val shown = all.rows(search, sort) { tagBranch(it) in open }
             TagsUiState(
                 tags = shown,
                 isLoaded = true,
@@ -86,13 +92,27 @@ class TagsViewModel(
     private val selected = MutableStateFlow(savedState.get<String>(KEY_SELECTED))
 
     val selection: StateFlow<TagSelection?> =
-        combine(selected, repository.observeActive()) { tag, notes ->
-            tag?.let { TagSelection(it, notes.filter { note -> Tags.contains(note.tags, it) }) }
+        combine(selected, repository.observeActive(), everyTag) { tag, notes, all ->
+            tag?.let {
+                TagSelection(
+                    tag = it,
+                    notes = notes.filter { note -> Tags.matches(note.tags, Tags.key(it)) },
+                    summary = all.firstOrNull { summary -> Tags.key(summary.name) == Tags.key(it) },
+                    hasChildren = all.any { s -> TagPath.parent(s.name)?.let(Tags::key) == Tags.key(it) },
+                )
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun onSelect(tag: String?) {
         savedState[KEY_SELECTED] = tag
         selected.value = tag
+    }
+
+    fun onToggle(
+        tag: String,
+        open: Boolean,
+    ) {
+        viewModelScope.launch { settingsStore.setTagBranchOpen(tag, open) }
     }
 
     fun onSearchOpen() {
@@ -120,7 +140,12 @@ class TagsViewModel(
     suspend fun rename(
         from: String,
         to: String,
-    ): Boolean = written { repository.renameTag(from, to) }
+    ): Boolean =
+        written {
+            repository.renameTag(from, to)
+            // So the tag is in sight under its new name.
+            for (parent in TagPath.ancestors(Tags.clean(to))) settingsStore.setTagBranchOpen(parent, true)
+        }
 
     suspend fun delete(tag: String): Boolean = written { repository.deleteTag(tag) }
 

@@ -54,6 +54,11 @@
     <string name="tags_sort_name_az">Name A–Z</string>
     <string name="tags_sort_name_za">Name Z–A</string>
     <string name="tags_sort_least_used">Least used</string>
+    <string name="tag_expand">Expand</string>
+    <string name="tag_collapse">Collapse</string>
+    <string name="tag_expanded">expanded</string>
+    <string name="tag_collapsed">collapsed</string>
+    <string name="tag_level">level %1$d</string>
     <string name="tag_rename">Rename</string>
     <string name="tag_delete">Delete</string>
     <string name="tag_new">New tag</string>
