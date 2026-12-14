@@ -7,6 +7,7 @@ import com.mowtiie.writa.core.datastore.testPreferences
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
+import com.mowtiie.writa.navigation.PinnedTagsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -245,6 +246,31 @@ class TagsViewModelTest {
             assertTrue(viewModel.rename("work", "job"))
 
             viewModel.awaitTags { list -> list.map { it.name } == listOf("job", "job/projects", "job/projects/writa") }
+        }
+
+    @Test
+    fun aPinGoesWithItsTagThroughRenameAndDelete() =
+        runTest {
+            seed(1, listOf("work/admin"))
+            val viewModel = viewModel()
+            val pins = PinnedTagsViewModel(repository, settings)
+            backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { pins.tags.collect {} }
+            viewModel.awaitTags { it.size == 1 }
+
+            viewModel.onPin("work/admin", true)
+            pins.tags.first { it == listOf("work/admin") }
+            viewModel.state.first { it.pinned == setOf("work/admin") }
+            assertEquals(setOf(tagBranch("work/admin")), settings.settings.first().pinnedTags)
+
+            assertTrue(viewModel.rename("work", "job"))
+            pins.tags.first { it == listOf("job/admin") }
+
+            assertTrue(viewModel.delete("job", keepUnder = true))
+            pins.tags.first { it == listOf("admin") }
+
+            assertTrue(viewModel.delete("admin"))
+            pins.tags.first { it.isEmpty() }
+            assertEquals(emptySet<String>(), settings.settings.first().pinnedTags)
         }
 
     @Test

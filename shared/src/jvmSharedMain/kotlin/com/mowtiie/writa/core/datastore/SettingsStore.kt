@@ -41,6 +41,14 @@ class SettingsStore(
         it[OPEN_TAG_BRANCHES] = if (open) branches + tagBranch(tag) else branches - tagBranch(tag)
     }
 
+    suspend fun setTagPinned(
+        tag: String,
+        pinned: Boolean,
+    ) = write {
+        val tags = it[PINNED_TAGS].orEmpty()
+        it[PINNED_TAGS] = if (pinned) tags + tagBranch(tag) else tags - tagBranch(tag)
+    }
+
     suspend fun setRenderMarkdown(enabled: Boolean) = write { it[RENDER_MARKDOWN] = enabled }
 
     suspend fun setRailCollapsed(collapsed: Boolean) = write { it[RAIL_COLLAPSED] = collapsed }
@@ -67,6 +75,7 @@ class SettingsStore(
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
             keepInTray = preferences[KEEP_IN_TRAY] ?: defaults.keepInTray,
             openTagBranches = preferences[OPEN_TAG_BRANCHES] ?: defaults.openTagBranches,
+            pinnedTags = preferences[PINNED_TAGS] ?: defaults.pinnedTags,
         )
     }
 
@@ -82,6 +91,7 @@ class SettingsStore(
         val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")
         val KEEP_IN_TRAY = booleanPreferencesKey("keep_in_tray")
         val OPEN_TAG_BRANCHES = stringSetPreferencesKey("open_tag_branches")
+        val PINNED_TAGS = stringSetPreferencesKey("pinned_tags")
     }
 }
 

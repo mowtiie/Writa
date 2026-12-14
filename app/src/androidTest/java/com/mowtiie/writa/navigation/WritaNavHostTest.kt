@@ -55,6 +55,8 @@ import com.mowtiie.writa.shared.generated.resources.drawer_tags
 import com.mowtiie.writa.shared.generated.resources.drawer_trash
 import com.mowtiie.writa.shared.generated.resources.sync_card_local_phone
 import com.mowtiie.writa.shared.generated.resources.sync_card_synced
+import com.mowtiie.writa.shared.generated.resources.tag_pinned_options
+import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import com.mowtiie.writa.text
 import org.jetbrains.compose.resources.StringResource
 import org.junit.Assert.assertEquals
@@ -79,6 +81,8 @@ class WritaNavHostTest {
 
     private var syncStatus by mutableStateOf<SyncStatus?>(SyncStatus.Synced(null))
     private var syncs = 0
+    private var pinned by mutableStateOf(emptyList<String>())
+    private val unpinned = mutableListOf<String>()
 
     private fun show(initial: AuthState?) {
         authState = initial
@@ -91,6 +95,7 @@ class WritaNavHostTest {
         WritaNavHost(
             authState = authState,
             syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
+            pinnedTags = { PinnedTags(pinned, onUnpin = { unpinned += it }) },
             login = { onBack ->
                 Column {
                     Text("login", Modifier.testTag(LOGIN))
@@ -578,6 +583,7 @@ class WritaNavHostTest {
             inputMode = LocalInputModeManager.current
             WritaNavHost(
                 syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
+                pinnedTags = { PinnedTags(pinned, onUnpin = { unpinned += it }) },
                 authState = AuthState.SignedIn,
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
@@ -606,6 +612,40 @@ class WritaNavHostTest {
     private fun assertShowing(tag: String?) {
         assertOnly(NOTES)
         rule.onNodeWithTag(SHOWING).assertTextEquals("showing:${tag ?: "all"}")
+    }
+
+    @Test
+    fun aPinnedTagInTheDrawerOpensItsNotesAndIsMarkedThere() {
+        pinned = listOf("work/plans")
+        show(AuthState.SignedIn)
+
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText("work/plans").performClick()
+        rule.waitForIdle()
+
+        assertShowing("work/plans")
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText("work/plans").assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_tags)).assertIsNotSelected()
+
+        // Tags goes to the list of tags, which this view did not come from.
+        rule.onNodeWithText(text(Res.string.drawer_tags)).performClick()
+        rule.waitForIdle()
+        assertOnly(TAGS)
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun aPinnedTagCanBeUnpinnedFromTheDrawer() {
+        pinned = listOf("home")
+        show(AuthState.SignedIn)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+
+        rule.onNodeWithContentDescription(text(Res.string.tag_pinned_options, "home")).performClick()
+        rule.onNodeWithText(text(Res.string.tag_unpin)).performClick()
+
+        assertEquals(listOf("home"), unpinned)
     }
 
     @Test
@@ -831,6 +871,7 @@ class WritaNavHostTest {
         rule.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
+                pinnedTags = { PinnedTags(pinned, onUnpin = { unpinned += it }) },
                 authState = AuthState.SignedIn,
                 wide = true,
                 notes = { DrawerButton(it.onOpenDrawer) },

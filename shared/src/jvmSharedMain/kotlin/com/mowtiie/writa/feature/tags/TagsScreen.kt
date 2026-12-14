@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,6 +87,8 @@ import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_new_label
+import com.mowtiie.writa.shared.generated.resources.ic_pin
+import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
@@ -100,7 +103,10 @@ import com.mowtiie.writa.shared.generated.resources.tag_level
 import com.mowtiie.writa.shared.generated.resources.tag_move
 import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_note_count
+import com.mowtiie.writa.shared.generated.resources.tag_pin
+import com.mowtiie.writa.shared.generated.resources.tag_pinned
 import com.mowtiie.writa.shared.generated.resources.tag_rename
+import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import com.mowtiie.writa.shared.generated.resources.tags_archived
 import com.mowtiie.writa.shared.generated.resources.tags_empty
 import com.mowtiie.writa.shared.generated.resources.tags_empty_search
@@ -139,6 +145,7 @@ class TagsActions(
     val onSearchClose: () -> Unit = {},
     val onSortSelected: (TagSort) -> Unit = {},
     val onToggle: (tag: String, open: Boolean) -> Unit = { _, _ -> },
+    val onPin: (tag: String, pinned: Boolean) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -160,6 +167,7 @@ fun TagsDestination(
                 onSearchClose = viewModel::onSearchClose,
                 onSortSelected = viewModel::onSortSelected,
                 onToggle = viewModel::onToggle,
+                onPin = viewModel::onPin,
             )
         }
     // The desktop's: the tags beside the one picked, its notes and its rename in place.
@@ -290,7 +298,13 @@ fun TagsScreen(
                 ) {
                     itemsIndexed(state.tags, key = { _, row -> row.tag.name.lowercase() }) { index, row ->
                         val tag = row.tag
+                        val pinned = Tags.key(tag.name) in state.pinned
                         TagRow(
+                            pinned = pinned,
+                            onPin = {
+                                openTag = null
+                                actions.onPin(tag.name, !pinned)
+                            },
                             row = row,
                             onToggle = { onToggle(tag.name, !row.isOpen) },
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = state.tags.size),
@@ -365,6 +379,8 @@ private fun TagRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     selected: Boolean = false,
+    pinned: Boolean = false,
+    onPin: () -> Unit = {},
     /** A dragged tag would go under this one. */
     dropTarget: Boolean = false,
     modifier: Modifier = Modifier,
@@ -373,6 +389,9 @@ private fun TagRow(
 ) {
     val tag = row.tag
     val move = stringResource(Res.string.tag_move)
+    val pin = stringResource(if (pinned) Res.string.tag_unpin else Res.string.tag_pin)
+    val pinIcon = if (pinned) Res.drawable.ic_pin_outline else Res.drawable.ic_pin
+    val pinnedText = stringResource(Res.string.tag_pinned).takeIf { pinned }
     val rename = stringResource(Res.string.tag_rename)
     val delete = stringResource(Res.string.tag_delete)
     val expand = stringResource(Res.string.tag_expand)
@@ -386,6 +405,7 @@ private fun TagRow(
                 .takeIf { row.hasChildren },
             pluralStringResource(Res.plurals.tag_note_count, tag.total, tag.total),
             where,
+            pinnedText,
         ).joinToString(", ")
 
     val item: @Composable (moved: Boolean, close: () -> Unit) -> Unit = { moved, close ->
@@ -404,7 +424,18 @@ private fun TagRow(
                 }
             },
             supportingContent = where?.let { { Text(it) } },
-            trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (pinned) {
+                        Icon(
+                            painterResource(Res.drawable.ic_pin),
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 8.dp).size(16.dp),
+                        )
+                    }
+                    Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge)
+                }
+            },
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -435,6 +466,7 @@ private fun TagRow(
                                     },
                                 )
                                 if (row.canToggle) action(if (row.isOpen) collapse else expand, onToggle)
+                                action(pin, onPin)
                                 action(rename, onRename)
                                 onMove?.let { action(move, it) }
                                 action(delete, onDelete)
@@ -448,13 +480,18 @@ private fun TagRow(
     Box(modifier.padding(start = tagIndent(tag.name))) {
         RightClickMenu(
             listOfNotNull(
+                RightClickItem(pin, pinIcon, onClick = onPin),
                 RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
                 onMove?.let { RightClickItem(move, Res.drawable.ic_label, onClick = it) },
                 RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
             ),
         ) {
             SwipeToReveal(
-                actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
+                actions =
+                    listOf(
+                        RevealAction(pin, pinIcon, onPin),
+                        RevealAction(rename, Res.drawable.ic_edit, onRename),
+                    ),
                 primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
                 closeRequested = closeRequested,
                 onOpened = onOpened,
