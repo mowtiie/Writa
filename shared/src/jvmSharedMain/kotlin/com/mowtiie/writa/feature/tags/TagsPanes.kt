@@ -47,6 +47,7 @@ import com.mowtiie.writa.core.ui.PaneHint
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.feature.notes.ui.NoteListItem
@@ -59,6 +60,7 @@ import com.mowtiie.writa.shared.generated.resources.tag_delete
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_message
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_move
 import com.mowtiie.writa.shared.generated.resources.tag_note_count
 import com.mowtiie.writa.shared.generated.resources.tag_notes_none
 import com.mowtiie.writa.shared.generated.resources.tag_rename
@@ -86,6 +88,14 @@ internal fun TagsWithDetail(
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    // The tag "Move to…" is asking about, and the move being made: the tag and its new name.
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    var moving by rememberSaveable { mutableStateOf<String?>(null) }
+    var movingTo by rememberSaveable { mutableStateOf("") }
+    val move = { tag: String, parent: String? ->
+        movingTo = TagPath.movedTo(tag, parent)
+        moving = tag
+    }
     // A tag that has gone (deleted, renamed elsewhere) is no longer shown.
     val picked = selection?.takeIf { s -> state.allTags.any { Tags.key(it) == Tags.key(s.tag) } }
     ListDetailPanes(
@@ -106,6 +116,8 @@ internal fun TagsWithDetail(
                     ),
                 selectedTag = picked?.tag,
                 onToggle = onToggle,
+                onMove = move,
+                onAskMove = { asking = it },
                 onRenameInPlace = { tag ->
                     onSelect(tag)
                     editing = true
@@ -121,12 +133,34 @@ internal fun TagsWithDetail(
                     onEditingChange = { editing = it },
                     rename = { to -> actions.rename(picked.tag, to).also { if (it) onSelect(to) } },
                     onDelete = { deleting = true },
+                    onMove =
+                        { asking = picked.tag }.takeIf { destinations(picked.tag, state.allTags).isNotEmpty() },
                     onShowInNotes = { noteId -> navigation.onShowInNotes(picked.tag, noteId) },
                 )
             }
         },
         empty = { PaneHint(stringResource(Res.string.tags_pane_empty)) },
     )
+    asking?.let { tag ->
+        MoveTagDialog(tag, state.allTags, onMove = { move(tag, it) }, onDismiss = { asking = null })
+    }
+    moving?.let { tag ->
+        MoveTag(
+            tag = tag,
+            target = movingTo,
+            existing = state.allTags,
+            rename = { to ->
+                actions.rename(tag, to).also { moved ->
+                    // The tag beside the list follows, when it moved.
+                    val shown = picked?.tag
+                    if (moved && shown != null && TagPath.isUnder(shown, tag)) {
+                        onSelect(TagPath.rename(shown, tag, to))
+                    }
+                }
+            },
+            onDone = { moving = null },
+        )
+    }
     if (deleting && picked != null) {
         DeleteTagDialog(
             tag = picked.tag,
@@ -150,6 +184,8 @@ private fun TagDetail(
     rename: suspend (String) -> Boolean,
     onDelete: () -> Unit,
     onShowInNotes: (noteId: Long?) -> Unit,
+    /** "Move to…"; null when the tag has nowhere to go. */
+    onMove: (() -> Unit)? = null,
 ) {
     val tag = selection.tag
     val summary = selection.summary
@@ -173,6 +209,7 @@ private fun TagDetail(
                         Icon(painterResource(Res.drawable.ic_delete), contentDescription = deleteLabel)
                     }
                     Spacer(Modifier.width(4.dp))
+                    onMove?.let { TextButton(onClick = it) { Text(stringResource(Res.string.tag_move)) } }
                     FilledTonalButton(onClick = { onShowInNotes(null) }) {
                         Text(stringResource(Res.string.tag_show_in_notes))
                     }
