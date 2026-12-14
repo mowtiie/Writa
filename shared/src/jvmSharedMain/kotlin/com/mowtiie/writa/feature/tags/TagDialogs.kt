@@ -71,7 +71,7 @@ internal fun NewTagDialog(
                 Text(stringResource(Res.string.tag_new_message))
                 OutlinedTextField(
                     value = field,
-                    onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
+                    onValueChange = { if (Tags.fits(it.text)) field = it },
                     label = { Text(stringResource(Res.string.tag_rename_label)) },
                     prefix = { Text("#") },
                     supportingText = match?.let { { Text(stringResource(Res.string.tag_new_exists)) } },
@@ -162,7 +162,7 @@ internal fun RenameTagDialog(
             DialogContent {
                 OutlinedTextField(
                     value = field,
-                    onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
+                    onValueChange = { if (Tags.fits(it.text)) field = it },
                     label = { Text(stringResource(Res.string.tag_rename_label)) },
                     prefix = { Text("#") },
                     singleLine = true,

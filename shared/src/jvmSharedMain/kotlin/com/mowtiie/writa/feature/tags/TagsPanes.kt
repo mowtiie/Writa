@@ -82,12 +82,12 @@ internal fun TagsWithDetail(
     navigation: TagsNavigation,
     selection: TagSelection?,
     onSelect: (String?) -> Unit,
+    onToggle: (tag: String, open: Boolean) -> Unit = { _, _ -> },
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     // A tag that has gone (deleted, renamed elsewhere) is no longer shown.
     val picked = selection?.takeIf { s -> state.allTags.any { Tags.key(it) == Tags.key(s.tag) } }
-    val summary = picked?.let { s -> state.tags.firstOrNull { Tags.key(it.name) == Tags.key(s.tag) } }
     ListDetailPanes(
         detailOpen = picked != null,
         list = {
@@ -105,6 +105,7 @@ internal fun TagsWithDetail(
                         onNewTagNote = navigation.onNewTagNote,
                     ),
                 selectedTag = picked?.tag,
+                onToggle = onToggle,
                 onRenameInPlace = { tag ->
                     onSelect(tag)
                     editing = true
@@ -115,7 +116,6 @@ internal fun TagsWithDetail(
             if (picked != null) {
                 TagDetail(
                     selection = picked,
-                    summary = summary,
                     allTags = state.allTags,
                     editing = editing,
                     onEditingChange = { editing = it },
@@ -143,7 +143,6 @@ internal fun TagsWithDetail(
 @Composable
 private fun TagDetail(
     selection: TagSelection,
-    summary: TagSummary?,
     allTags: List<String>,
     editing: Boolean,
     onEditingChange: (Boolean) -> Unit,
@@ -152,6 +151,7 @@ private fun TagDetail(
     onShowInNotes: (noteId: Long?) -> Unit,
 ) {
     val tag = selection.tag
+    val summary = selection.summary
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -163,15 +163,18 @@ private fun TagDetail(
                     RenameInPlace(tag, allTags, rename, onDone = { onEditingChange(false) }, Modifier.weight(1f))
                 } else {
                     TopBarTitle("#$tag", Modifier.weight(1f))
-                    val renameLabel = stringResource(Res.string.tag_rename)
-                    TooltipIconButton(label = renameLabel, onClick = { onEditingChange(true) }) {
-                        Icon(painterResource(Res.drawable.ic_edit), contentDescription = renameLabel)
+                    // A tag with tags under it can't be renamed or deleted yet.
+                    if (!selection.hasChildren) {
+                        val renameLabel = stringResource(Res.string.tag_rename)
+                        TooltipIconButton(label = renameLabel, onClick = { onEditingChange(true) }) {
+                            Icon(painterResource(Res.drawable.ic_edit), contentDescription = renameLabel)
+                        }
+                        val deleteLabel = stringResource(Res.string.tag_delete)
+                        TooltipIconButton(label = deleteLabel, onClick = onDelete) {
+                            Icon(painterResource(Res.drawable.ic_delete), contentDescription = deleteLabel)
+                        }
+                        Spacer(Modifier.width(4.dp))
                     }
-                    val deleteLabel = stringResource(Res.string.tag_delete)
-                    TooltipIconButton(label = deleteLabel, onClick = onDelete) {
-                        Icon(painterResource(Res.drawable.ic_delete), contentDescription = deleteLabel)
-                    }
-                    Spacer(Modifier.width(4.dp))
                     FilledTonalButton(onClick = { onShowInNotes(null) }) {
                         Text(stringResource(Res.string.tag_show_in_notes))
                     }
@@ -250,7 +253,7 @@ private fun RenameInPlace(
     Column(modifier) {
         OutlinedTextField(
             value = field,
-            onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
+            onValueChange = { if (Tags.fits(it.text)) field = it },
             label = { Text(stringResource(Res.string.tag_rename_label)) },
             prefix = { Text("#") },
             singleLine = true,

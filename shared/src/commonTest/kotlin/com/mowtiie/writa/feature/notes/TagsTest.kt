@@ -88,6 +88,22 @@ class TagsTest {
     }
 
     @Test
+    fun aTagTakesInTheTagsUnderIt() {
+        assertTrue(Tags.matches(listOf("Work/Projects"), "work"))
+        assertTrue(Tags.matchesFilter(listOf("work/a", "home"), setOf("work", "home"), all = true))
+        assertFalse(Tags.matches(listOf("homework"), "home"))
+        assertFalse(Tags.matches(listOf("work"), "work/a"))
+    }
+
+    @Test
+    fun aNameFitsWhenNoLevelIsTooLong() {
+        val part = "x".repeat(Tags.MAX_TAG_LENGTH)
+
+        assertTrue(Tags.fits("$part/$part"))
+        assertFalse(Tags.fits("${part}x"))
+    }
+
+    @Test
     fun noTagMatchesEverything() {
         assertTrue(Tags.matches(emptyList(), null))
         assertTrue(Tags.matches(listOf("a"), null))

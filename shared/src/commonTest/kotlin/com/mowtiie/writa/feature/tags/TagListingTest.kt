@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.tags
 
+import com.mowtiie.writa.feature.notes.Note
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,7 +15,87 @@ class TagListingTest {
     private fun names(
         search: String = "",
         sort: TagSort = TagSort.MOST_USED,
-    ) = all.shown(search, sort).map { it.name }
+    ) = all.rows(search, sort) { true }.map { it.tag.name }
+
+    private val nested =
+        TagSummary.of(
+            active =
+                listOf(
+                    note(1, "work/projects/writa", "home"),
+                    note(2, "work/admin"),
+                    note(3, "work"),
+                    note(4, "home"),
+                ),
+            archived = listOf(note(5, "Work/Projects", archived = true)),
+            trashed = emptyList(),
+        )
+
+    private fun note(
+        id: Long,
+        vararg tags: String,
+        archived: Boolean = false,
+    ) = Note(id, "t", null, tags.toList(), false, archived, "c", null, null)
+
+    private fun rows(
+        search: String = "",
+        sort: TagSort = TagSort.MOST_USED,
+        vararg open: String,
+    ) = nested.rows(search, sort) { it in open }
+
+    @Test
+    fun everyLevelCountsTheNotesUnderIt() {
+        assertEquals(
+            listOf(
+                TagSummary("work", 3, 1, 0),
+                TagSummary("home", 2, 0, 0),
+                TagSummary("work/projects", 1, 1, 0),
+                TagSummary("work/admin", 1, 0, 0),
+                TagSummary("work/projects/writa", 1, 0, 0),
+            ),
+            nested,
+        )
+    }
+
+    @Test
+    fun onlyOpenBranchesShowTheirChildrenUnderThem() {
+        assertEquals(listOf("work", "home"), rows().map { it.tag.name })
+        assertEquals(
+            listOf("work", "work/projects", "work/admin", "home"),
+            rows(open = arrayOf("work")).map { it.tag.name },
+        )
+        // A child's own branch stays hidden while its parent is closed.
+        assertEquals(listOf("work", "home"), rows(open = arrayOf("work/projects")).map { it.tag.name })
+    }
+
+    @Test
+    fun childrenAreSortedAmongThemselvesByTheirOwnName() {
+        assertEquals(
+            listOf("home", "work", "work/admin", "work/projects"),
+            rows(sort = TagSort.NAME_AZ, open = arrayOf("work")).map { it.tag.name },
+        )
+    }
+
+    @Test
+    fun aRowSaysWhetherItCanOpen() {
+        val (work, projects) = rows(open = arrayOf("work"))
+
+        assertEquals(TagEntry(work.tag, hasChildren = true, isOpen = true), work)
+        assertEquals(TagEntry(projects.tag, hasChildren = true, isOpen = false), projects)
+        assertEquals(false, rows().last().hasChildren)
+    }
+
+    @Test
+    fun searchOpensTheWayToEveryMatch() {
+        val found = rows(search = "writa")
+
+        assertEquals(listOf("work", "work/projects", "work/projects/writa"), found.map { it.tag.name })
+        assertEquals(listOf(true, true, false), found.map { it.isOpen })
+        assertEquals(listOf(false, false, false), found.map { it.canToggle })
+        assertEquals(
+            listOf("work", "work/projects", "work/projects/writa", "work/admin"),
+            rows(search = "work/").map { it.tag.name },
+        )
+    }
 
     @Test
     fun mostUsedFirstThenByName() {

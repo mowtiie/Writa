@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.tags
 
 import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.datastore.tagBranch
 import com.mowtiie.writa.core.datastore.testPreferences
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
@@ -74,7 +75,7 @@ class TagsViewModelTest {
     }
 
     private suspend fun TagsViewModel.awaitTags(until: (List<TagSummary>) -> Boolean) =
-        state.first { it.isLoaded && until(it.tags) }.tags
+        state.first { state -> state.isLoaded && until(state.tags.map { it.tag }) }.tags.map { it.tag }
 
     private fun seed(
         id: Long,
@@ -169,6 +170,8 @@ class TagsViewModelTest {
 
     private fun names(tags: List<TagSummary>) = tags.map { it.name }
 
+    private fun rowNames(rows: List<TagEntry>) = rows.map { it.tag.name }
+
     @Test
     fun searchNarrowsTheTagsAndAMissNamesTheSearch() =
         runTest {
@@ -187,6 +190,50 @@ class TagsViewModelTest {
         }
 
     @Test
+    fun anOpenBranchIsRememberedWithoutItsNameInTheSettings() =
+        runTest {
+            seed(1, listOf("Work/projects"))
+            val viewModel = viewModel()
+            assertEquals(listOf("Work"), names(viewModel.awaitTags { it.isNotEmpty() }))
+
+            viewModel.onToggle("Work", true)
+            viewModel.awaitTags { it.size == 2 }
+
+            assertEquals(setOf(tagBranch("work")), settings.settings.first().openTagBranches)
+            assertEquals(listOf("Work", "Work/projects"), names(viewModel().awaitTags { it.size == 2 }))
+            viewModel.onToggle("work", false)
+            viewModel.awaitTags { it.size == 1 }
+        }
+
+    @Test
+    fun aParentShowsTheNotesUnderIt() =
+        runTest {
+            seed(1, listOf("work/projects"))
+            seed(2, listOf("work"))
+            seed(3, listOf("homework"))
+            val viewModel = viewModel()
+            backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.selection.collect {} }
+
+            viewModel.onSelect("work")
+
+            val selection = viewModel.selection.first { it?.summary != null && it.notes.size == 2 }!!
+            assertEquals(listOf(1L, 2L), selection.notes.map { it.id }.sorted())
+            assertTrue(selection.hasChildren)
+        }
+
+    @Test
+    fun aRenameOpensTheWayToTheNewName() =
+        runTest {
+            seed(1, listOf("plans"))
+            val viewModel = viewModel()
+            viewModel.awaitTags { it.size == 1 }
+
+            assertTrue(viewModel.rename("plans", "work/plans"))
+
+            viewModel.awaitTags { list -> list.map { it.name } == listOf("work", "work/plans") }
+        }
+
+    @Test
     fun theSortIsASettingKeptForNextTime() =
         runTest {
             seed(1, listOf("b", "a"))
@@ -196,7 +243,7 @@ class TagsViewModelTest {
 
             viewModel.onSortSelected(TagSort.NAME_AZ)
 
-            assertEquals(listOf("a", "b"), names(viewModel.state.first { it.sort == TagSort.NAME_AZ }.tags))
+            assertEquals(listOf("a", "b"), rowNames(viewModel.state.first { it.sort == TagSort.NAME_AZ }.tags))
             assertEquals(TagSort.NAME_AZ, settings.settings.first().tagSort)
         }
 
@@ -214,7 +261,7 @@ class TagsViewModelTest {
             val state = restored.state.first { it.isLoaded }
             assertTrue(state.isSearchOpen)
             assertEquals("wo", state.search)
-            assertEquals(listOf("work"), names(state.tags))
+            assertEquals(listOf("work"), rowNames(state.tags))
 
             restored.onSearchClose()
             val closed = restored.state.first { !it.isSearchOpen }

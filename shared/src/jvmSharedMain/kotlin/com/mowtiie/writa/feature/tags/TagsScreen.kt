@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -79,7 +80,7 @@ import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.noteListItemColors
 import com.mowtiie.writa.feature.notes.ui.openNoteListItemColors
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
+import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_label
@@ -89,8 +90,14 @@ import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
+import com.mowtiie.writa.shared.generated.resources.tag_collapse
+import com.mowtiie.writa.shared.generated.resources.tag_collapsed
 import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_expand
+import com.mowtiie.writa.shared.generated.resources.tag_expanded
+import com.mowtiie.writa.shared.generated.resources.tag_level
 import com.mowtiie.writa.shared.generated.resources.tag_new
+import com.mowtiie.writa.shared.generated.resources.tag_note_count
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tags_archived
 import com.mowtiie.writa.shared.generated.resources.tags_empty
@@ -129,6 +136,7 @@ class TagsActions(
     val onSearchChange: (String) -> Unit = {},
     val onSearchClose: () -> Unit = {},
     val onSortSelected: (TagSort) -> Unit = {},
+    val onToggle: (tag: String, open: Boolean) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -149,21 +157,22 @@ fun TagsDestination(
                 onSearchChange = viewModel::onSearchChange,
                 onSearchClose = viewModel::onSearchClose,
                 onSortSelected = viewModel::onSortSelected,
+                onToggle = viewModel::onToggle,
             )
         }
     // The desktop's: the tags beside the one picked, its notes and its rename in place.
     if (LocalDesktopEditor.current) {
         val selection by viewModel.selection.collectAsStateWithLifecycle()
-        TagsWithDetail(state, actions, navigation, selection, viewModel::onSelect)
+        TagsWithDetail(state, actions, navigation, selection, viewModel::onSelect, viewModel::onToggle)
     } else {
         TagsScreen(state, actions, navigation)
     }
 }
 
 /**
- * Every tag, each with how many notes have it and where those are, to search and sort. Tapping a tag
- * shows its notes; swiping it towards its start reveals Rename and Delete, as swiping a note does, and screen readers
- * get them as the tag's custom actions.
+ * Every tag as a tree, each with how many notes are under it and where those are, to search and sort. Tapping a tag
+ * shows its notes; its chevron opens or closes what is under it. Swiping a tag with nothing under it towards its
+ * start reveals Rename and Delete, as swiping a note does, and screen readers get them as the tag's custom actions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,6 +184,7 @@ fun TagsScreen(
     selectedTag: String? = null,
     /** Renames in place beside the list (the desktop's) instead of in a dialog. */
     onRenameInPlace: ((String) -> Unit)? = null,
+    onToggle: (tag: String, open: Boolean) -> Unit = actions.onToggle,
 ) {
     // At most one tag is swiped open.
     var openTag by remember { mutableStateOf<String?>(null) }
@@ -258,9 +268,11 @@ fun TagsScreen(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(state.tags, key = { _, tag -> tag.name.lowercase() }) { index, tag ->
+                    itemsIndexed(state.tags, key = { _, row -> row.tag.name.lowercase() }) { index, row ->
+                        val tag = row.tag
                         TagRow(
-                            tag = tag,
+                            row = row,
+                            onToggle = { onToggle(tag.name, !row.isOpen) },
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = state.tags.size),
                             closeRequested = openTag != tag.name,
                             onOpened = { openTag = tag.name },
@@ -306,12 +318,14 @@ fun TagsScreen(
 }
 
 /**
- * A tag: its name, the notes that have it ("home, 5 notes" for screen readers), and where they are when some are
- * archived or trashed. Swiped, it narrows to show Rename and Delete; a tap on it then closes it.
+ * A tag in the tree, indented by its level: its own part of the name, the notes under it, and where they are when
+ * some are archived or trashed ("work, level 1, collapsed, 12 notes" for screen readers). A tag with nothing under
+ * it narrows when swiped to show Rename and Delete; a tap on it then closes it.
  */
 @Composable
 private fun TagRow(
-    tag: TagSummary,
+    row: TagEntry,
+    onToggle: () -> Unit,
     shapes: ListItemShapes,
     closeRequested: Boolean,
     onOpened: () -> Unit,
@@ -320,65 +334,115 @@ private fun TagRow(
     onDelete: () -> Unit,
     selected: Boolean = false,
 ) {
+    val tag = row.tag
     val rename = stringResource(Res.string.tag_rename)
     val delete = stringResource(Res.string.tag_delete)
+    val expand = stringResource(Res.string.tag_expand)
+    val collapse = stringResource(Res.string.tag_collapse)
+    // Renaming and deleting a whole branch come later; until then only a tag with nothing under it offers them.
+    val editable = !row.hasChildren
     val where = whereText(tag)
-    val count = pluralStringResource(Res.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
-    val description = if (where == null) count else "$count, $where"
-    val menu =
-        listOf(
-            RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
-            RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
-        )
-    RightClickMenu(menu) {
-        SwipeToReveal(
-            actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
-            primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
-            closeRequested = closeRequested,
-            onOpened = onOpened,
-            inPlace = true,
-        ) { moved, close ->
-            SegmentedListItem(
-                onClick = { if (moved) close() else onOpen() },
-                // While swiped, the tag is rounded all round, as a swiped note is.
-                shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
-                colors = if (selected) openNoteListItemColors() else noteListItemColors(),
-                leadingContent = { Icon(painterResource(Res.drawable.ic_label), contentDescription = null) },
-                supportingContent = where?.let { { Text(it) } },
-                trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        // F2 renames and Delete deletes the focused tag (a hardware keyboard's).
-                        .onKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                            when (event.key) {
-                                Key.F2 -> onRename()
-                                Key.Delete -> onDelete()
-                                else -> return@onKeyEvent false
-                            }
-                            true
-                        }.semantics {
-                            if (selected) this.selected = true
-                            contentDescription = description
-                            customActions =
-                                listOf(
-                                    CustomAccessibilityAction(rename) {
-                                        onRename()
-                                        true
-                                    },
-                                    CustomAccessibilityAction(delete) {
-                                        onDelete()
+    val description =
+        listOfNotNull(
+            tag.part,
+            stringResource(Res.string.tag_level, tag.depth + 1),
+            stringResource(if (row.isOpen) Res.string.tag_expanded else Res.string.tag_collapsed)
+                .takeIf { row.hasChildren },
+            pluralStringResource(Res.plurals.tag_note_count, tag.total, tag.total),
+            where,
+        ).joinToString(", ")
+
+    val item: @Composable (moved: Boolean, close: () -> Unit) -> Unit = { moved, close ->
+        SegmentedListItem(
+            onClick = { if (moved) close() else onOpen() },
+            // While swiped, the tag is rounded all round, as a swiped note is.
+            shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
+            colors = if (selected) openNoteListItemColors() else noteListItemColors(),
+            leadingContent = {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+                    if (row.hasChildren) {
+                        IconButton(onClick = onToggle, enabled = row.canToggle) {
+                            Icon(
+                                painterResource(Res.drawable.ic_chevron_right),
+                                contentDescription = if (row.isOpen) collapse else expand,
+                                modifier = Modifier.rotate(if (row.isOpen) 90f else 0f),
+                            )
+                        }
+                    } else {
+                        Icon(painterResource(Res.drawable.ic_label), contentDescription = null)
+                    }
+                }
+            },
+            supportingContent = where?.let { { Text(it) } },
+            trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    // F2 renames and Delete deletes the focused tag, Right opens it and Left closes it (a
+                    // hardware keyboard's).
+                    .onKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                        when {
+                            event.key == Key.F2 && editable -> onRename()
+                            event.key == Key.Delete && editable -> onDelete()
+                            event.key == Key.DirectionRight && row.canToggle && !row.isOpen -> onToggle()
+                            event.key == Key.DirectionLeft && row.canToggle && row.isOpen -> onToggle()
+                            else -> return@onKeyEvent false
+                        }
+                        true
+                    }.semantics {
+                        if (selected) this.selected = true
+                        contentDescription = description
+                        customActions =
+                            buildList {
+                                fun action(
+                                    label: String,
+                                    run: () -> Unit,
+                                ) = add(
+                                    CustomAccessibilityAction(label) {
+                                        run()
                                         true
                                     },
                                 )
-                        },
+                                if (row.canToggle) action(if (row.isOpen) collapse else expand, onToggle)
+                                if (editable) {
+                                    action(rename, onRename)
+                                    action(delete, onDelete)
+                                }
+                            }
+                    },
+        ) {
+            Text(tag.part, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+
+    Box(Modifier.padding(start = TagIndent * minOf(tag.depth, MAX_INDENTED_LEVELS))) {
+        if (editable) {
+            RightClickMenu(
+                listOf(
+                    RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
+                    RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
+                ),
             ) {
-                Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SwipeToReveal(
+                    actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
+                    primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
+                    closeRequested = closeRequested,
+                    onOpened = onOpened,
+                    inPlace = true,
+                    content = item,
+                )
             }
+        } else {
+            item(false) {}
         }
     }
 }
+
+private val TagIndent = 20.dp
+
+/** Deeper tags are indented no further, so their names keep some room. */
+private const val MAX_INDENTED_LEVELS = 6
 
 /** "2 archived · 1 in the trash", or null when every note with the tag is in the list. */
 @Composable
