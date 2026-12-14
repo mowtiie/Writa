@@ -1,0 +1,70 @@
+package com.mowtiie.writa.feature.notes
+
+/**
+ * A tag is a path of parts joined by [SEPARATOR], such as `work/projects`. Only the note's own tags are stored:
+ * `work` exists because `work/projects` does. Parts are matched ignoring case, like whole tags ([Tags.key]).
+ */
+object TagPath {
+    const val SEPARATOR = '/'
+
+    private val whitespaceRun = Regex("\\s+")
+
+    /**
+     * [raw] as it is written to a note: a leading `#` dropped, spaces around each part trimmed, each part cut to
+     * [Tags.MAX_TAG_LENGTH] and empty parts dropped. The path as a whole has no limit.
+     */
+    fun tidy(raw: String): String =
+        rawParts(raw)
+            .map { it.take(Tags.MAX_TAG_LENGTH).trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(SEPARATOR.toString())
+
+    /** Whether [tidy] has to cut a part of [raw] short. */
+    fun isShortened(raw: String): Boolean = rawParts(raw).any { it.length > Tags.MAX_TAG_LENGTH }
+
+    /** The parts of a tidy tag, top level first. */
+    fun parts(tag: String): List<String> = tag.split(SEPARATOR)
+
+    /** The last part of [tag]: what it is called under its parent. */
+    fun name(tag: String): String = tag.substringAfterLast(SEPARATOR)
+
+    /** How many tags are above [tag]; a top-level tag is at 0. */
+    fun depth(tag: String): Int = tag.count { it == SEPARATOR }
+
+    fun parent(tag: String): String? = if (SEPARATOR in tag) tag.substringBeforeLast(SEPARATOR) else null
+
+    /** The tags above [tag], top level first: `a`, `a/b` for `a/b/c`. */
+    fun ancestors(tag: String): List<String> = generateSequence(parent(tag), ::parent).toList().asReversed()
+
+    /** Whether [tag] is [ancestor] itself or anywhere below it. */
+    fun isUnder(
+        tag: String,
+        ancestor: String,
+    ): Boolean {
+        val key = Tags.key(tag)
+        val wanted = Tags.key(ancestor)
+        return key == wanted || key.startsWith(wanted + SEPARATOR)
+    }
+
+    /** [tag] with its leading [from] replaced by [to], or unchanged when it isn't under [from]. */
+    fun rename(
+        tag: String,
+        from: String,
+        to: String,
+    ): String {
+        if (!isUnder(tag, from)) return tag
+        // By parts, not by length: lowercasing can change how long a string is.
+        return (listOf(to) + parts(tag).drop(parts(from).size)).joinToString(SEPARATOR.toString())
+    }
+
+    /** The parts of [raw] before they are cut: whitespace collapsed, empty ones and the leading `#` gone. */
+    private fun rawParts(raw: String): List<String> {
+        val parts = mutableListOf<String>()
+        for (piece in raw.replace(whitespaceRun, " ").split(SEPARATOR)) {
+            var part = piece.trim()
+            if (parts.isEmpty()) part = part.trimStart { it == '#' || it.isWhitespace() }
+            if (part.isNotEmpty()) parts += part
+        }
+        return parts
+    }
+}
