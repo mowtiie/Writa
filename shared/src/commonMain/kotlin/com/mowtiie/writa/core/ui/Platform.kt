@@ -50,12 +50,16 @@ expect val ResizeHorizontalPointerIcon: PointerIcon
 interface BackupFilePickers {
     fun chooseExportFile(suggestedName: String)
 
+    /** For the zip of Markdown files. */
+    fun chooseMarkdownExportFile(suggestedName: String)
+
     fun chooseImportFile()
 }
 
 @Composable
 expect fun rememberBackupFilePickers(
     onExportFileChosen: (String) -> Unit,
+    onMarkdownExportFileChosen: (String) -> Unit,
     onImportFileChosen: (String) -> Unit,
 ): BackupFilePickers
 

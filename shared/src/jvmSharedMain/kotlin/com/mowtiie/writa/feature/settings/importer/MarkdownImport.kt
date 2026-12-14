@@ -7,6 +7,7 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.noteDate
+import com.mowtiie.writa.feature.settings.backup.MarkdownExport
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.time.Instant
@@ -60,6 +61,8 @@ class MarkdownImport(
         val tags: List<String>,
         val createdAt: String?,
         val updatedAt: String?,
+        val pinned: Boolean,
+        val archived: Boolean,
     )
 
     fun read(
@@ -94,8 +97,8 @@ class MarkdownImport(
                     title = note.title,
                     content = links.rewrite(note.body, note.path).ifBlank { null },
                     tags = note.tags,
-                    pinned = false,
-                    archived = false,
+                    pinned = note.pinned,
+                    archived = note.archived,
                     createdAt = note.createdAt,
                     updatedAt = note.updatedAt,
                 )
@@ -129,7 +132,7 @@ class MarkdownImport(
     ): Parsed? {
         val properties = NoteProperties.of(text)
         var body = properties.body
-        var title = properties.title?.replace(whitespace, " ")
+        var title = properties.title?.replace(lineBreaks, " ")
         if (title == null) {
             val first = body.trimStart('\n').substringBefore('\n')
             val heading =
@@ -146,7 +149,9 @@ class MarkdownImport(
         }
         if (title == null && body.isBlank()) return null
 
-        val written = properties.tags + folderTags(path, options.folderTags) + inlineTags(body, options)
+        // In a Writa export the archive is a folder, which is not a folder of the notes.
+        val foldered = if (properties.archived) path.removePrefix("${MarkdownExport.ARCHIVE}/") else path
+        val written = properties.tags + folderTags(foldered, options.folderTags) + inlineTags(body, options)
         val tags =
             written.map { raw ->
                 if (raw
@@ -170,6 +175,8 @@ class MarkdownImport(
             tags = Tags.normalize(tags),
             createdAt = created ?: updated ?: modified,
             updatedAt = updated ?: modified.takeIf { created == null },
+            pinned = properties.pinned,
+            archived = properties.archived,
         )
     }
 
@@ -230,6 +237,7 @@ class MarkdownImport(
     private companion object {
         val EXTENSIONS = setOf("md", "markdown")
         val whitespace = Regex("\\s+")
+        val lineBreaks = Regex("""\s*\n\s*""")
         val heading = Regex("""^#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$""")
         val openTag = Regex("""(?<!\S)#([\p{L}\p{M}\p{N}_/-]+)""")
         val closedTag = Regex("""(?<!\S)#([^\s#](?:[^#\n]*[^\s#])?)#(?=$|[\s.,;:!?)])""", RegexOption.MULTILINE)

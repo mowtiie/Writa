@@ -107,6 +107,8 @@ import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color_summa
 import com.mowtiie.writa.shared.generated.resources.settings_export
 import com.mowtiie.writa.shared.generated.resources.settings_export_done
 import com.mowtiie.writa.shared.generated.resources.settings_export_failed
+import com.mowtiie.writa.shared.generated.resources.settings_export_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_export_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_export_summary
 import com.mowtiie.writa.shared.generated.resources.settings_exporting
 import com.mowtiie.writa.shared.generated.resources.settings_import
@@ -173,6 +175,7 @@ class SettingsActions(
     val onStartAtLoginChange: (Boolean) -> Unit = {},
     val onRenderMarkdownChange: (Boolean) -> Unit = {},
     val onExport: () -> Unit = {},
+    val onExportMarkdown: () -> Unit = {},
     val onImport: () -> Unit = {},
     val onImportConfirm: () -> Unit = {},
     val onImportDismiss: () -> Unit = {},
@@ -214,12 +217,14 @@ fun SettingsDestination(
     val files =
         rememberBackupFilePickers(
             onExportFileChosen = viewModel::onExportFileChosen,
+            onMarkdownExportFileChosen = viewModel::onMarkdownExportFileChosen,
             onImportFileChosen = viewModel::onImportFileChosen,
         )
     val markdownFiles = rememberMarkdownPickers(viewModel::onMarkdownChosen)
     CollectEvents(viewModel.events) { event ->
         when (event) {
             is SettingsEvent.ChooseExportFile -> files.chooseExportFile(event.fileName)
+            is SettingsEvent.ChooseMarkdownExportFile -> files.chooseMarkdownExportFile(event.fileName)
         }
     }
     // Connecting a server is a sheet over the settings. Once the server is saved, signing in is next.
@@ -247,6 +252,7 @@ fun SettingsDestination(
                 onStartAtLoginChange = viewModel::onStartAtLoginChange,
                 onRenderMarkdownChange = viewModel::onRenderMarkdownChange,
                 onExport = viewModel::onExport,
+                onExportMarkdown = viewModel::onExportMarkdown,
                 onImport = files::chooseImportFile,
                 onImportConfirm = viewModel::onImportConfirm,
                 onImportDismiss = viewModel::onImportDismiss,
@@ -432,6 +438,12 @@ fun SettingsScreen(
                             title = stringResource(Res.string.settings_export),
                             summary = stringResource(Res.string.settings_export_summary),
                             onClick = actions.onExport,
+                            icon = Res.drawable.ic_file_upload,
+                        ),
+                        Preference.Action(
+                            title = stringResource(Res.string.settings_export_markdown),
+                            summary = stringResource(Res.string.settings_export_markdown_summary),
+                            onClick = actions.onExportMarkdown,
                             icon = Res.drawable.ic_file_upload,
                         ),
                     ),

@@ -7,12 +7,13 @@ import kotlin.test.assertEquals
 class BackupFileNameTest {
     @Test
     fun aNameTypedWithoutTheExtensionGetsIt() {
-        assertEquals("C:\\Notes\\writa_backup.json", withJsonExtension("C:\\Notes\\writa_backup"))
+        assertEquals("C:\\Notes\\writa_backup.json", withExtension("C:\\Notes\\writa_backup", ".json"))
+        assertEquals("C:\\Notes\\writa_notes.zip", withExtension("C:\\Notes\\writa_notes", ".zip"))
     }
 
     @Test
     fun aNameWithTheExtensionIsKeptAsItIs() {
-        assertEquals("C:\\Notes\\backup.JSON", withJsonExtension("C:\\Notes\\backup.JSON"))
-        assertEquals("C:\\Notes\\backup.json", withJsonExtension("C:\\Notes\\backup.json"))
+        assertEquals("C:\\Notes\\backup.JSON", withExtension("C:\\Notes\\backup.JSON", ".json"))
+        assertEquals("C:\\Notes\\backup.json", withExtension("C:\\Notes\\backup.json", ".json"))
     }
 }

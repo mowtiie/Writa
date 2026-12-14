@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.ClipEntry
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_export
+import com.mowtiie.writa.shared.generated.resources.backup_dialog_export_markdown
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_import
 import com.mowtiie.writa.shared.generated.resources.markdown_dialog_files
 import com.mowtiie.writa.shared.generated.resources.markdown_dialog_folder
@@ -98,22 +99,33 @@ private fun activeFrame(): Frame? =
         .firstOrNull { it.isActive } as? Frame
 
 /**
- * Windows' own Save and Open dialogs, over the app's window. Export suggests the backup's name and saves it as .json;
+ * Windows' own Save and Open dialogs, over the app's window. Export suggests a name and saves with its extension;
  * import lists JSON files. Cancelling does nothing.
  */
 @Composable
 actual fun rememberBackupFilePickers(
     onExportFileChosen: (String) -> Unit,
+    onMarkdownExportFileChosen: (String) -> Unit,
     onImportFileChosen: (String) -> Unit,
 ): BackupFilePickers {
     val exportTitle = stringResource(Res.string.backup_dialog_export)
+    val markdownTitle = stringResource(Res.string.backup_dialog_export_markdown)
     val importTitle = stringResource(Res.string.backup_dialog_import)
     val onExport by rememberUpdatedState(onExportFileChosen)
+    val onExportZip by rememberUpdatedState(onMarkdownExportFileChosen)
     val onImport by rememberUpdatedState(onImportFileChosen)
-    return remember(exportTitle, importTitle) {
+    return remember(exportTitle, markdownTitle, importTitle) {
         object : BackupFilePickers {
             override fun chooseExportFile(suggestedName: String) {
-                chooseFile(exportTitle, FileDialog.SAVE, suggestedName)?.let { onExport(withJsonExtension(it)) }
+                chooseFile(exportTitle, FileDialog.SAVE, suggestedName)?.let { onExport(withExtension(it, JSON)) }
+            }
+
+            override fun chooseMarkdownExportFile(suggestedName: String) {
+                chooseFile(
+                    markdownTitle,
+                    FileDialog.SAVE,
+                    suggestedName,
+                )?.let { onExportZip(withExtension(it, ".zip")) }
             }
 
             override fun chooseImportFile() {
@@ -142,7 +154,10 @@ private fun chooseFile(
     return File(dialog.directory, name).path
 }
 
-/** [path], ending in .json: Windows' Save dialog keeps a name typed without it as it is. */
-internal fun withJsonExtension(path: String): String = if (path.endsWith(JSON, ignoreCase = true)) path else path + JSON
+/** [path], ending in [extension]: Windows' Save dialog keeps a name typed without it as it is. */
+internal fun withExtension(
+    path: String,
+    extension: String,
+): String = if (path.endsWith(extension, ignoreCase = true)) path else path + extension
 
 private const val JSON = ".json"
