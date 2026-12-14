@@ -405,6 +405,14 @@ class NotesScreenTest {
         rule.onNodeWithText("#a  #b  #c  " + text(Res.string.notes_more_tags, 2)).assertIsDisplayed()
     }
 
+    @Test
+    fun aCardShortensALongPathAndReadsItWhole() {
+        show(stateWith(note(1, tags = listOf("personal-things/projects/writa"))))
+
+        rule.onNodeWithText("#…/projects/writa").assertIsDisplayed()
+        rule.onNode(hasContentDescription("#personal-things/projects/writa", substring = true)).assertIsDisplayed()
+    }
+
     // ---------------------------- the banner ----------------------------
 
     @Test

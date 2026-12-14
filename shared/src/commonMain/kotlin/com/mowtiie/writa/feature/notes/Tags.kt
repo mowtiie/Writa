@@ -44,14 +44,25 @@ object Tags {
         selectedKey: String?,
     ): Boolean = selectedKey == null || noteTags.any { TagPath.isUnder(it, selectedKey) }
 
-    /** Whether a note with [noteTags] passes a filter of [keys]: all of them, or any ([all] false); none passes all. */
+    /**
+     * The picked [keys] that filter: picking a tag under a picked one narrows that one to it, so the one above no
+     * longer counts by itself.
+     */
+    fun narrowed(keys: Set<String>): Set<String> =
+        keys.filterTo(LinkedHashSet()) { key -> keys.none { it != key && TagPath.isUnder(it, key) } }
+
+    /**
+     * Whether a note with [noteTags] passes a filter of [keys], [narrowed]: all of them, or any ([all] false); none
+     * passes all.
+     */
     fun matchesFilter(
         noteTags: List<String>,
         keys: Set<String>,
         all: Boolean,
     ): Boolean {
         if (keys.isEmpty()) return true
-        return if (all) keys.all { matches(noteTags, it) } else keys.any { matches(noteTags, it) }
+        if (all) return keys.all { matches(noteTags, it) }
+        return narrowed(keys).any { matches(noteTags, it) }
     }
 
     /** [tags] with every level above each of them, parents first, each once: `work` is a tag while `work/a` is. */

@@ -36,6 +36,26 @@ object TagPath {
     /** The tags above [tag], top level first: `a`, `a/b` for `a/b/c`. */
     fun ancestors(tag: String): List<String> = generateSequence(parent(tag), ::parent).toList().asReversed()
 
+    /** The longest tag shown in full on a card or a filter chip. */
+    private const val SHOWN_LENGTH = 24
+
+    /**
+     * [tag] as a card or chip shows it: a long path loses levels from the start (`…/projects/writa`), as few as
+     * fit. Its own name is always whole.
+     */
+    fun shortened(tag: String): String {
+        if (tag.length <= SHOWN_LENGTH) return tag
+        val parts = parts(tag)
+        if (parts.size == 1) return tag
+        var kept = parts.last()
+        for (part in parts.subList(1, parts.lastIndex).asReversed()) {
+            val longer = "$part$SEPARATOR$kept"
+            if (longer.length + 2 > SHOWN_LENGTH) break
+            kept = longer
+        }
+        return "…$SEPARATOR$kept"
+    }
+
     /** Whether [tag] is [ancestor] itself or anywhere below it. */
     fun isUnder(
         tag: String,
