@@ -119,6 +119,16 @@ class TagsTest {
     }
 
     @Test
+    fun pickingATagUnderAPickedOneNarrowsIt() {
+        val keys = setOf("work", "work/admin", "home")
+
+        assertEquals(setOf("work/admin", "home"), Tags.narrowed(keys))
+        assertFalse(Tags.matchesFilter(listOf("work/plans"), setOf("work", "work/admin"), all = false))
+        assertTrue(Tags.matchesFilter(listOf("work/admin"), setOf("work", "work/admin"), all = false))
+        assertFalse(Tags.matchesFilter(listOf("work/plans"), setOf("work", "work/admin"), all = true))
+    }
+
+    @Test
     fun noTagMatchesEverything() {
         assertTrue(Tags.matches(emptyList(), null))
         assertTrue(Tags.matches(listOf("a"), null))

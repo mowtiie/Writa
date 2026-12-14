@@ -26,13 +26,30 @@ class SearchableNotes(
     /** Pinned notes first, then the chosen order; ties keep the order the notes came in (newest first). */
     fun apply(query: NoteListQuery): List<Note> {
         val needle = query.search.trim().lowercase()
+        val tagSearch = tagSearched(needle)
         val matching =
             notes.filter { note ->
                 Tags.matches(note.tags, query.tagKey) &&
                     Tags.matchesFilter(note.tags, query.tags, query.matchAll) &&
-                    (needle.isEmpty() || needle in haystacks.getValue(note.id))
+                    (
+                        needle.isEmpty() ||
+                            needle in haystacks.getValue(note.id) ||
+                            (tagSearch != null && note.tags.any(tagSearch))
+                    )
             }
         return sorted(matching, query.sort).sortedByDescending { it.pinned }
+    }
+
+    /**
+     * What `#work` in the search asks of a tag: that it is `work` or under it (`#work/`: only under). Null for a
+     * search that names no tag, such as a heading's `# Title`.
+     */
+    private fun tagSearched(needle: String): ((String) -> Boolean)? {
+        if (!needle.startsWith('#') || needle.getOrNull(1)?.isWhitespace() != false) return null
+        val path = Tags.clean(needle)
+        if (path.isEmpty()) return null
+        val onlyUnder = needle.endsWith(TagPath.SEPARATOR)
+        return { tag -> TagPath.isUnder(tag, path) && !(onlyUnder && Tags.key(tag) == Tags.key(path)) }
     }
 
     private fun sorted(

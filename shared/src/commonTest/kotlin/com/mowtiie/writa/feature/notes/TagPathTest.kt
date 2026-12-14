@@ -35,6 +35,15 @@ class TagPathTest {
     }
 
     @Test
+    fun aLongPathIsShortenedFromTheStart() {
+        assertEquals("work/projects/writa", TagPath.shortened("work/projects/writa"))
+        assertEquals("…/projects/writa", TagPath.shortened("personal-things/projects/writa"))
+        assertEquals("…/writa", TagPath.shortened("work/a-rather-long-middle-level/writa"))
+        assertEquals("x".repeat(30), TagPath.shortened("x".repeat(30)))
+        assertEquals("…/" + "y".repeat(30), TagPath.shortened("a/" + "y".repeat(30)))
+    }
+
+    @Test
     fun aPathHasAParentAndAncestors() {
         assertEquals(listOf("a", "b", "c"), TagPath.parts("a/b/c"))
         assertEquals("c", TagPath.name("a/b/c"))

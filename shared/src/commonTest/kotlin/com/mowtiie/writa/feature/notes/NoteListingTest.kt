@@ -17,6 +17,22 @@ class NoteListingTest {
         query: NoteListQuery = NoteListQuery(),
     ) = SearchableNotes(notes).apply(query).map { it.id }
 
+    @Test
+    fun aHashSearchFindsATagAndWhatIsUnderItAsWellAsTheText() {
+        val notes =
+            listOf(
+                note(1, tags = listOf("Work")),
+                note(2, tags = listOf("work/admin")),
+                note(3, tags = listOf("workshop")),
+                note(4, content = "see #work tomorrow"),
+                note(5, content = "# Work"),
+            )
+
+        assertEquals(listOf(1L, 2L, 4L), ids(notes, NoteListQuery(search = "#work")))
+        assertEquals(listOf(2L), ids(notes, NoteListQuery(search = "#work/")))
+        assertEquals(listOf(5L), ids(notes, NoteListQuery(search = "# work")))
+    }
+
     // The cache hands notes over newest first.
     private val newestFirst = listOf(note(3, "banana"), note(2, "Apple"), note(1, "cherry"))
 

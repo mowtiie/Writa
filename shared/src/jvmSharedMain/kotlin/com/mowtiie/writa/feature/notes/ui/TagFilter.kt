@@ -15,8 +15,8 @@ data class TagCount(
 )
 
 /**
- * A list's tag filter: the tags its notes have (most used first), which are picked (by [Tags.key]), and whether a
- * note needs all of them or any.
+ * A list's tag filter: the chips it offers, which tags are picked (by [Tags.key]), and whether a note needs all of
+ * them or any.
  */
 data class TagFilterState(
     val tags: List<TagCount> = emptyList(),
@@ -51,24 +51,26 @@ class TagFilter(
 
     val choice: Flow<TagChoice> = combine(selected, matchAll, ::TagChoice)
 
-    /** The filter row for [notes] (the whole list, whatever is filtered out), given the [choice]. */
+    /**
+     * The filter row for [notes] (the whole list, whatever is filtered out), given the [choice]: the top-level tags,
+     * and the tags right under each picked one. Each counts the notes under it, most first. The picked ones and
+     * their children come before the rest.
+     */
     fun state(
         notes: List<Note>,
         choice: TagChoice,
     ): TagFilterState {
-        val used = Tags.usage(notes.map { it.tags }).map { (name, count) -> TagCount(name, count) }
-        // A picked tag that is on no note itself stays, so it can be unpicked: a level above some tags, or one
-        // whose notes have all gone (or left this list).
-        val others =
-            choice.selected
-                .filter { key -> used.none { Tags.key(it.name) == key } }
-                .map { key ->
-                    val below = used.firstOrNull { TagPath.isUnder(it.name, key) }
-                    val name =
-                        below?.let { TagPath.parts(it.name).take(TagPath.parts(key).size).joinToString("/") } ?: key
-                    TagCount(name, notes.count { Tags.matches(it.tags, key) })
-                }
-        return TagFilterState(used + others, choice.selected, choice.matchAll)
+        val used = Tags.usage(notes.map { Tags.withAncestors(it.tags) }).map { (name, count) -> TagCount(name, count) }
+        // A picked tag whose notes have all gone (or left this list) stays, so it can be unpicked.
+        val gone = choice.selected.filter { key -> used.none { Tags.key(it.name) == key } }.map { TagCount(it, 0) }
+
+        fun picked(name: String?) = name != null && Tags.key(name) in choice.selected
+
+        val chips =
+            (used + gone).filter { TagPath.depth(it.name) == 0 || picked(it.name) || picked(TagPath.parent(it.name)) }
+        val (near, rest) =
+            chips.partition { chip -> picked(chip.name) || TagPath.ancestors(chip.name).any(::picked) }
+        return TagFilterState(near + rest, choice.selected, choice.matchAll)
     }
 
     /** Only [key] picked (the Tags page's "Show in Notes"). */
@@ -76,7 +78,17 @@ class TagFilter(
 
     val actions =
         TagFilterActions(
-            onToggle = { key -> set(if (key in selected.value) selected.value - key else selected.value + key) },
+            // Unpicking a tag unpicks what was picked under it too.
+            onToggle = { key ->
+                val picked = selected.value
+                val next =
+                    if (key in picked) {
+                        picked.filterNot { TagPath.isUnder(it, key) }.toSet()
+                    } else {
+                        picked + key
+                    }
+                set(next)
+            },
             onMatchAllChange = { all ->
                 savedState[KEY_MATCH_ALL] = all
                 matchAll.value = all

@@ -107,6 +107,7 @@ import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
+import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
@@ -174,8 +175,13 @@ fun NoteListItem(
     val overline: (@Composable () -> Unit)? =
         if (note.tags.isNotEmpty()) {
             {
+                val shortened = note.tags.map(TagPath::shortened)
+                val whole = tagsLine(note.tags)
                 Text(
-                    text = tagsLine(note.tags),
+                    text = tagsLine(shortened),
+                    // Screen readers get the whole paths.
+                    modifier =
+                        if (shortened == note.tags) Modifier else Modifier.semantics { contentDescription = whole },
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
