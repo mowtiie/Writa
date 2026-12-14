@@ -38,6 +38,7 @@ import com.mowtiie.writa.feature.settings.backup.BackupFormat
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.ContentResolverDocuments
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportService
 import com.mowtiie.writa.feature.setup.HttpServerProbe
 import com.mowtiie.writa.feature.setup.ServerProbe
 import com.mowtiie.writa.feature.setup.SetupDefaults
@@ -48,6 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.time.Clock
+import java.time.ZoneId
 
 /**
  * Every object the app shares, built on first use and kept for the life of the process. It is the whole dependency
@@ -137,6 +139,10 @@ class AppContainer(
 
     override val authRepository: AuthRepository by lazy {
         AuthRepository(connectionStore, sessionStore, plainClient, json, ioDispatcher, applicationScope)
+    }
+
+    override val markdownImportService: MarkdownImportService by lazy {
+        MarkdownImportService(noteRepository, documents, ZoneId.systemDefault(), ioDispatcher, defaultDispatcher)
     }
 
     override val backupService: BackupService by lazy {

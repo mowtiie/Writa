@@ -6,12 +6,15 @@ import com.mowtiie.writa.core.assets.AssetReader
 import com.mowtiie.writa.core.database.AppDatabase
 import com.mowtiie.writa.core.database.TransactionRunner
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
+import com.mowtiie.writa.feature.settings.backup.PickedFile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.Files
+import java.time.Instant
 
 /**
  * Where the app keeps its data: `%LOCALAPPDATA%\Mowtiie\Writa` (vendor, then app, as Chrome and Edge lay theirs
@@ -66,4 +69,30 @@ class FileDocuments(
         uri: String,
         block: suspend (InputStream) -> T,
     ): T = withContext(ioDispatcher) { File(uri).inputStream().buffered().use { block(it) } }
+
+    override suspend fun <T> files(
+        uri: String,
+        block: (Sequence<PickedFile>) -> T,
+    ): T =
+        withContext(ioDispatcher) {
+            val picked = File(uri)
+            if (!picked.exists()) throw FileNotFoundException(uri)
+            val found =
+                if (picked.isDirectory) {
+                    picked
+                        .walkTopDown()
+                        // Hidden folders hold settings and deleted notes, which the import passes over anyway.
+                        .onEnter { it == picked || (!it.name.startsWith('.') && !Files.isSymbolicLink(it.toPath())) }
+                        .filter { it.isFile }
+                        .map { pickedFile(it, it.relativeTo(picked).invariantSeparatorsPath) }
+                } else {
+                    sequenceOf(pickedFile(picked, picked.name))
+                }
+            block(found)
+        }
+
+    private fun pickedFile(
+        file: File,
+        path: String,
+    ) = PickedFile(path, file.lastModified().takeIf { it > 0 }?.let(Instant::ofEpochMilli)) { file.inputStream() }
 }

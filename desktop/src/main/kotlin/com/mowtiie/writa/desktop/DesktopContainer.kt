@@ -35,6 +35,7 @@ import com.mowtiie.writa.feature.settings.StartAtLogin
 import com.mowtiie.writa.feature.settings.backup.BackupFormat
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportService
 import com.mowtiie.writa.feature.setup.HttpServerProbe
 import com.mowtiie.writa.feature.setup.ServerProbe
 import com.mowtiie.writa.feature.setup.SetupDefaults
@@ -51,6 +52,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
 import java.time.Clock
+import java.time.ZoneId
 
 /**
  * The desktop app's dependency graph, as Android's `AppContainer`: each shared object built on first use and kept
@@ -155,6 +157,10 @@ class DesktopContainer(
 
     override val authRepository: AuthRepository by lazy {
         AuthRepository(connectionStore, sessionStore, plainClient, json, ioDispatcher, applicationScope)
+    }
+
+    override val markdownImportService: MarkdownImportService by lazy {
+        MarkdownImportService(noteRepository, documents, ZoneId.systemDefault(), ioDispatcher, defaultDispatcher)
     }
 
     override val backupService: BackupService by lazy {

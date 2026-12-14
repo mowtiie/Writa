@@ -10,6 +10,7 @@ import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.settings.StartAtLogin
 import com.mowtiie.writa.feature.settings.backup.BackupService
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportService
 import com.mowtiie.writa.feature.setup.ServerProbe
 import com.mowtiie.writa.feature.setup.SetupDefaults
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,6 +41,7 @@ interface AppDependencies {
     val noteRepository: NoteRepository
     val authRepository: AuthRepository
     val backupService: BackupService
+    val markdownImportService: MarkdownImportService
 
     /** The version the About screen shows. */
     val versionName: String

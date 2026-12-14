@@ -57,9 +57,11 @@ import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.batterySaverAvailable
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
+import com.mowtiie.writa.core.ui.rememberMarkdownPickers
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.about.AboutSection
 import com.mowtiie.writa.feature.notes.RefreshFailure
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportOptions
 import com.mowtiie.writa.feature.setup.SetupDialog
 import com.mowtiie.writa.feature.setup.SetupSheet
 import com.mowtiie.writa.navigation.AuthState
@@ -80,6 +82,10 @@ import com.mowtiie.writa.shared.generated.resources.ic_power
 import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.ic_tray
 import com.mowtiie.writa.shared.generated.resources.ic_visibility_off
+import com.mowtiie.writa.shared.generated.resources.markdown_import_failed
+import com.mowtiie.writa.shared.generated.resources.markdown_import_nothing
+import com.mowtiie.writa.shared.generated.resources.markdown_import_reading
+import com.mowtiie.writa.shared.generated.resources.markdown_import_too_large
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.settings_account_summary
 import com.mowtiie.writa.shared.generated.resources.settings_appearance
@@ -107,6 +113,8 @@ import com.mowtiie.writa.shared.generated.resources.settings_import
 import com.mowtiie.writa.shared.generated.resources.settings_import_done
 import com.mowtiie.writa.shared.generated.resources.settings_import_failed
 import com.mowtiie.writa.shared.generated.resources.settings_import_invalid
+import com.mowtiie.writa.shared.generated.resources.settings_import_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_import_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_message
 import com.mowtiie.writa.shared.generated.resources.settings_import_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_title
@@ -168,6 +176,12 @@ class SettingsActions(
     val onImport: () -> Unit = {},
     val onImportConfirm: () -> Unit = {},
     val onImportDismiss: () -> Unit = {},
+    val onImportMarkdownFiles: () -> Unit = {},
+    val onImportMarkdownFolder: () -> Unit = {},
+    val onMarkdownOptionsChange: (MarkdownImportOptions) -> Unit = {},
+    val onAddDuplicatesChange: (Boolean) -> Unit = {},
+    val onMarkdownConfirm: () -> Unit = {},
+    val onMarkdownDismiss: () -> Unit = {},
     val onChangeServer: () -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onSignOut: () -> Unit = {},
@@ -185,6 +199,7 @@ fun SettingsDestination(
                 app.settingsStore,
                 app.noteRepository,
                 app.backupService,
+                app.markdownImportService,
                 app.documents,
                 app.authRepository,
                 app.connectionStore,
@@ -201,6 +216,7 @@ fun SettingsDestination(
             onExportFileChosen = viewModel::onExportFileChosen,
             onImportFileChosen = viewModel::onImportFileChosen,
         )
+    val markdownFiles = rememberMarkdownPickers(viewModel::onMarkdownChosen)
     CollectEvents(viewModel.events) { event ->
         when (event) {
             is SettingsEvent.ChooseExportFile -> files.chooseExportFile(event.fileName)
@@ -221,7 +237,7 @@ fun SettingsDestination(
         }
     }
     val actions =
-        remember(viewModel, files, navigation) {
+        remember(viewModel, files, markdownFiles, navigation) {
             SettingsActions(
                 onThemeChange = viewModel::onThemeChange,
                 onContrastChange = viewModel::onContrastChange,
@@ -234,6 +250,12 @@ fun SettingsDestination(
                 onImport = files::chooseImportFile,
                 onImportConfirm = viewModel::onImportConfirm,
                 onImportDismiss = viewModel::onImportDismiss,
+                onImportMarkdownFiles = markdownFiles::chooseFiles,
+                onImportMarkdownFolder = markdownFiles::chooseFolder,
+                onMarkdownOptionsChange = viewModel::onMarkdownOptionsChange,
+                onAddDuplicatesChange = viewModel::onAddDuplicatesChange,
+                onMarkdownConfirm = viewModel::onMarkdownConfirm,
+                onMarkdownDismiss = viewModel::onMarkdownDismiss,
                 onChangeServer = viewModel::onChangeServer,
                 onSyncNow = viewModel::onSyncNow,
                 onSignOut = viewModel::onSignOut,
@@ -401,6 +423,12 @@ fun SettingsScreen(
                             icon = Res.drawable.ic_file_download,
                         ),
                         Preference.Action(
+                            title = stringResource(Res.string.settings_import_markdown),
+                            summary = stringResource(Res.string.settings_import_markdown_summary),
+                            onClick = { dialog = SettingsDialog.MarkdownSource },
+                            icon = Res.drawable.ic_file_download,
+                        ),
+                        Preference.Action(
                             title = stringResource(Res.string.settings_export),
                             summary = stringResource(Res.string.settings_export_summary),
                             onClick = actions.onExport,
@@ -444,6 +472,20 @@ fun SettingsScreen(
             )
         }
 
+        SettingsDialog.MarkdownSource -> {
+            MarkdownSourceDialog(
+                onFiles = {
+                    dialog = null
+                    actions.onImportMarkdownFiles()
+                },
+                onFolder = {
+                    dialog = null
+                    actions.onImportMarkdownFolder()
+                },
+                onDismiss = { dialog = null },
+            )
+        }
+
         null -> {
             Unit
         }
@@ -451,10 +493,11 @@ fun SettingsScreen(
     state.importCount?.let { count ->
         ImportDialog(count, onConfirm = actions.onImportConfirm, onDismiss = actions.onImportDismiss)
     }
+    state.markdownImport?.let { MarkdownImportDialog(it, actions) }
     state.busy?.let { ProgressDialog(it) }
 }
 
-private enum class SettingsDialog { SignOut, ChangeServer }
+private enum class SettingsDialog { SignOut, ChangeServer, MarkdownSource }
 
 /**
  * Backing up and syncing, step by step: connect a server, sign in, then the account with its sync status. The notes
@@ -622,7 +665,13 @@ private fun ImportDialog(
 @Composable
 private fun ProgressDialog(busy: Busy) {
     val message =
-        stringResource(if (busy == Busy.Exporting) Res.string.settings_exporting else Res.string.settings_importing)
+        stringResource(
+            when (busy) {
+                Busy.Exporting -> Res.string.settings_exporting
+                Busy.Reading -> Res.string.markdown_import_reading
+                Busy.Importing -> Res.string.settings_importing
+            },
+        )
     AlertDialog(
         onDismissRequest = {},
         confirmButton = {},
@@ -679,6 +728,18 @@ private fun messageText(message: SettingsMessage): String =
 
         SettingsMessage.ImportFailed -> {
             stringResource(Res.string.settings_import_failed)
+        }
+
+        SettingsMessage.NoMarkdownFound -> {
+            stringResource(Res.string.markdown_import_nothing)
+        }
+
+        SettingsMessage.ImportTooLarge -> {
+            stringResource(Res.string.markdown_import_too_large)
+        }
+
+        SettingsMessage.MarkdownReadFailed -> {
+            stringResource(Res.string.markdown_import_failed)
         }
 
         is SettingsMessage.ImportDone -> {

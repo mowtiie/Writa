@@ -25,9 +25,18 @@ import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.feature.notes.RefreshFailure
+import com.mowtiie.writa.feature.notes.cache.NewNote
+import com.mowtiie.writa.feature.settings.importer.MarkdownImportResult
+import com.mowtiie.writa.feature.settings.importer.MarkdownPreview
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.markdown_import_count
+import com.mowtiie.writa.shared.generated.resources.markdown_import_files
+import com.mowtiie.writa.shared.generated.resources.markdown_import_folder
+import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_none
+import com.mowtiie.writa.shared.generated.resources.markdown_import_inline_tags
+import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_other
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.settings_account_summary
 import com.mowtiie.writa.shared.generated.resources.settings_appearance
@@ -45,6 +54,7 @@ import com.mowtiie.writa.shared.generated.resources.settings_export_summary
 import com.mowtiie.writa.shared.generated.resources.settings_exporting
 import com.mowtiie.writa.shared.generated.resources.settings_import
 import com.mowtiie.writa.shared.generated.resources.settings_import_done
+import com.mowtiie.writa.shared.generated.resources.settings_import_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_message
 import com.mowtiie.writa.shared.generated.resources.settings_import_title
 import com.mowtiie.writa.shared.generated.resources.settings_notes
@@ -94,6 +104,10 @@ class SettingsScreenTest {
             onImport = { calls += "import" },
             onImportConfirm = { calls += "importConfirm" },
             onImportDismiss = { calls += "importDismiss" },
+            onImportMarkdownFiles = { calls += "markdownFiles" },
+            onImportMarkdownFolder = { calls += "markdownFolder" },
+            onMarkdownOptionsChange = { calls += "options:${it.folderTags}:${it.inlineTags}" },
+            onMarkdownConfirm = { calls += "markdownConfirm" },
             onChangeServer = { calls += "changeServer" },
             onSyncNow = { calls += "syncNow" },
             onSignOut = { calls += "signOut" },
@@ -256,6 +270,38 @@ class SettingsScreenTest {
         rule.onNodeWithText(text(Res.string.settings_import)).performScrollTo().performClick()
 
         assertEquals(listOf("export", "import"), calls)
+    }
+
+    @Test
+    fun markdownImportAsksForFilesOrAFolder() {
+        show()
+
+        rule.onNodeWithText(text(Res.string.settings_import_markdown_summary)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.markdown_import_files)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_import_markdown_summary)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.markdown_import_folder)).performClick()
+
+        assertEquals(listOf("markdownFiles", "markdownFolder"), calls)
+    }
+
+    @Test
+    fun aMarkdownImportShowsWhatItWillDoAndOffersTheChoices() {
+        val note = NewNote("A", "text", listOf("Work"), pinned = false, archived = false)
+        val result = MarkdownImportResult(listOf(note), emptyList(), emptyList(), emptyList(), otherFiles = 2)
+        show(
+            SettingsUiState(
+                markdownImport =
+                    MarkdownImportState(MarkdownPreview(result, listOf(note), emptyList()), hasFolders = true),
+            ),
+        )
+
+        rule.onNodeWithText(text(Res.plurals.markdown_import_count, 1, 1)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.markdown_import_folder_none)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.markdown_import_inline_tags)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.plurals.markdown_import_skipped_other, 2, 2)).performScrollTo().assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.settings_import)).onLast().performClick()
+
+        assertEquals(listOf("options:None:false", "options:FullPath:true", "markdownConfirm"), calls)
     }
 
     @Test
