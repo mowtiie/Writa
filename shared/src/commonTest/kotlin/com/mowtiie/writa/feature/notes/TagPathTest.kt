@@ -52,6 +52,19 @@ class TagPathTest {
     }
 
     @Test
+    fun aTagMovesUnderAnotherOrToTheTopButNeverUnderItself() {
+        assertEquals("home/admin", TagPath.movedTo("work/admin", "home"))
+        assertEquals("admin", TagPath.movedTo("work/admin", null))
+        assertTrue(TagPath.canMove("work/admin", "home"))
+        assertTrue(TagPath.canMove("work/admin", null))
+        assertTrue(TagPath.canMove("work/a/b", "Work"))
+        assertFalse(TagPath.canMove("work/admin", "WORK"))
+        assertFalse(TagPath.canMove("work", null))
+        assertFalse(TagPath.canMove("work", "Work"))
+        assertFalse(TagPath.canMove("work", "work/admin"))
+    }
+
+    @Test
     fun aPathHasAParentAndAncestors() {
         assertEquals(listOf("a", "b", "c"), TagPath.parts("a/b/c"))
         assertEquals("c", TagPath.name("a/b/c"))

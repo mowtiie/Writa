@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -95,6 +97,7 @@ import com.mowtiie.writa.shared.generated.resources.tag_delete
 import com.mowtiie.writa.shared.generated.resources.tag_expand
 import com.mowtiie.writa.shared.generated.resources.tag_expanded
 import com.mowtiie.writa.shared.generated.resources.tag_level
+import com.mowtiie.writa.shared.generated.resources.tag_move
 import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_note_count
 import com.mowtiie.writa.shared.generated.resources.tag_rename
@@ -184,6 +187,10 @@ fun TagsScreen(
     /** Renames in place beside the list (the desktop's) instead of in a dialog. */
     onRenameInPlace: ((String) -> Unit)? = null,
     onToggle: (tag: String, open: Boolean) -> Unit = actions.onToggle,
+    /** Moves a tag under another, or to the top level (null): the desktop's, by dragging its row. */
+    onMove: ((tag: String, parent: String?) -> Unit)? = null,
+    /** Asks where a tag should go (the desktop's "Move to…"). */
+    onAskMove: ((String) -> Unit)? = null,
 ) {
     // At most one tag is swiped open.
     var openTag by remember { mutableStateOf<String?>(null) }
@@ -260,10 +267,24 @@ fun TagsScreen(
             },
             containerColor = paneColor(),
         ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
+            val listState = rememberLazyListState()
+            val drag = rememberTagDrag(listState, state.tags)
+            val dragged = drag.from
+            Box(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .then(if (onMove == null) Modifier else Modifier.draggableTags(drag, onMove)),
+            ) {
                 LazyColumn(
+                    state = listState,
                     contentPadding =
-                        PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 16.dp),
+                        PaddingValues(
+                            start = NoteListMargin,
+                            end = NoteListMargin,
+                            top = 8.dp,
+                            bottom = if (dragged == null) 16.dp else TagDragFootRoom,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -277,6 +298,12 @@ fun TagsScreen(
                             onOpened = { openTag = tag.name },
                             onOpen = { navigation.onOpenTag(tag.name) },
                             selected = selectedTag?.let { Tags.key(it) == Tags.key(tag.name) } == true,
+                            dropTarget = tag.name == drag.target,
+                            modifier = if (tag.name == dragged) Modifier.alpha(DRAGGED_ALPHA) else Modifier,
+                            onMove =
+                                onAskMove
+                                    ?.takeIf { destinations(tag.name, state.allTags).isNotEmpty() }
+                                    ?.let { ask -> { ask(tag.name) } },
                             onRename = {
                                 openTag = null
                                 if (onRenameInPlace != null) onRenameInPlace(tag.name) else renaming = tag.name
@@ -289,6 +316,7 @@ fun TagsScreen(
                     }
                 }
                 state.empty?.let { EmptyTags(it) }
+                TagDragOverlay(drag, listState)
             }
         }
     }
@@ -337,8 +365,14 @@ private fun TagRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     selected: Boolean = false,
+    /** A dragged tag would go under this one. */
+    dropTarget: Boolean = false,
+    modifier: Modifier = Modifier,
+    /** "Move to…"; null where the tag has nowhere to go, or moving is not offered. */
+    onMove: (() -> Unit)? = null,
 ) {
     val tag = row.tag
+    val move = stringResource(Res.string.tag_move)
     val rename = stringResource(Res.string.tag_rename)
     val delete = stringResource(Res.string.tag_delete)
     val expand = stringResource(Res.string.tag_expand)
@@ -359,7 +393,7 @@ private fun TagRow(
             onClick = { if (moved) close() else onOpen() },
             // While swiped, the tag is rounded all round, as a swiped note is.
             shapes = if (moved) ListItemDefaults.shapes(shape = MaterialTheme.shapes.large) else shapes,
-            colors = if (selected) openNoteListItemColors() else noteListItemColors(),
+            colors = if (selected || dropTarget) openNoteListItemColors() else noteListItemColors(),
             leadingContent = {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
                     if (row.hasChildren) {
@@ -402,6 +436,7 @@ private fun TagRow(
                                 )
                                 if (row.canToggle) action(if (row.isOpen) collapse else expand, onToggle)
                                 action(rename, onRename)
+                                onMove?.let { action(move, it) }
                                 action(delete, onDelete)
                             }
                     },
@@ -410,10 +445,11 @@ private fun TagRow(
         }
     }
 
-    Box(Modifier.padding(start = tagIndent(tag.name))) {
+    Box(modifier.padding(start = tagIndent(tag.name))) {
         RightClickMenu(
-            listOf(
+            listOfNotNull(
                 RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
+                onMove?.let { RightClickItem(move, Res.drawable.ic_label, onClick = it) },
                 RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
             ),
         ) {
@@ -428,6 +464,8 @@ private fun TagRow(
         }
     }
 }
+
+private const val DRAGGED_ALPHA = 0.4f
 
 /** "2 archived · 1 in the trash", or null when every note with the tag is in the list. */
 @Composable

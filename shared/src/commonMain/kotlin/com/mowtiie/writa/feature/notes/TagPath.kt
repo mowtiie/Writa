@@ -91,6 +91,25 @@ object TagPath {
         return kept.joinToString(SEPARATOR.toString())
     }
 
+    /** What [tag] is called once under [parent]; null is the top level. */
+    fun movedTo(
+        tag: String,
+        parent: String?,
+    ): String = if (parent == null) name(tag) else "$parent$SEPARATOR${name(tag)}"
+
+    /**
+     * Whether [tag] can go under [parent] (null: to the top level): somewhere it is not already, and never under
+     * itself.
+     */
+    fun canMove(
+        tag: String,
+        parent: String?,
+    ): Boolean {
+        val now = parent(tag)
+        if (parent == null) return now != null
+        return !isUnder(parent, tag) && (now == null || Tags.key(now) != Tags.key(parent))
+    }
+
     /** The parts of [raw] before they are cut: whitespace collapsed, empty ones and the leading `#` gone. */
     private fun rawParts(raw: String): List<String> {
         val parts = mutableListOf<String>()
