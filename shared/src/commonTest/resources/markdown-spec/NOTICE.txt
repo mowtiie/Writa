@@ -1,0 +1,5 @@
+commonmark-0.31.2.json  CommonMark spec examples, https://spec.commonmark.org/0.31.2/spec.json
+gfm-0.29.txt            GitHub Flavored Markdown spec, https://github.com/github/cmark-gfm/blob/master/test/spec.txt
+
+Both are by John MacFarlane (GFM with additions by GitHub), licensed CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/). Unmodified copies, used by tests only; not part of the app.

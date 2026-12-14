@@ -1,0 +1,3 @@
+Trip notes without front matter.
+
+![receipt.png](../_resources/0f1e2d3c4b5a69788796a5b4c3d2e1f0.png)
