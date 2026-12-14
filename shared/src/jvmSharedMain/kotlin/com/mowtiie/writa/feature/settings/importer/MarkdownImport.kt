@@ -4,6 +4,7 @@ import com.mowtiie.writa.core.ui.markdown.MarkdownLimits
 import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.noteDate
@@ -152,18 +153,7 @@ class MarkdownImport(
         // In a Writa export the archive is a folder, which is not a folder of the notes.
         val foldered = if (properties.archived) path.removePrefix("${MarkdownExport.ARCHIVE}/") else path
         val written = properties.tags + folderTags(foldered, options.folderTags) + inlineTags(body, options)
-        val tags =
-            written.map { raw ->
-                if (raw
-                        .trim()
-                        .replace(whitespace, " ")
-                        .trimStart('#', ' ')
-                        .length > Tags.MAX_TAG_LENGTH
-                ) {
-                    shortened += raw
-                }
-                Tags.clean(raw).trimEnd('/', ' ')
-            }
+        shortened += written.filter(TagPath::isShortened)
 
         val modified = noteDate(modifiedAt?.toString())
         val created = properties.created(zone)
@@ -172,7 +162,7 @@ class MarkdownImport(
             path = path,
             title = title ?: plainName(path),
             body = body,
-            tags = Tags.normalize(tags),
+            tags = Tags.normalize(written),
             createdAt = created ?: updated ?: modified,
             updatedAt = updated ?: modified.takeIf { created == null },
             pinned = properties.pinned,

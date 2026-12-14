@@ -1,19 +1,10 @@
 package com.mowtiie.writa.feature.notes
 
 object Tags {
+    /** The longest one level of a tag can be; see [TagPath]. */
     const val MAX_TAG_LENGTH = 30
 
-    private val whitespaceRun = Regex("\\s+")
-
-    fun clean(raw: String?): String {
-        if (raw == null) return ""
-        return raw
-            .trim()
-            .replace(whitespaceRun, " ")
-            .trimStart { it == '#' || it.isWhitespace() }
-            .take(MAX_TAG_LENGTH)
-            .trim()
-    }
+    fun clean(raw: String?): String = if (raw == null) "" else TagPath.tidy(raw)
 
     fun key(tag: String): String = tag.lowercase()
 
