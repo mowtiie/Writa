@@ -202,9 +202,10 @@ class NoteRepository(
     }
 
     /**
-     * Renames [from] to [to] on every note that has it, archived and trashed ones included. If another tag already
-     * has that name the two merge, and a note with both keeps one. Each changed note uploads like an edit, and
-     * keeps its edited date. Returns how many notes changed; nothing happens if [to] cleans down to nothing.
+     * Renames [from] to [to] on every note that has it or a tag under it, archived and trashed ones included, so the
+     * whole branch keeps its shape; a [to] with another parent moves it there. Where a name is already taken the two
+     * merge, and a note with both keeps one. Each changed note uploads like an edit, and keeps its edited date.
+     * Returns how many notes changed; nothing happens if [to] cleans down to nothing.
      */
     suspend fun renameTag(
         from: String,
@@ -212,22 +213,11 @@ class NoteRepository(
     ): Int {
         val target = Tags.clean(to)
         if (target.isEmpty()) return 0
-        val key = Tags.key(from)
         return retag { tags ->
-            if (tags.none { Tags.key(it) == key }) {
+            if (tags.none { TagPath.isUnder(it, from) }) {
                 tags
             } else {
-                Tags.normalize(
-                    tags.map {
-                        if (Tags.key(it) ==
-                            key
-                        ) {
-                            target
-                        } else {
-                            it
-                        }
-                    },
-                )
+                Tags.normalize(tags.map { TagPath.rename(it, from, target) })
             }
         }
     }
@@ -253,11 +243,21 @@ class NoteRepository(
         }
     }
 
-    /** Removes [tag] from every note that has it; the notes themselves stay. Returns how many notes changed. */
-    suspend fun deleteTag(tag: String): Int {
-        val key = Tags.key(tag)
-        return retag { tags -> tags.filterNot { Tags.key(it) == key } }
-    }
+    /**
+     * Removes [tag] from every note; the notes themselves stay. The tags under it go too, or with [keepUnder] move up
+     * a level. Returns how many notes changed.
+     */
+    suspend fun deleteTag(
+        tag: String,
+        keepUnder: Boolean = false,
+    ): Int =
+        retag { tags ->
+            when {
+                tags.none { TagPath.isUnder(it, tag) } -> tags
+                keepUnder -> Tags.normalize(tags.mapNotNull { TagPath.withoutLevel(it, tag) })
+                else -> tags.filterNot { TagPath.isUnder(it, tag) }
+            }
+        }
 
     private suspend fun retag(transform: (List<String>) -> List<String>): Int =
         cache.retagAll(transform).also { if (it > 0) syncEngine.trigger() }

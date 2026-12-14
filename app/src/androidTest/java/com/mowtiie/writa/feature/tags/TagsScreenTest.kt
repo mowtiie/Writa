@@ -38,17 +38,21 @@ import com.mowtiie.writa.shared.generated.resources.tag_change_failed
 import com.mowtiie.writa.shared.generated.resources.tag_collapse
 import com.mowtiie.writa.shared.generated.resources.tag_collapsed
 import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_delete_branch
+import com.mowtiie.writa.shared.generated.resources.tag_delete_level
 import com.mowtiie.writa.shared.generated.resources.tag_delete_title
 import com.mowtiie.writa.shared.generated.resources.tag_expand
 import com.mowtiie.writa.shared.generated.resources.tag_level
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_move_under_itself
 import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_new_create
 import com.mowtiie.writa.shared.generated.resources.tag_new_exists
 import com.mowtiie.writa.shared.generated.resources.tag_note_count
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
+import com.mowtiie.writa.shared.generated.resources.tag_rename_under
 import com.mowtiie.writa.shared.generated.resources.tags_archived
 import com.mowtiie.writa.shared.generated.resources.tags_empty
 import com.mowtiie.writa.shared.generated.resources.tags_empty_search
@@ -92,8 +96,8 @@ class TagsScreenTest {
                                 calls += "rename:$from:$to"
                                 succeed
                             },
-                            delete = { tag ->
-                                calls += "delete:$tag"
+                            delete = { tag, keepUnder ->
+                                calls += if (keepUnder) "delete:$tag:keep" else "delete:$tag"
                                 succeed
                             },
                             onSearchOpen = { calls += "searchOpen" },
@@ -246,7 +250,7 @@ class TagsScreenTest {
     }
 
     @Test
-    fun screenReadersCanCloseABranchButNotRenameOrDeleteIt() {
+    fun screenReadersCanCloseRenameAndDeleteABranch() {
         showTree(open = true)
 
         tagRow("work").performCustomAccessibilityActionWithLabel(text(Res.string.tag_collapse))
@@ -257,7 +261,52 @@ class TagsScreenTest {
                 .fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
                 .map { it.label }
-        assertEquals(listOf(text(Res.string.tag_collapse)), actions)
+        assertEquals(
+            listOf(text(Res.string.tag_collapse), text(Res.string.tag_rename), text(Res.string.tag_delete)),
+            actions,
+        )
+    }
+
+    private fun askToDeleteWork() {
+        showTree(open = false)
+        tagRow("work").performCustomAccessibilityActionWithLabel(text(Res.string.tag_delete))
+    }
+
+    private fun confirmDelete() {
+        rule.onNode(hasText(text(Res.string.tag_delete)) and hasClickAction()).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun deletingATagWithTagsUnderItKeepsThemUnlessAskedNotTo() {
+        askToDeleteWork()
+        rule.onNodeWithText(text(Res.string.tag_delete_level, "work")).assertIsSelected()
+
+        confirmDelete()
+
+        assertEquals(listOf("delete:work:keep"), calls)
+    }
+
+    @Test
+    fun theWholeBranchCanBeDeleted() {
+        askToDeleteWork()
+        rule.onNodeWithText(text(Res.plurals.tag_delete_branch, 1, "work", 1)).performClick()
+
+        confirmDelete()
+
+        assertEquals(listOf("delete:work"), calls)
+    }
+
+    @Test
+    fun renamingABranchSaysTheTagsUnderItGoWithItAndRefusesToMoveItUnderItself() {
+        showTree(open = false)
+        tagRow("work").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
+        rule.onNodeWithText(text(Res.plurals.tag_rename_under, 1, 1)).assertIsDisplayed()
+
+        rule.onNode(hasSetTextAction()).performTextReplacement("work/old")
+
+        rule.onNodeWithText(text(Res.string.tag_move_under_itself)).assertIsDisplayed()
+        rule.onNode(renameButton).assertIsNotEnabled()
     }
 
     // ---------------------------- swiping ----------------------------

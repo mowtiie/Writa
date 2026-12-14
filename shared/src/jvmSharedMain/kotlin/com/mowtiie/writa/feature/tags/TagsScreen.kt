@@ -130,7 +130,7 @@ class TagsNavigation(
  */
 class TagsActions(
     val rename: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
-    val delete: suspend (tag: String) -> Boolean = { true },
+    val delete: suspend (tag: String, keepUnder: Boolean) -> Boolean = { _, _ -> true },
     val onSearchOpen: () -> Unit = {},
     val onSearchChange: (String) -> Unit = {},
     val onSearchClose: () -> Unit = {},
@@ -170,8 +170,8 @@ fun TagsDestination(
 
 /**
  * Every tag as a tree, each with how many notes are under it and where those are, to search and sort. Tapping a tag
- * shows its notes; its chevron opens or closes what is under it. Swiping a tag with nothing under it towards its
- * start reveals Rename and Delete, as swiping a note does, and screen readers get them as the tag's custom actions.
+ * shows its notes; its chevron opens or closes what is under it. Swiping a tag towards its start reveals Rename and
+ * Delete, as swiping a note does, and screen readers get them as the tag's custom actions.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -312,14 +312,19 @@ fun TagsScreen(
         )
     }
     deleting?.let { tag ->
-        DeleteTagDialog(tag = tag, onDelete = { actions.delete(tag) }, onDismiss = { deleting = null })
+        DeleteTagDialog(
+            tag = tag,
+            under = Tags.countUnder(state.allTags, tag),
+            onDelete = { keepUnder -> actions.delete(tag, keepUnder) },
+            onDismiss = { deleting = null },
+        )
     }
 }
 
 /**
  * A tag in the tree, indented by its level: its own part of the name, the notes under it, and where they are when
- * some are archived or trashed ("work, level 1, collapsed, 12 notes" for screen readers). A tag with nothing under
- * it narrows when swiped to show Rename and Delete; a tap on it then closes it.
+ * some are archived or trashed ("work, level 1, collapsed, 12 notes" for screen readers). Swiped, it narrows to show
+ * Rename and Delete; a tap on it then closes it.
  */
 @Composable
 private fun TagRow(
@@ -338,8 +343,6 @@ private fun TagRow(
     val delete = stringResource(Res.string.tag_delete)
     val expand = stringResource(Res.string.tag_expand)
     val collapse = stringResource(Res.string.tag_collapse)
-    // Renaming and deleting a whole branch come later; until then only a tag with nothing under it offers them.
-    val editable = !row.hasChildren
     val where = whereText(tag)
     val description =
         listOfNotNull(
@@ -376,8 +379,8 @@ private fun TagRow(
                     .onKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                         when {
-                            event.key == Key.F2 && editable -> onRename()
-                            event.key == Key.Delete && editable -> onDelete()
+                            event.key == Key.F2 -> onRename()
+                            event.key == Key.Delete -> onDelete()
                             event.key == Key.DirectionRight && row.canToggle && !row.isOpen -> onToggle()
                             event.key == Key.DirectionLeft && row.canToggle && row.isOpen -> onToggle()
                             else -> return@onKeyEvent false
@@ -398,10 +401,8 @@ private fun TagRow(
                                     },
                                 )
                                 if (row.canToggle) action(if (row.isOpen) collapse else expand, onToggle)
-                                if (editable) {
-                                    action(rename, onRename)
-                                    action(delete, onDelete)
-                                }
+                                action(rename, onRename)
+                                action(delete, onDelete)
                             }
                     },
         ) {
@@ -410,24 +411,20 @@ private fun TagRow(
     }
 
     Box(Modifier.padding(start = tagIndent(tag.name))) {
-        if (editable) {
-            RightClickMenu(
-                listOf(
-                    RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
-                    RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
-                ),
-            ) {
-                SwipeToReveal(
-                    actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
-                    primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
-                    closeRequested = closeRequested,
-                    onOpened = onOpened,
-                    inPlace = true,
-                    content = item,
-                )
-            }
-        } else {
-            item(false) {}
+        RightClickMenu(
+            listOf(
+                RightClickItem(rename, Res.drawable.ic_edit, onClick = onRename),
+                RightClickItem(delete, Res.drawable.ic_delete, onClick = onDelete),
+            ),
+        ) {
+            SwipeToReveal(
+                actions = listOf(RevealAction(rename, Res.drawable.ic_edit, onRename)),
+                primary = RevealAction(delete, Res.drawable.ic_delete, onDelete),
+                closeRequested = closeRequested,
+                onOpened = onOpened,
+                inPlace = true,
+                content = item,
+            )
         }
     }
 }

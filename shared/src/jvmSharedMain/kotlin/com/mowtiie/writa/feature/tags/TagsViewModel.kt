@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -27,7 +28,6 @@ data class TagSelection(
     val notes: List<Note>,
     /** Null once no note anywhere has the tag. */
     val summary: TagSummary? = null,
-    val hasChildren: Boolean = false,
 )
 
 data class TagsUiState(
@@ -98,7 +98,6 @@ class TagsViewModel(
                     tag = it,
                     notes = notes.filter { note -> Tags.matches(note.tags, Tags.key(it)) },
                     summary = all.firstOrNull { summary -> Tags.key(summary.name) == Tags.key(it) },
-                    hasChildren = all.any { s -> TagPath.parent(s.name)?.let(Tags::key) == Tags.key(it) },
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -142,12 +141,20 @@ class TagsViewModel(
         to: String,
     ): Boolean =
         written {
-            repository.renameTag(from, to)
-            // So the tag is in sight under its new name.
-            for (parent in TagPath.ancestors(Tags.clean(to))) settingsStore.setTagBranchOpen(parent, true)
+            val target = Tags.clean(to)
+            val open = openBranches.first()
+            val moved = everyTag.first().map { it.name }.filter { tagBranch(it) in open && TagPath.isUnder(it, from) }
+            repository.renameTag(from, target)
+            // The tag is in sight under its new name, with the branches that were open still open.
+            for (tag in TagPath.ancestors(target) + moved.map { TagPath.rename(it, from, target) }) {
+                settingsStore.setTagBranchOpen(tag, true)
+            }
         }
 
-    suspend fun delete(tag: String): Boolean = written { repository.deleteTag(tag) }
+    suspend fun delete(
+        tag: String,
+        keepUnder: Boolean = false,
+    ): Boolean = written { repository.deleteTag(tag, keepUnder) }
 
     /** The repository throws when the device's storage or its key fails; nothing is written then. */
     private suspend fun written(block: suspend () -> Unit): Boolean =

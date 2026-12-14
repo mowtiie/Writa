@@ -83,6 +83,12 @@ object Tags {
         return "$slash$path$slash" in "$slash${key(tag)}"
     }
 
+    /** How many of [tags] are under [tag], at any level. */
+    fun countUnder(
+        tags: Collection<String>,
+        tag: String,
+    ): Int = tags.count { key(it) != key(tag) && TagPath.isUnder(it, tag) }
+
     fun usage(tagsPerNote: Iterable<List<String>>): Map<String, Int> {
         val spelling = LinkedHashMap<String, String>()
         val counts = LinkedHashMap<String, Int>()

@@ -218,7 +218,6 @@ class TagsViewModelTest {
 
             val selection = viewModel.selection.first { it?.summary != null && it.notes.size == 2 }!!
             assertEquals(listOf(1L, 2L), selection.notes.map { it.id }.sorted())
-            assertTrue(selection.hasChildren)
         }
 
     @Test
@@ -231,6 +230,21 @@ class TagsViewModelTest {
             assertTrue(viewModel.rename("plans", "work/plans"))
 
             viewModel.awaitTags { list -> list.map { it.name } == listOf("work", "work/plans") }
+        }
+
+    @Test
+    fun aRenamedBranchStaysAsOpenAsItWas() =
+        runTest {
+            seed(1, listOf("work/projects/writa"))
+            val viewModel = viewModel()
+            viewModel.awaitTags { it.size == 1 }
+            viewModel.onToggle("work", true)
+            viewModel.onToggle("work/projects", true)
+            viewModel.awaitTags { it.size == 3 }
+
+            assertTrue(viewModel.rename("work", "job"))
+
+            viewModel.awaitTags { list -> list.map { it.name } == listOf("job", "job/projects", "job/projects/writa") }
         }
 
     @Test
