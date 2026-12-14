@@ -68,6 +68,17 @@ class TagTreeTest {
     }
 
     @Test
+    fun rowsKeepTheOrderTheyCameInAndShowOpenBranches() {
+        val tags = Tags.withAncestors(listOf("z/b", "a", "z/a/deep"))
+
+        assertEquals(listOf("z", "a"), TagTree.rows(tags, "") { false }.map { it.tag })
+        assertEquals(listOf("z", "z/b", "z/a", "a"), TagTree.rows(tags, "") { it == "z" }.map { it.tag })
+        val found = TagTree.rows(tags, "deep") { false }
+        assertEquals(listOf("z", "z/a", "z/a/deep"), found.map { it.tag })
+        assertTrue(found.none { it.canToggle })
+    }
+
+    @Test
     fun noNotesNoTags() {
         assertTrue(TagTree.of(emptyList()).isEmpty())
     }

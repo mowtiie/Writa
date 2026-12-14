@@ -72,35 +72,17 @@ sealed interface TagsEmpty {
 
 /**
  * The tree as rows: the top-level tags in [sort] order, each followed by its children when [isOpen] says so.
- * [search] (anywhere in the path, ignoring case and a leading `#`) keeps the matches and the levels above them,
- * all open.
+ * [search] keeps the matches ([Tags.matchesTyped]) and the levels above them, all open.
  */
 fun List<TagSummary>.rows(
     search: String,
     sort: TagSort,
     isOpen: (tag: String) -> Boolean,
 ): List<TagEntry> {
-    val needle = search.trim().removePrefix("#").trim()
-    val kept =
-        if (needle.isEmpty()) {
-            this
-        } else {
-            val found = filter { it.name.contains(needle, ignoreCase = true) }
-            val wanted = found.flatMapTo(HashSet()) { TagPath.ancestors(it.name) + it.name }.mapTo(HashSet(), Tags::key)
-            filter { Tags.key(it.name) in wanted }
-        }
-    val children = kept.groupBy { tag -> TagPath.parent(tag.name)?.let(Tags::key) }
-    val order = comparator(sort)
-
-    fun under(parent: String?): List<TagEntry> =
-        children[parent].orEmpty().sortedWith(order).flatMap { tag ->
-            val key = Tags.key(tag.name)
-            val hasChildren = key in children
-            val open = hasChildren && (needle.isNotEmpty() || isOpen(tag.name))
-            val entry = TagEntry(tag, hasChildren, open, canToggle = hasChildren && needle.isEmpty())
-            listOf(entry) + if (open) under(key) else emptyList()
-        }
-    return under(null)
+    val summaries = associateBy { Tags.key(it.name) }
+    return TagTree.rows(sortedWith(comparator(sort)).map { it.name }, search, isOpen).map { row ->
+        TagEntry(summaries.getValue(Tags.key(row.tag)), row.hasChildren, row.isOpen, row.canToggle)
+    }
 }
 
 private fun comparator(sort: TagSort): Comparator<TagSummary> {

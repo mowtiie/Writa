@@ -42,8 +42,14 @@ import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.feature.notes.TagBranchRow
+import com.mowtiie.writa.feature.notes.TagPath
+import com.mowtiie.writa.feature.notes.TagTree
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
+import com.mowtiie.writa.feature.notes.ui.BranchChevron
+import com.mowtiie.writa.feature.notes.ui.tagIndent
+import com.mowtiie.writa.feature.notes.ui.tagTreeSemantics
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_tags_create
 import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
@@ -60,7 +66,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The note's tags on a page of their own, opened from the editor's Tags menu item or its tag line. Every tag in use,
- * to tick on or off for this note, as many as wanted. 🔍 in the top bar turns it into a search, which also creates a
+ * as a tree, to tick on or off for this note, as many as wanted. 🔍 in the top bar turns it into a search, which also creates a
  * tag that does not exist yet (Done or Enter). The note's own tags come first, then the others most used first, in
  * the order they had when the page opened. Back closes the search first, then returns to the note; the tags are part
  * of the note's draft, saved with it.
@@ -85,7 +91,29 @@ internal fun TagsPage(
     val opened = rememberSaveable { ArrayList(TagEntry.choices(state.knownTags, state.draft.tags, "").map(Tags::key)) }
     // Unsaved tags go first (the note's own, then the ones made here) and keep their place whether ticked or not.
     val order = (state.pickerTags.map(Tags::key) + opened).distinct()
-    val choices = TagEntry.inOrder(state.tagChoices, order)
+    // Every tag, whatever is typed: the tree picks what to show and keeps the levels above a match.
+    val all = TagEntry.inOrder(TagEntry.choices(state.pickerTags + state.knownTags, state.draft.tags, ""), order)
+    // Open to begin with: the way to each tag the note has.
+    var open by rememberSaveable {
+        mutableStateOf(
+            ArrayList(
+                state.draft.tags
+                    .flatMap(TagPath::ancestors)
+                    .map(Tags::key)
+                    .distinct(),
+            ),
+        )
+    }
+    val rows = TagTree.rows(all, state.tagInput) { Tags.key(it) in open }
+    val toggleBranch = { tag: String ->
+        val key = Tags.key(tag)
+        open = ArrayList(if (key in open) open - key else open + key)
+    }
+    // A tag made under a closed branch would be out of sight.
+    val create = {
+        creatable?.let { name -> open = ArrayList(open + TagPath.ancestors(name).map(Tags::key)) }
+        actions.onTagCommit()
+    }
 
     Scaffold(
         topBar = {
@@ -97,7 +125,7 @@ internal fun TagsPage(
                     onClose = closeSearch,
                     scrollBehavior = null,
                     hint = stringResource(Res.string.editor_tags_search),
-                    onSubmit = actions.onTagCommit,
+                    onSubmit = create,
                     colors = colors,
                 )
             } else {
@@ -136,14 +164,18 @@ internal fun TagsPage(
             ) {
                 if (creatable != null) {
                     item(key = "create") {
-                        CreateTagRow(creatable, onClick = actions.onTagCommit)
+                        CreateTagRow(creatable, onClick = create)
                     }
                 }
-                items(choices, key = { Tags.key(it) }) { tag ->
-                    val checked = Tags.contains(state.draft.tags, tag)
-                    TagChoiceRow(tag, checked, onToggle = { actions.onTagToggle(tag) })
+                items(rows, key = { Tags.key(it.tag) }) { row ->
+                    TagChoiceRow(
+                        row = row,
+                        checked = Tags.contains(state.draft.tags, row.tag),
+                        onToggle = { actions.onTagToggle(row.tag) },
+                        onToggleBranch = { toggleBranch(row.tag) },
+                    )
                 }
-                if (choices.isEmpty() && creatable == null) {
+                if (rows.isEmpty() && creatable == null) {
                     item(key = "empty") {
                         Text(
                             text = stringResource(Res.string.editor_tags_empty),
@@ -179,17 +211,28 @@ private fun CreateTagRow(
  */
 @Composable
 private fun TagChoiceRow(
-    tag: String,
+    row: TagBranchRow,
     checked: Boolean,
     onToggle: () -> Unit,
+    onToggleBranch: () -> Unit,
 ) {
+    val chevron: (@Composable () -> Unit)? =
+        if (row.hasChildren) {
+            { BranchChevron(row.isOpen, row.canToggle, onToggleBranch) }
+        } else {
+            null
+        }
     ListItem(
         checked = checked,
         onCheckedChange = { onToggle() },
         colors = rowColors(),
         leadingContent = { Checkbox(checked = checked, onCheckedChange = null) },
-        modifier = Modifier.padding(horizontal = RowMargin),
-    ) { Text(tag) }
+        trailingContent = chevron,
+        modifier =
+            Modifier
+                .padding(start = RowMargin + tagIndent(row.tag), end = RowMargin)
+                .tagTreeSemantics(row, onToggleBranch),
+    ) { Text(TagPath.name(row.tag)) }
 }
 
 /** The page's own colour behind the rows; a ticked row is filled as selected. */

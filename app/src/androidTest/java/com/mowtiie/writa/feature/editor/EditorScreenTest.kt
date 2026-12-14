@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -100,6 +101,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_search_close
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import com.mowtiie.writa.shared.generated.resources.table_insert
+import com.mowtiie.writa.shared.generated.resources.tag_expand
 import com.mowtiie.writa.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -782,6 +784,27 @@ class EditorScreenTest {
         rule.onNode(hasText("Work") and isCheckbox).performClick()
 
         assertEquals(listOf("toggle:Work"), calls)
+    }
+
+    @Test
+    fun thePickerIsATreeAndAClosedBranchOpensFromItsChevron() {
+        show(EditorUiState(knownTags = listOf("work/plans")))
+        openTagPicker()
+        rule.onAllNodesWithText("plans").assertCountEquals(0)
+
+        rule.onNodeWithContentDescription(text(Res.string.tag_expand), useUnmergedTree = true).performClick()
+        rule.onNode(hasText("plans") and isCheckbox).performClick()
+
+        assertEquals(listOf("toggle:work/plans"), calls)
+    }
+
+    @Test
+    fun theBranchHoldingTheNotesTagStartsOpen() {
+        show(EditorUiState(draft = NoteDraft(tags = listOf("work/plans")), knownTags = listOf("work/plans")))
+        openTagPicker()
+
+        rule.onNode(hasText("plans") and isCheckbox).assertIsOn()
+        rule.onNode(hasText("work") and isCheckbox).assertIsOff()
     }
 
     @Test

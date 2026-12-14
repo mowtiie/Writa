@@ -20,7 +20,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -74,13 +72,14 @@ import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.DesktopListHeader
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
+import com.mowtiie.writa.feature.notes.ui.BranchChevron
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.noteListItemColors
 import com.mowtiie.writa.feature.notes.ui.openNoteListItemColors
+import com.mowtiie.writa.feature.notes.ui.tagIndent
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_label
@@ -361,13 +360,7 @@ private fun TagRow(
             leadingContent = {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
                     if (row.hasChildren) {
-                        IconButton(onClick = onToggle, enabled = row.canToggle) {
-                            Icon(
-                                painterResource(Res.drawable.ic_chevron_right),
-                                contentDescription = if (row.isOpen) collapse else expand,
-                                modifier = Modifier.rotate(if (row.isOpen) 90f else 0f),
-                            )
-                        }
+                        BranchChevron(row.isOpen, row.canToggle, onToggle)
                     } else {
                         Icon(painterResource(Res.drawable.ic_label), contentDescription = null)
                     }
@@ -416,7 +409,7 @@ private fun TagRow(
         }
     }
 
-    Box(Modifier.padding(start = TagIndent * minOf(tag.depth, MAX_INDENTED_LEVELS))) {
+    Box(Modifier.padding(start = tagIndent(tag.name))) {
         if (editable) {
             RightClickMenu(
                 listOf(
@@ -438,11 +431,6 @@ private fun TagRow(
         }
     }
 }
-
-private val TagIndent = 20.dp
-
-/** Deeper tags are indented no further, so their names keep some room. */
-private const val MAX_INDENTED_LEVELS = 6
 
 /** "2 archived · 1 in the trash", or null when every note with the tag is in the list. */
 @Composable

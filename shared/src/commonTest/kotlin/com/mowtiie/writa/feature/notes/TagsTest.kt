@@ -104,6 +104,21 @@ class TagsTest {
     }
 
     @Test
+    fun whatIsTypedFindsAnyPartAndASlashWhatIsUnder() {
+        assertTrue(Tags.matchesTyped("work/Projects", " #proj "))
+        assertTrue(Tags.matchesTyped("work/projects", "work/"))
+        assertTrue(Tags.matchesTyped("work/projects/writa", "projects/"))
+        assertFalse(Tags.matchesTyped("work", "work/"))
+        assertFalse(Tags.matchesTyped("homework/a", "work/"))
+        assertTrue(Tags.matchesTyped("anything", " "))
+    }
+
+    @Test
+    fun everyLevelAboveATagIsATagToo() {
+        assertEquals(listOf("a", "a/b", "a/b/c", "d"), Tags.withAncestors(listOf("a/b/c", "A", "d")))
+    }
+
+    @Test
     fun noTagMatchesEverything() {
         assertTrue(Tags.matches(emptyList(), null))
         assertTrue(Tags.matches(listOf("a"), null))
