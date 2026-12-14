@@ -5,3 +5,7 @@ gradlew text eol=lf
 *.jar binary
 *.png binary
 *.webp binary
+
+# Test data kept byte for byte: line endings and encodings are what is being tested.
+shared/src/commonTest/resources/markdown-compat/** -text
+shared/src/commonTest/resources/markdown-spec/** -text
