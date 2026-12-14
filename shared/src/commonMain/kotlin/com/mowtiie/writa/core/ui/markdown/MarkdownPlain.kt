@@ -61,12 +61,12 @@ object MarkdownPlain {
     private val escaped = Regex("""\\([!-/:-@\[-`{-~])""")
 
     /** The start of [content] without syntax, for a short preview. Lines are trimmed and blank lines dropped. */
-    fun snippet(content: String): String = strip(content.take(SNIPPET_SOURCE_CHARS))
+    fun snippet(content: String): String = strip(content.drop(FrontMatter.length(content)).take(SNIPPET_SOURCE_CHARS))
 
     /** [content] without Markdown syntax, `[[Title]]` links as their titles. Lines are trimmed and blank lines dropped. */
     fun strip(markdown: String): String {
         if (markdown.isBlank()) return ""
-        val content = NoteLinks.plain(markdown)
+        val content = NoteLinks.plain(Callouts.withoutMarkers(markdown.drop(FrontMatter.length(markdown))))
         val root = parseMarkdown(content)
         val out = StringBuilder(content.length)
         append(root, content, out)
@@ -84,6 +84,10 @@ object MarkdownPlain {
     ) {
         val type = node.type
         when {
+            type == MarkdownTokenTypes.HTML_TAG && isLineBreak(source, node) -> {
+                out.append('\n')
+            }
+
             type in hidden -> {
                 return
             }
@@ -108,6 +112,11 @@ object MarkdownPlain {
             }
         }
     }
+
+    private fun isLineBreak(
+        source: String,
+        node: ASTNode,
+    ): Boolean = HtmlSubset.tagOf(source.substring(node.startOffset, node.endOffset))?.name == "br"
 
     private fun appendChildren(
         node: ASTNode,

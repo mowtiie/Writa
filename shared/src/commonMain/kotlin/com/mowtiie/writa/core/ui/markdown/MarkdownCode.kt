@@ -1,11 +1,25 @@
 package com.mowtiie.writa.core.ui.markdown
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.unit.dp
+import com.mikepenz.markdown.compose.LocalMarkdownColors
+import com.mikepenz.markdown.compose.LocalMarkdownDimens
+import com.mikepenz.markdown.compose.LocalMarkdownPadding
+import com.mikepenz.markdown.compose.elements.MarkdownCodeBackground
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import dev.snipme.highlights.Highlights
@@ -25,14 +39,58 @@ internal fun MarkdownCodeFenceBlock(
     node: ASTNode,
     style: TextStyle,
 ) {
-    val language = remember(content, node) { CodeLanguages.of(fenceLanguage(content, node)) }
+    val named = remember(content, node) { fenceLanguage(content, node) }
+    val language = remember(named) { CodeLanguages.of(named) }
     if (language == null) {
-        MarkdownCodeFence(content, node, style)
+        val own = remember(named) { CodeTokens.of(named) }
+        if (own == null) {
+            MarkdownCodeFence(content, node, style)
+        } else {
+            MarkdownCodeFence(content, node, style) { code, _, textStyle -> TokenColouredCode(code, own, textStyle) }
+        }
         return
     }
     val theme = codeTheme(MaterialTheme.colorScheme)
     val builder = remember(language, theme) { Highlights.Builder().language(language).theme(theme) }
     MarkdownHighlightedCodeFence(content, node, style, builder)
+}
+
+/** Code in a language [CodeTokens] knows, on the same background as any other. */
+@Composable
+private fun TokenColouredCode(
+    code: String,
+    language: CodeTokens.Language,
+    style: TextStyle,
+) {
+    val colors = MaterialTheme.colorScheme
+    val coloured =
+        remember(code, language, colors) {
+            buildAnnotatedString {
+                append(code)
+                for (token in language.tokens(code)) {
+                    val color =
+                        when (token.kind) {
+                            CodeTokens.Kind.Comment -> colors.outline
+                            CodeTokens.Kind.Text -> colors.tertiary
+                            CodeTokens.Kind.Number -> colors.secondary
+                            CodeTokens.Kind.Word -> colors.primary
+                        }
+                    addStyle(SpanStyle(color = color), token.start, token.end)
+                }
+            }
+        }
+    MarkdownCodeBackground(
+        color = LocalMarkdownColors.current.codeBackground,
+        shape = RoundedCornerShape(LocalMarkdownDimens.current.codeBackgroundCornerSize),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        code = code,
+    ) {
+        Text(
+            text = coloured,
+            style = style,
+            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(LocalMarkdownPadding.current.codeBlock),
+        )
+    }
 }
 
 /** The language named after a fence's opening backticks, or null when none is. */
