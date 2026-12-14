@@ -130,7 +130,8 @@ internal fun TagsWithDetail(
     if (deleting && picked != null) {
         DeleteTagDialog(
             tag = picked.tag,
-            onDelete = { actions.delete(picked.tag).also { if (it) onSelect(null) } },
+            under = Tags.countUnder(state.allTags, picked.tag),
+            onDelete = { keepUnder -> actions.delete(picked.tag, keepUnder).also { if (it) onSelect(null) } },
             onDismiss = { deleting = false },
         )
     }
@@ -163,18 +164,15 @@ private fun TagDetail(
                     RenameInPlace(tag, allTags, rename, onDone = { onEditingChange(false) }, Modifier.weight(1f))
                 } else {
                     TopBarTitle("#$tag", Modifier.weight(1f))
-                    // A tag with tags under it can't be renamed or deleted yet.
-                    if (!selection.hasChildren) {
-                        val renameLabel = stringResource(Res.string.tag_rename)
-                        TooltipIconButton(label = renameLabel, onClick = { onEditingChange(true) }) {
-                            Icon(painterResource(Res.drawable.ic_edit), contentDescription = renameLabel)
-                        }
-                        val deleteLabel = stringResource(Res.string.tag_delete)
-                        TooltipIconButton(label = deleteLabel, onClick = onDelete) {
-                            Icon(painterResource(Res.drawable.ic_delete), contentDescription = deleteLabel)
-                        }
-                        Spacer(Modifier.width(4.dp))
+                    val renameLabel = stringResource(Res.string.tag_rename)
+                    TooltipIconButton(label = renameLabel, onClick = { onEditingChange(true) }) {
+                        Icon(painterResource(Res.drawable.ic_edit), contentDescription = renameLabel)
                     }
+                    val deleteLabel = stringResource(Res.string.tag_delete)
+                    TooltipIconButton(label = deleteLabel, onClick = onDelete) {
+                        Icon(painterResource(Res.drawable.ic_delete), contentDescription = deleteLabel)
+                    }
+                    Spacer(Modifier.width(4.dp))
                     FilledTonalButton(onClick = { onShowInNotes(null) }) {
                         Text(stringResource(Res.string.tag_show_in_notes))
                     }
@@ -241,8 +239,9 @@ private fun RenameInPlace(
             if (rename(target)) onDone() else failed = true
         }
     }
-    val submit = {
+    val submit = submit@{
         val name = Tags.clean(field.text)
+        if (movesUnderItself(tag, name, allTags)) return@submit
         val other = allTags.firstOrNull { Tags.key(it) == Tags.key(name) && Tags.key(it) != Tags.key(tag) }
         when {
             name.isEmpty() || name == tag -> onDone()
@@ -256,6 +255,8 @@ private fun RenameInPlace(
             onValueChange = { if (Tags.fits(it.text)) field = it },
             label = { Text(stringResource(Res.string.tag_rename_label)) },
             prefix = { Text("#") },
+            supportingText = renameNote(tag, Tags.clean(field.text), allTags)?.let { { Text(it) } },
+            isError = movesUnderItself(tag, Tags.clean(field.text), allTags),
             singleLine = true,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),

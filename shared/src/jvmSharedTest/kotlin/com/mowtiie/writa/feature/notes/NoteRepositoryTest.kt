@@ -720,6 +720,51 @@ class NoteRepositoryTest {
     }
 
     @Test
+    fun renamingATagTakesTheTagsUnderItAlong() {
+        seedSynced(1, tags = listOf("work"))
+        seedSynced(2, tags = listOf("Work/Projects", "homework"), archived = true)
+        seedSynced(3, tags = listOf("work/a", "job/a"))
+
+        assertEquals(3, runBlocking { repository.renameTag("work", "job") })
+
+        assertEquals(listOf("job"), tagsOf(1))
+        assertEquals(listOf("job/Projects", "homework"), tagsOf(2))
+        assertEquals(listOf("job/a"), tagsOf(3))
+    }
+
+    @Test
+    fun renamingToAPathMovesTheBranchThere() {
+        seedSynced(1, tags = listOf("work/admin"))
+
+        runBlocking { repository.renameTag("work", "archive/work") }
+
+        assertEquals(listOf("archive/work/admin"), tagsOf(1))
+    }
+
+    @Test
+    fun deletingATagTakesTheTagsUnderItToo() {
+        seedSynced(1, tags = listOf("work", "work/a/b", "homework"))
+
+        runBlocking { repository.deleteTag("Work") }
+
+        assertEquals(listOf("homework"), tagsOf(1))
+    }
+
+    @Test
+    fun deletingOnlyOneLevelMovesTheTagsUnderItUp() {
+        seedSynced(1, tags = listOf("work", "work/a/b", "a/b"))
+        seedSynced(2, tags = listOf("x/work/c"))
+        seedSynced(3, tags = listOf("x/y"))
+
+        assertEquals(1, runBlocking { repository.deleteTag("work", keepUnder = true) })
+        assertEquals(1, runBlocking { repository.deleteTag("x/work", keepUnder = true) })
+
+        assertEquals(listOf("a/b"), tagsOf(1))
+        assertEquals(listOf("x/c"), tagsOf(2))
+        assertEquals(listOf("x/y"), tagsOf(3))
+    }
+
+    @Test
     fun aRenamedTagIsUploadedWithOneTagsOnlyRequestPerNote() {
         seedSynced(1, tags = listOf("home"))
         seedSynced(2, tags = listOf("home"))

@@ -59,6 +59,17 @@
     <string name="tag_expanded">expanded</string>
     <string name="tag_collapsed">collapsed</string>
     <string name="tag_level">level %1$d</string>
+    <plurals name="tag_rename_under">
+        <item quantity="one">The tag under it is renamed too</item>
+        <item quantity="other">The %1$d tags under it are renamed too</item>
+    </plurals>
+    <string name="tag_move_under_itself">A tag can't move under itself</string>
+    <string name="tag_delete_branch_message">The notes themselves stay, archived and trashed ones too.</string>
+    <string name="tag_delete_level">Delete only #%1$s; tags under it move up a level</string>
+    <plurals name="tag_delete_branch">
+        <item quantity="one">Delete #%1$s and the tag under it</item>
+        <item quantity="other">Delete #%1$s and the %2$d tags under it</item>
+    </plurals>
     <string name="tag_rename">Rename</string>
     <string name="tag_delete">Delete</string>
     <string name="tag_new">New tag</string>

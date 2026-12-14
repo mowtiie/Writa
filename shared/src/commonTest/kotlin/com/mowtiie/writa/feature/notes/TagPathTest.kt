@@ -44,6 +44,14 @@ class TagPathTest {
     }
 
     @Test
+    fun takingOutALevelMovesWhatIsUnderItUp() {
+        assertNull(TagPath.withoutLevel("Work", "work"))
+        assertEquals("a/b", TagPath.withoutLevel("work/a/b", "work"))
+        assertEquals("a/c", TagPath.withoutLevel("a/b/c", "a/b"))
+        assertEquals("homework", TagPath.withoutLevel("homework", "work"))
+    }
+
+    @Test
     fun aPathHasAParentAndAncestors() {
         assertEquals(listOf("a", "b", "c"), TagPath.parts("a/b/c"))
         assertEquals("c", TagPath.name("a/b/c"))

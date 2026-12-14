@@ -77,6 +77,20 @@ object TagPath {
         return (listOf(to) + parts(tag).drop(parts(from).size)).joinToString(SEPARATOR.toString())
     }
 
+    /**
+     * [tag] once the level [removed] is taken out of the tree: what is under it moves up one, and [removed] itself
+     * is gone (null). Other tags are unchanged.
+     */
+    fun withoutLevel(
+        tag: String,
+        removed: String,
+    ): String? {
+        if (!isUnder(tag, removed)) return tag
+        if (Tags.key(tag) == Tags.key(removed)) return null
+        val kept = parts(tag).toMutableList().apply { removeAt(depth(removed)) }
+        return kept.joinToString(SEPARATOR.toString())
+    }
+
     /** The parts of [raw] before they are cut: whitespace collapsed, empty ones and the leading `#` gone. */
     private fun rawParts(raw: String): List<String> {
         val parts = mutableListOf<String>()

@@ -1,5 +1,7 @@
 package com.mowtiie.writa.feature.tags
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -21,17 +23,23 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.tag_change_failed
 import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_delete_branch
+import com.mowtiie.writa.shared.generated.resources.tag_delete_branch_message
+import com.mowtiie.writa.shared.generated.resources.tag_delete_level
 import com.mowtiie.writa.shared.generated.resources.tag_delete_message
 import com.mowtiie.writa.shared.generated.resources.tag_delete_title
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_message
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
+import com.mowtiie.writa.shared.generated.resources.tag_move_under_itself
 import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_new_create
 import com.mowtiie.writa.shared.generated.resources.tag_new_exists
@@ -39,7 +47,9 @@ import com.mowtiie.writa.shared.generated.resources.tag_new_message
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_label
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
+import com.mowtiie.writa.shared.generated.resources.tag_rename_under
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -89,9 +99,32 @@ internal fun NewTagDialog(
     )
 }
 
+/** Whether [tag] has tags under it and [name] is one of its own places, where it cannot move. */
+internal fun movesUnderItself(
+    tag: String,
+    name: String,
+    existing: List<String>,
+): Boolean = Tags.countUnder(existing, tag) > 0 && Tags.key(name) != Tags.key(tag) && TagPath.isUnder(name, tag)
+
+/** What renaming [tag] does to the tags under it, or why [name] can't be taken; null when there is nothing to say. */
+@Composable
+internal fun renameNote(
+    tag: String,
+    name: String,
+    existing: List<String>,
+): String? {
+    val under = Tags.countUnder(existing, tag)
+    return when {
+        movesUnderItself(tag, name, existing) -> stringResource(Res.string.tag_move_under_itself)
+        under > 0 -> pluralStringResource(Res.plurals.tag_rename_under, under, under)
+        else -> null
+    }
+}
+
 /**
- * Renames [tag]. A name that another tag in [existing] already has (whatever its case) merges the two, after asking;
- * the merged tag keeps that tag's spelling. The dialog stays open, saying so, if [onRename] couldn't write the change.
+ * Renames [tag], and the tags under it with it. A name that another tag in [existing] already has (whatever its case)
+ * merges the two, after asking; the merged tag keeps that tag's spelling. The dialog stays open, saying so, if
+ * [onRename] couldn't write the change.
  */
 @Composable
 internal fun RenameTagDialog(
@@ -125,7 +158,9 @@ internal fun RenameTagDialog(
         val other = existing.firstOrNull { Tags.key(it) == Tags.key(name) && Tags.key(it) != Tags.key(tag) }
         if (other != null) merging = other else run(name)
     }
-    val canSave = !busy && name.isNotEmpty() && name != tag
+    val refused = movesUnderItself(tag, name, existing)
+    val canSave = !busy && name.isNotEmpty() && name != tag && !refused
+    val note = renameNote(tag, name, existing)
 
     val target = merging
     if (target != null) {
@@ -165,6 +200,8 @@ internal fun RenameTagDialog(
                     onValueChange = { if (Tags.fits(it.text)) field = it },
                     label = { Text(stringResource(Res.string.tag_rename_label)) },
                     prefix = { Text("#") },
+                    supportingText = note?.let { { Text(it) } },
+                    isError = refused,
                     singleLine = true,
                     enabled = !busy,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
@@ -181,13 +218,19 @@ internal fun RenameTagDialog(
     )
 }
 
-/** Asks before removing [tag] from every note; the notes stay. Stays open, saying so, if [onDelete] fails. */
+/**
+ * Asks before removing [tag] from every note; the notes stay. With tags [under] it, asks too whether they go or move
+ * up a level. Stays open, saying so, if [onDelete] fails.
+ */
 @Composable
 internal fun DeleteTagDialog(
     tag: String,
-    onDelete: suspend () -> Boolean,
+    under: Int,
+    onDelete: suspend (keepUnder: Boolean) -> Boolean,
     onDismiss: () -> Unit,
 ) {
+    // Keeping the tags under it loses less, so it is the choice to start with.
+    var keepUnder by rememberSaveable { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -196,7 +239,23 @@ internal fun DeleteTagDialog(
         title = { Text(stringResource(Res.string.tag_delete_title, tag)) },
         text = {
             DialogContent {
-                Text(stringResource(Res.string.tag_delete_message))
+                if (under == 0) {
+                    Text(stringResource(Res.string.tag_delete_message))
+                } else {
+                    Text(stringResource(Res.string.tag_delete_branch_message))
+                    Column(Modifier.selectableGroup()) {
+                        ChoiceRow(
+                            label = stringResource(Res.string.tag_delete_level, tag),
+                            selected = keepUnder,
+                            onClick = { keepUnder = true },
+                        )
+                        ChoiceRow(
+                            label = pluralStringResource(Res.plurals.tag_delete_branch, under, tag, under),
+                            selected = !keepUnder,
+                            onClick = { keepUnder = false },
+                        )
+                    }
+                }
                 if (failed) FailedText()
             }
         },
@@ -206,7 +265,7 @@ internal fun DeleteTagDialog(
                     busy = true
                     failed = false
                     scope.launch {
-                        if (onDelete()) {
+                        if (onDelete(under > 0 && keepUnder)) {
                             onDismiss()
                         } else {
                             busy = false
