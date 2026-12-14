@@ -101,6 +101,32 @@ class EditorViewModelTest {
         }
 
     @Test
+    fun aLinkToAHeadingOpensItsNoteThereUnlessATitleHasTheHash() =
+        runTest {
+            seed(note(1, "Plans"))
+            seed(note(2, "Trip"))
+            seed(note(3, "C# notes"))
+            val viewModel = open(1)
+
+            viewModel.onNoteLink("Trip#Day 1")
+            assertEquals(EditorEvent.OpenNote(2, "Day 1"), viewModel.events.first())
+
+            viewModel.onNoteLink("C# notes")
+            assertEquals(EditorEvent.OpenNote(3), viewModel.events.first())
+
+            // A heading of this note is scrolled to, not opened.
+            viewModel.onNoteLink("plans#Next")
+            scheduler.advanceUntilIdle()
+            assertEquals("Next", viewModel.state.value.jumpTo)
+            viewModel.onJumped()
+            assertNull(viewModel.state.value.jumpTo)
+
+            viewModel.onNoteLink("Nowhere#Top")
+            scheduler.advanceUntilIdle()
+            assertEquals("Nowhere", viewModel.state.value.missingLink)
+        }
+
+    @Test
     fun aLinkFindsArchivedNotesButNotTrashedOnes() =
         runTest {
             seed(note(1, "Plans"))

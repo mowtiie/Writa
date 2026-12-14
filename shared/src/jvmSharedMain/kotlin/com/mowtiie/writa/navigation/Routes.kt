@@ -25,6 +25,8 @@ data class EditorRoute(
     val noteId: Long = NEW_NOTE,
     /** For a new note, a tag it starts with: the tag view it was made from. Ignored for an existing note. */
     val tag: String? = null,
+    /** A heading to show, when a link to the note named one. */
+    val heading: String? = null,
 ) {
     companion object {
         /** The editor's "no note yet": a new note. Real ids are never -1. */
@@ -35,6 +37,9 @@ data class EditorRoute(
 
         /** The name the starting tag has in the saved state. */
         val TAG_KEY: String = serializer().descriptor.getElementName(1)
+
+        /** The name the heading has in the saved state. */
+        val HEADING_KEY: String = serializer().descriptor.getElementName(2)
     }
 }
 

@@ -282,11 +282,12 @@ class EditorActions(
     val onCreateLinkedNote: () -> Unit = {},
     val onMissingLinkDismissed: () -> Unit = {},
     /** Opens another note (one a link led to): over this one on the phone, in its place on the desktop. */
-    val onOpenNote: (Long) -> Unit = {},
+    val onOpenNote: (Long, String?) -> Unit = { _, _ -> },
+    val onJumped: () -> Unit = {},
 )
 
 /** How the editor opens another note a link leads to; provided by whatever hosts the editor. */
-val LocalNoteOpener = staticCompositionLocalOf<(Long) -> Unit> { {} }
+val LocalNoteOpener = staticCompositionLocalOf<(Long, String?) -> Unit> { { _, _ -> } }
 
 @Composable
 fun EditorDestination(
@@ -325,6 +326,7 @@ fun EditorDestination(
                 onCreateLinkedNote = viewModel::onCreateLinkedNote,
                 onMissingLinkDismissed = viewModel::onMissingLinkDismissed,
                 onOpenNote = openNote,
+                onJumped = viewModel::onJumped,
             )
         }
     // `[[Title]]` links in the formatted note go to the view model, which finds the note.
@@ -348,7 +350,7 @@ fun EditorScreen(
     CollectEvents(events) { event ->
         when (event) {
             EditorEvent.Close -> actions.onClose()
-            is EditorEvent.OpenNote -> actions.onOpenNote(event.id)
+            is EditorEvent.OpenNote -> actions.onOpenNote(event.id, event.heading)
         }
     }
     state.missingLink?.let { title -> MissingNoteDialog(title, actions) }
@@ -688,7 +690,7 @@ private fun EditorPages(
         return
     }
     if (state.mode == EditorMode.Preview) {
-        NotePreview(state, content)
+        NotePreview(state, content, onJumped = actions.onJumped)
     } else {
         WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
     }
@@ -1478,6 +1480,7 @@ internal fun NotePreview(
     state: EditorUiState,
     content: TextFieldState,
     modifier: Modifier = Modifier,
+    onJumped: () -> Unit = {},
 ) {
     val draft = state.draft
     val text = content.text.toString()
@@ -1489,7 +1492,9 @@ internal fun NotePreview(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + navigationBar),
         onTaskToggle = content::toggleTask,
-        footer = { backlinks(state.backlinks, openNote) },
+        footer = { backlinks(state.backlinks) { openNote(it, null) } },
+        jumpTo = state.jumpTo,
+        onJumped = onJumped,
     ) {
         if (draft.title.isNotBlank()) {
             item(contentType = "title") {

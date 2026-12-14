@@ -110,18 +110,22 @@ internal fun ListWithEditor(
     // The open note (or EditorRoute.NEW_NOTE), and a count that gives each opening an editor of its own.
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var openHeading by rememberSaveable { mutableStateOf<String?>(null) }
     var session by rememberSaveable { mutableIntStateOf(0) }
     // A note waiting for the open editor to close, and how many times it has been asked to.
     var pendingId by remember { mutableStateOf<Long?>(null) }
     var pendingTag by remember { mutableStateOf<String?>(null) }
+    var pendingHeading by remember { mutableStateOf<String?>(null) }
     var closeRequests by remember { mutableIntStateOf(0) }
 
     fun open(
         id: Long,
         withTag: String?,
+        atHeading: String?,
     ) {
         openId = id
         openTag = withTag
+        openHeading = atHeading
         session++
         closeRequests = 0
     }
@@ -129,11 +133,12 @@ internal fun ListWithEditor(
     fun show(
         id: Long,
         withTag: String?,
+        atHeading: String? = null,
     ) {
         val current = openId
         when {
             current == null -> {
-                open(id, withTag)
+                open(id, withTag, atHeading)
             }
 
             current == id && id != EditorRoute.NEW_NOTE -> {
@@ -143,6 +148,7 @@ internal fun ListWithEditor(
             else -> {
                 pendingId = id
                 pendingTag = withTag
+                pendingHeading = atHeading
                 closeRequests++
             }
         }
@@ -163,16 +169,17 @@ internal fun ListWithEditor(
         detail = {
             if (noteId != null) {
                 EditorPane(
-                    onOpenNote = { show(it, null) },
+                    onOpenNote = { id, heading -> show(id, null, heading) },
                     noteId = noteId,
                     tag = openTag,
+                    heading = openHeading,
                     session = session,
                     closeRequests = closeRequests,
                     onClose = {
                         val next = pendingId
                         if (next != null) {
                             pendingId = null
-                            open(next, pendingTag)
+                            open(next, pendingTag, pendingHeading)
                         } else {
                             openId = null
                         }
@@ -189,9 +196,10 @@ internal fun ListWithEditor(
 @Composable
 private fun EditorPane(
     /** A linked note, opened in this one's place (after asking about unsaved changes). */
-    onOpenNote: (Long) -> Unit,
+    onOpenNote: (Long, String?) -> Unit,
     noteId: Long,
     tag: String?,
+    heading: String?,
     session: Int,
     closeRequests: Int,
     onClose: () -> Unit,
@@ -203,7 +211,12 @@ private fun EditorPane(
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
         val viewModel =
             viewModel(viewModelStoreOwner = owner) {
-                val args = mapOf(EditorRoute.NOTE_ID_KEY to noteId, EditorRoute.TAG_KEY to tag)
+                val args =
+                    mapOf(
+                        EditorRoute.NOTE_ID_KEY to noteId,
+                        EditorRoute.TAG_KEY to tag,
+                        EditorRoute.HEADING_KEY to heading,
+                    )
                 EditorViewModel(SavedStateHandle(args), repository, keepOpenOnSave = true)
             }
         CompositionLocalProvider(LocalNoteOpener provides onOpenNote) {

@@ -6,17 +6,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,6 +54,7 @@ import com.mikepenz.markdown.utils.resolveImageAlt
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.intellij.markdown.MarkdownElementTypes
 import org.jetbrains.compose.resources.stringResource
@@ -58,6 +66,7 @@ import org.jetbrains.compose.resources.stringResource
  * - Images are never loaded: no image module is included, and an image shows as its alt text.
  * - Tables are drawn by [MarkdownTableBlock], fenced code by [MarkdownCodeFenceBlock].
  * - `[[Title]]` links to another note ([NoteLinks]); a click goes to [LocalNoteLinkClick].
+ * - A link to a heading of the same note scrolls [MarkdownPreview] to it ([HeadingAnchors]).
  * - Checkboxes call `onTaskToggle` with the offset of their `[` in the content, for [TaskLists.toggle]. Without it
  *   they are read-only.
  */
@@ -94,6 +103,9 @@ fun MarkdownPreview(
     onLinkBlocked: (String) -> Unit = {},
     /** Rows after the note (the notes that link to it), scrolling with it. */
     footer: LazyListScope.() -> Unit = {},
+    /** A heading to scroll to once the note is formatted (a link from another note named it). */
+    jumpTo: String? = null,
+    onJumped: () -> Unit = {},
     // Last, so callers' trailing lambda stays the header.
     header: LazyListScope.() -> Unit = {},
 ) {
@@ -101,11 +113,16 @@ fun MarkdownPreview(
         PlainPreview(content, modifier, contentPadding, header, footer)
         return
     }
+    val list = rememberLazyListState()
+    // The rows before the note's first block, counted as they are added.
+    val rowsAbove = remember { intArrayOf(0) }
+    var clicked by remember { mutableStateOf<String?>(null) }
     RenderMarkdown(
         content = content,
         modifier = modifier,
         onTaskToggle = onTaskToggle,
         onLinkBlocked = onLinkBlocked,
+        onAnchor = { clicked = it },
         loading = { loadingModifier -> LazyColumn(loadingModifier, contentPadding = contentPadding) { header() } },
     ) { state, components, successModifier ->
         val formattable by produceState<Boolean?>(null, state) {
@@ -121,8 +138,18 @@ fun MarkdownPreview(
             }
 
             true -> {
-                LazyColumn(successModifier, contentPadding = contentPadding) {
-                    header()
+                val anchor = clicked ?: jumpTo
+                LaunchedEffect(anchor, state) {
+                    if (anchor == null) return@LaunchedEffect
+                    val block = HeadingAnchors.blockOf(state.node, state.content, anchor)
+                    if (block != null) {
+                        snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > rowsAbove[0] + block }
+                        list.animateScrollToItem(rowsAbove[0] + block)
+                    }
+                    if (clicked != null) clicked = null else onJumped()
+                }
+                LazyColumn(successModifier, state = list, contentPadding = contentPadding) {
+                    rowsAbove[0] = countingRows(header)
                     items(
                         items = state.node.children,
                         key = { it.startOffset },
@@ -133,6 +160,39 @@ fun MarkdownPreview(
             }
         }
     }
+}
+
+/** Adds [rows] to this list and returns how many there were. */
+private fun LazyListScope.countingRows(rows: LazyListScope.() -> Unit): Int {
+    var count = 0
+    val list = this
+    val counting =
+        object : LazyListScope by list {
+            override fun item(
+                key: Any?,
+                contentType: Any?,
+                content: @Composable LazyItemScope.() -> Unit,
+            ) {
+                count++
+                list.item(key, contentType, content)
+            }
+
+            override fun items(
+                count: Int,
+                key: ((index: Int) -> Any)?,
+                contentType: (index: Int) -> Any?,
+                itemContent: @Composable LazyItemScope.(index: Int) -> Unit,
+            ) {
+                countItems(count)
+                list.items(count, key, contentType, itemContent)
+            }
+
+            private fun countItems(added: Int) {
+                count += added
+            }
+        }
+    counting.rows()
+    return count
 }
 
 @Composable
@@ -168,14 +228,16 @@ private fun RenderMarkdown(
     modifier: Modifier,
     onTaskToggle: ((offset: Int) -> Unit)?,
     onLinkBlocked: (String) -> Unit,
+    onAnchor: (String) -> Unit = {},
     loading: @Composable (Modifier) -> Unit = { Box(it) },
     success: @Composable (State.Success, MarkdownComponents, Modifier) -> Unit,
 ) {
     val platformHandler = LocalUriHandler.current
     val onNoteLink = LocalNoteLinkClick.current
+    val anchor by rememberUpdatedState(onAnchor)
     val safeHandler =
         remember(platformHandler, onLinkBlocked, onNoteLink) {
-            SafeUriHandler(platformHandler, onLinkBlocked, onNoteLink)
+            SafeUriHandler(platformHandler, onLinkBlocked, onNoteLink) { anchor(it) }
         }
     // `[[Title]]` as links, every offset kept (see NoteLinks), so checkboxes still toggle the right character.
     val prepared = remember(content) { NoteLinks.prepare(content) }

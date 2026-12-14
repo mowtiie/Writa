@@ -202,7 +202,10 @@ fun WritaNavHost(
             }
             composable<EditorRoute> {
                 // A linked note opens over this one; Back comes back here.
-                CompositionLocalProvider(LocalNoteOpener provides { navController.navigate(EditorRoute(it)) }) {
+                val openLinked: (Long, String?) -> Unit = { id, heading ->
+                    navController.navigate(EditorRoute(id, heading = heading))
+                }
+                CompositionLocalProvider(LocalNoteOpener provides openLinked) {
                     editor { navController.popBackStack() }
                 }
             }

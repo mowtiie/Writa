@@ -80,9 +80,10 @@ sealed interface EditorMessage {
 sealed interface EditorEvent {
     data object Close : EditorEvent
 
-    /** A `[[Title]]` link led to this note (or made it): open it. */
+    /** A `[[Title]]` link led to this note (or made it): open it, at [heading] if the link named one. */
     data class OpenNote(
         val id: Long,
+        val heading: String? = null,
     ) : EditorEvent
 }
 
@@ -116,6 +117,8 @@ data class EditorUiState(
     val missingLink: String? = null,
     /** The other notes' titles, most recently edited first, for suggestions while a `[[` link is typed. */
     val noteTitles: List<String> = emptyList(),
+    /** A heading the preview should scroll to, until it has. */
+    val jumpTo: String? = null,
     /** The notes that link to this one (`[[Its title]]`), most recently edited first. */
     val backlinks: List<Backlink> = emptyList(),
 ) {
