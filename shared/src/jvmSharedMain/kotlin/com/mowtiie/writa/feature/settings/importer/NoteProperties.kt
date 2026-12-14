@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.settings.importer
 
+import com.mowtiie.writa.core.ui.markdown.FrontMatter
 import com.mowtiie.writa.feature.notes.noteDate
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -52,8 +53,6 @@ internal class NoteProperties(
     ): String? = keys.firstNotNullOfOrNull { key -> first(key)?.let { readDate(it, zone) } }
 
     companion object {
-        // A key starts with a letter, so prose and list items are not taken for one.
-        private val yamlKey = Regex("""^(\p{L}[\p{L}\p{N} _.-]*?):(?:\s+(.*?))?\s*$""")
         private val logseqKey = Regex("""^(\p{L}[\p{L}\p{N}_-]*)::(?:\s+(.*?))?\s*$""")
         private val blockScalar = Regex("[>|][+-]?")
         private val escapedQuote = Regex("""\\(["\\])""")
@@ -67,16 +66,13 @@ internal class NoteProperties(
          */
         private fun frontMatter(text: String): NoteProperties? {
             val lines = text.split('\n')
-            if (lines.first().trimEnd() != "---") return null
-            val end = (1 until lines.size).firstOrNull { lines[it].trimEnd() == "---" || lines[it].trimEnd() == "..." }
-            if (end == null) return null
+            val end = FrontMatter.closingLine(lines) ?: return null
             val values = mutableMapOf<String, List<String>>()
             val scalars = mutableSetOf<String>()
             var i = 1
             while (i < end) {
                 val line = lines[i++]
-                if (line.isBlank() || line.startsWith("#")) continue
-                val match = yamlKey.find(line) ?: return null
+                val match = FrontMatter.key.find(line) ?: continue
                 // Everything indented (or a list item) under the key belongs to it.
                 val block = mutableListOf<String>()
                 while (i < end && (lines[i].isBlank() || lines[i].first() in " \t" || lines[i].startsWith("- "))) {
@@ -88,7 +84,6 @@ internal class NoteProperties(
                 values[key] = valueOf(value, block)
                 if (value.isNotEmpty() && !value.startsWith("[")) scalars += key
             }
-            if (values.isEmpty()) return null
             return NoteProperties(values, scalars, body(lines.drop(end + 1)))
         }
 

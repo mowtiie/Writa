@@ -182,6 +182,95 @@ class MarkdownTextTest {
         rule.onNodeWithText("Paragraph 2000").assertExists()
     }
 
+    private fun assertShown(text: String) = rule.onNodeWithText(text, substring = true).assertExists()
+
+    @Test
+    fun simpleHtmlIsDrawnAndOtherTagsStayAsText() {
+        show("One<br>two H<sub>2</sub>O <u>under</u> <span>kept</span><!-- gone -->")
+
+        assertShown("One\ntwo H2O under <span>kept</span>")
+        rule.onNodeWithText("gone", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aDetailsBlockShowsItsSummaryAndContent() {
+        show("<details>\n<summary>More here</summary>\n\nThe **hidden** part\n\n</details>")
+
+        assertShown("More here")
+        assertShown("The hidden part")
+        rule.onNodeWithText("<", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun calloutsShowTheirTitleAndText() {
+        show("> [!info] With a title\n> Said **here**.\n\n> [!bug]-\n> Folded text\n\n> [!NOTE]\n> From GitHub")
+
+        assertShown("With a title")
+        assertShown("Said here.")
+        assertShown("Bug")
+        assertShown("Folded text")
+        assertShown("From GitHub")
+        rule.onNodeWithText("[!", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun footnotesAreNumberedAndTheirDefinitionsListed() {
+        show("Word[^long] and[^2].\n\n[^long]: The **first** note\n[^2]: Second")
+
+        assertShown("Word1 and2.")
+        assertShown("1. The first note")
+        assertShown("2. Second")
+        rule.onNodeWithText("[^", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aOneWordFootnoteIsStillShown() {
+        show("Word[^1].\n\n[^1]: Oneword")
+
+        assertShown("Word1.")
+        assertShown("1. Oneword")
+    }
+
+    @Test
+    fun mathsKeepsItsDollarsAndSoDoesMoney() {
+        show("Energy \$e = mc^2\$, bills $100 and $50.\n\n==marked==")
+
+        assertShown("Energy \$e = mc^2\$, bills $100 and $50.")
+        assertShown("marked")
+    }
+
+    @Test
+    fun codeInAnAddedLanguageStaysAsWritten() {
+        show("```json\n{\"a\": 1}\n```")
+
+        assertShown("{\"a\": 1}")
+    }
+
+    @Test
+    fun everyKindOfTaskBoxToggles() {
+        val content = "* [ ] star\n\n+ [ ] plus\n\n1. [ ] ordered\n"
+        val toggled = mutableListOf<Int>()
+        rule.setContent { WritaTheme(darkTheme = false) { MarkdownText(content, onTaskToggle = { toggled += it }) } }
+        val boxes = SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)
+        rule.waitUntil(5_000) { rule.onAllNodes(boxes).fetchSemanticsNodes().size == 3 }
+
+        repeat(3) { rule.onAllNodes(boxes)[it].performClick() }
+
+        assertEquals(
+            listOf(content.indexOf("[ ] star"), content.indexOf("[ ] plus"), content.indexOf("[ ] ordered")),
+            toggled,
+        )
+    }
+
+    @Test
+    fun frontMatterShowsAsABoxOfPropertiesNotAsAHeading() {
+        preview("---\ntitle: A\nstate: draft\n---\n\nThe text")
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("The text")).fetchSemanticsNodes().isNotEmpty() }
+
+        rule.onNodeWithText("title: A\nstate: draft").assertExists()
+        rule.onAllNodes(isHeading()).fetchSemanticsNodes().let { assertEquals(0, it.size) }
+    }
+
     @Test
     fun aLinkToAHeadingScrollsThePreviewToIt() {
         val filler = (1..60).joinToString("\n\n") { "Paragraph $it" }

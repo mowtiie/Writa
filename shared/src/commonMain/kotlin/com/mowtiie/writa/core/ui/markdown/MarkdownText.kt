@@ -34,10 +34,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,11 +43,12 @@ import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.compose.MarkdownSuccess
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownBlockQuote
+import com.mikepenz.markdown.compose.elements.MarkdownParagraph
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.State
-import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.utils.resolveImageAlt
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
@@ -64,6 +63,8 @@ import org.jetbrains.compose.resources.stringResource
  *
  * - Links open only when [SafeLinks] allows them.
  * - Images are never loaded: no image module is included, and an image shows as its alt text.
+ * - What other apps write on top of that is drawn by MarkdownExtras: a little HTML, callouts, footnotes, maths and a
+ *   block of properties ([FrontMatter]).
  * - Tables are drawn by [MarkdownTableBlock], fenced code by [MarkdownCodeFenceBlock].
  * - `[[Title]]` links to another note ([NoteLinks]); a click goes to [LocalNoteLinkClick].
  * - A link to a heading of the same note scrolls [MarkdownPreview] to it ([HeadingAnchors]).
@@ -143,15 +144,33 @@ fun MarkdownPreview(
                     if (anchor == null) return@LaunchedEffect
                     val block = HeadingAnchors.blockOf(state.node, state.content, anchor)
                     if (block != null) {
-                        snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > rowsAbove[0] + block }
-                        list.animateScrollToItem(rowsAbove[0] + block)
+                        val start = state.node.children[block].startOffset
+                        val box = if (FrontMatter.length(content) > 0) 1 else 0
+                        val hidden = state.node.children.count { it.startOffset < FrontMatter.length(content) }
+                        val row = rowsAbove[0] + box + block - hidden
+                        if (start >= FrontMatter.length(content)) {
+                            snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > row }
+                            list.animateScrollToItem(row)
+                        }
                     }
                     if (clicked != null) clicked = null else onJumped()
                 }
+                val properties = remember(content) { FrontMatter.length(content) }
+                // The parser reads the block as a rule and a heading; a box stands in for those.
+                val blocks =
+                    remember(state.node, properties) {
+                        state.node.children.filter {
+                            it.startOffset >=
+                                properties
+                        }
+                    }
                 LazyColumn(successModifier, state = list, contentPadding = contentPadding) {
                     rowsAbove[0] = countingRows(header)
+                    if (properties > 0) {
+                        item(contentType = "properties") { PropertiesBox(FrontMatter.properties(content)) }
+                    }
                     items(
-                        items = state.node.children,
+                        items = blocks,
                         key = { it.startOffset },
                         contentType = { it.type },
                     ) { node -> MarkdownElement(node, components, state.content) }
@@ -240,21 +259,11 @@ private fun RenderMarkdown(
             SafeUriHandler(platformHandler, onLinkBlocked, onNoteLink) { anchor(it) }
         }
     // `[[Title]]` as links, every offset kept (see NoteLinks), so checkboxes still toggle the right character.
-    val prepared = remember(content) { NoteLinks.prepare(content) }
+    val prepared = remember(content) { Footnotes.prepare(NoteLinks.prepare(content)) }
     val components = remember(onTaskToggle) { writaComponents(onTaskToggle) }
-    // Images inside text become alt text while the text is built, so the renderer never makes an image placeholder.
-    val altColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val annotator =
-        remember(altColor) {
-            markdownAnnotator { source, child ->
-                if (child.type != MarkdownElementTypes.IMAGE) return@markdownAnnotator false
-                val alt = child.resolveImageAlt(source)
-                if (!alt.isNullOrBlank()) {
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = altColor)) { append(alt) }
-                }
-                true
-            }
-        }
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val tint = MaterialTheme.colorScheme.secondaryContainer
+    val annotator = remember(quiet, tint) { writaAnnotator(InlineColors(quiet, tint)) }
     CompositionLocalProvider(LocalUriHandler provides safeHandler) {
         Markdown(
             content = prepared,
@@ -287,29 +296,68 @@ private fun writaTypography() =
         )
     }
 
-private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownComponents =
-    markdownComponents(
-        checkbox = { model ->
-            val offset = model.node.startOffset
-            TaskCheckbox(TaskLists.isChecked(model.content, offset), onTaskToggle?.let { toggle -> { toggle(offset) } })
-        },
-        // Coloured by the fence's language, in the app's colours; plain without one.
-        codeFence = { model -> MarkdownCodeFenceBlock(model.content, model.node, model.typography.code) },
-        // Writa's own table: columns sized to their content, scrolling sideways, aligned as written.
-        table = { model -> MarkdownTableBlock(model.content, model.node) },
-        // Only images the renderer lays out as blocks get here; the annotator handles the rest.
-        image = { model ->
-            val alt = model.node.resolveImageAlt(model.content)
-            if (!alt.isNullOrBlank()) {
-                Text(
-                    text = alt,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontStyle = FontStyle.Italic,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownComponents {
+    // Callouts and custom blocks render their children with these same components.
+    lateinit var components: MarkdownComponents
+    components =
+        markdownComponents(
+            checkbox = { model ->
+                val offset = model.node.startOffset
+                TaskCheckbox(
+                    TaskLists.isChecked(model.content, offset),
+                    onTaskToggle?.let { toggle -> { toggle(offset) } },
                 )
-            }
-        },
-    )
+            },
+            // Coloured by the fence's language, in the app's colours; plain without one.
+            codeFence = { model -> MarkdownCodeFenceBlock(model.content, model.node, model.typography.code) },
+            // Writa's own table: columns sized to their content, scrolling sideways, aligned as written.
+            table = { model -> MarkdownTableBlock(model.content, model.node) },
+            // Only images the renderer lays out as blocks get here; the annotator handles the rest.
+            image = { model ->
+                val alt = model.node.resolveImageAlt(model.content)
+                if (!alt.isNullOrBlank()) {
+                    Text(
+                        text = alt,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            paragraph = { model ->
+                val definitions =
+                    remember(model.node, model.content) {
+                        Footnotes.definitions(model.content, model.node.startOffset, model.node.endOffset)
+                    }
+                if (definitions.isEmpty()) {
+                    MarkdownParagraph(model.content, model.node, style = model.typography.paragraph)
+                } else {
+                    FootnoteDefinitions(model, definitions)
+                }
+            },
+            blockQuote = { model ->
+                val first = model.node.children.firstOrNull { it.type == MarkdownElementTypes.PARAGRAPH }
+                val head =
+                    first?.let {
+                        Callouts.headOf(model.content.substring(it.startOffset, it.endOffset).substringBefore('\n'))
+                    }
+                if (first != null && head != null) {
+                    Callout(model, head, first, components)
+                } else {
+                    MarkdownBlockQuote(model.content, model.node, style = model.typography.quote)
+                }
+            },
+            // Every node the renderer has no component for comes here, so the rest still show their children.
+            custom = { type, model ->
+                if (type == MarkdownElementTypes.HTML_BLOCK) {
+                    HtmlBlock(model)
+                } else {
+                    model.node.children.forEach { MarkdownElement(it, components, model.content) }
+                }
+            },
+        )
+    return components
+}
 
 /**
  * A task-list checkbox, sized to sit in line with its text. It grows with the font size, so it stays as big as the
