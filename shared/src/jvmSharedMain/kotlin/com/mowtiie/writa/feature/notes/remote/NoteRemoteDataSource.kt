@@ -160,6 +160,8 @@ class NoteRemoteDataSource(
             if (withArchived) put("archived", archived)
             if (forCreate && clientId != null) put("client_id", clientId)
             if (forCreate && deletedAt != null) put("deleted_at", deletedAt)
+            if (forCreate && createdAt != null) put("created_at", createdAt)
+            if (forCreate && updatedAt != null) put("updated_at", updatedAt)
         }
 
     private fun NotePatch.toJson(): JsonObject =

@@ -3,6 +3,7 @@ package com.mowtiie.writa.feature.settings.backup
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.cache.NewNote
+import com.mowtiie.writa.feature.notes.noteDate
 import kotlinx.io.IOException
 
 /** The file is not a backup: it is malformed, or has no notes array. */
@@ -16,7 +17,7 @@ class UnsupportedBackupVersionException(
     val version: Int,
 ) : IOException("Backup version $version is newer than this app understands")
 
-/** A note as the file holds it. No ids are exported, and `createdAt` is informational only. */
+/** A note as the file holds it. No ids are exported. */
 data class BackupNote(
     val title: String,
     val content: String,
@@ -24,6 +25,7 @@ data class BackupNote(
     val tags: List<String>,
     val pinned: Boolean,
     val archived: Boolean,
+    val updatedAt: String? = null,
 )
 
 /** One entry of the `notes` array as read from the file; anything of the wrong type has already been dropped. */
@@ -34,6 +36,7 @@ data class RawBackupNote(
     val pinned: Boolean?,
     val archived: Boolean?,
     val tags: List<String>?,
+    val updatedAt: String? = null,
 )
 
 /** What was read from the file, in whatever order its keys came. A null [notes] means there was no array. */
@@ -66,13 +69,14 @@ object BackupRules {
             tags = Tags.normalize(raw.tags),
             pinned = raw.pinned ?: false,
             archived = raw.archived ?: false,
+            updatedAt = raw.updatedAt,
         )
     }
 
     /** Trashed notes are not exported; archived ones are. */
     fun selectForExport(notes: List<Note>): List<Note> = notes.filterNot { it.isTrashed }
 
-    /** A backup note to create on this device. `createdAt` is informational, so the note is dated when it is imported. */
+    /** A backup note to create on this device, keeping its dates. One without a usable date is dated now. */
     fun toNewNote(note: BackupNote): NewNote =
         NewNote(
             title = note.title,
@@ -80,6 +84,8 @@ object BackupRules {
             tags = note.tags,
             pinned = note.pinned,
             archived = note.archived,
+            createdAt = noteDate(note.createdAt),
+            updatedAt = noteDate(note.updatedAt),
         )
 
     fun toBackupNote(note: Note): BackupNote =
@@ -90,5 +96,6 @@ object BackupRules {
             tags = note.tags,
             pinned = note.pinned,
             archived = note.archived,
+            updatedAt = note.updatedAt,
         )
 }

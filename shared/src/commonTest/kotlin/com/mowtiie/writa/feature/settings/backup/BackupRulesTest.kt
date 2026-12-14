@@ -167,7 +167,7 @@ class BackupRulesTest {
     // ---------------------------- importing ----------------------------
 
     @Test
-    fun importingMakesNewNotesAndIgnoresTheCreationTime() {
+    fun importingMakesNewNotesWithTheirDates() {
         val new =
             BackupRules.toNewNote(
                 BackupNote(
@@ -177,10 +177,34 @@ class BackupRulesTest {
                     tags = listOf("a"),
                     pinned = true,
                     archived = true,
+                    updatedAt = "2021-02-03T04:05:06+00:00",
                 ),
             )
 
-        assertEquals(NewNote("T", "C", listOf("a"), pinned = true, archived = true), new)
+        assertEquals(
+            NewNote(
+                "T",
+                "C",
+                listOf("a"),
+                pinned = true,
+                archived = true,
+                createdAt = "2020-01-01T00:00:00Z",
+                updatedAt = "2021-02-03T04:05:06Z",
+            ),
+            new,
+        )
+    }
+
+    @Test
+    fun aDateTheServerWouldRefuseIsLeftOut() {
+        for (date in listOf("yesterday", "", "+12000-01-01T00:00:00Z")) {
+            val note = BackupNote("T", "", date, emptyList(), pinned = false, archived = false, updatedAt = date)
+
+            val new = BackupRules.toNewNote(note)
+
+            assertEquals(null, new.createdAt, date)
+            assertEquals(null, new.updatedAt, date)
+        }
     }
 
     @Test
