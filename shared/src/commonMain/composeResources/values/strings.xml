@@ -51,6 +51,25 @@
     <string name="notebook_line_description">Notebook: %1$s. Tap to change.</string>
     <string name="notebook_moved_message">Moved to %1$s</string>
     <string name="notebook_path_separator"> › </string>
+    <string name="notebook_rename">Rename</string>
+    <string name="notebook_rename_title">Rename notebook</string>
+    <string name="notebook_rename_failed">Couldn\'t change the notebook</string>
+    <string name="notebook_move_notebook">Move to…</string>
+    <string name="notebook_move_notebook_title">Move notebook</string>
+    <string name="notebook_top_level">Top level</string>
+    <string name="notebook_delete">Delete</string>
+    <string name="notebook_delete_title">Delete “%1$s”?</string>
+    <string name="notebook_delete_up_notes">Move its notes up a level</string>
+    <plurals name="notebook_delete_up_both">
+        <item quantity="one">Move its notes and %1$d notebook up a level</item>
+        <item quantity="other">Move its notes and %1$d notebooks up a level</item>
+    </plurals>
+    <string name="notebook_delete_trash">Put its notes in the trash</string>
+    <string name="notebook_delete_inside">The notebooks inside it move up a level either way.</string>
+    <string name="notebook_merge_title">Merge notebooks?</string>
+    <string name="notebook_merge_message">There is a notebook named “%1$s” here already. Merging puts the notes and notebooks of both in it.</string>
+    <string name="notebook_merge">Merge</string>
+    <string name="notebook_actions">Notebook actions</string>
     <string name="notebooks_title">Notebooks</string>
     <string name="notebook_new">New notebook</string>
     <string name="notebook_new_sub">New sub-notebook</string>

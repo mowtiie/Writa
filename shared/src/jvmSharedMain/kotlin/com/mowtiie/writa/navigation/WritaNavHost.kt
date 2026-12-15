@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,6 +35,8 @@ import com.mowtiie.writa.feature.auth.LoginDialogContent
 import com.mowtiie.writa.feature.editor.EditorDestination
 import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.editor.LocalNoteOpener
+import com.mowtiie.writa.feature.notebooks.Notebook
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -114,8 +117,18 @@ fun WritaNavHost(
                 ?.takeIf { style == NavigationStyle.Rail && current?.destination?.hasRoute(LoginRoute::class) == true }
                 ?.place()
 
-    /** The notebook being named, and where it goes (the top level, or inside a notebook). */
+    /** The notebook a rename, move or delete was asked for, until its dialog is closed. */
+    var managing by rememberSaveable(stateSaver = NotebookRequestSaver) { mutableStateOf<NotebookRequest?>(null) }
     var creatingIn by rememberSaveable(stateSaver = NewNotebookIn.Saver) { mutableStateOf<NewNotebookIn?>(null) }
+    val manage: (String, NotebookAction) -> Unit = { id, action ->
+        if (action ==
+            NotebookAction.NewInside
+        ) {
+            creatingIn = NewNotebookIn(id)
+        } else {
+            managing = NotebookRequest(id, action)
+        }
+    }
 
     /** The list's ways out; in a tag view, [tag], a new note starts with the tag and Back returns to the Tags screen. */
     fun notesNavigation(
@@ -127,7 +140,7 @@ fun WritaNavHost(
         onOpenDrawer = openDrawer,
         onBack = { navController.popBackStack() },
         onOpenNotebook = { navController.navigate(NotebookRoute(it)) },
-        onNewNotebookInside = { creatingIn = NewNotebookIn(it) },
+        onNotebookAction = { id, action -> manage(id, action) },
     )
 
     /**
@@ -155,7 +168,7 @@ fun WritaNavHost(
                                 showTag = showTag,
                                 onShowTagHandled = { entry.savedStateHandle[SHOW_TAG] = null },
                                 onOpenNotebook = navigation.onOpenNotebook,
-                                onNewNotebookInside = navigation.onNewNotebookInside,
+                                onNotebookAction = navigation.onNotebookAction,
                             ),
                         tag = tag,
                         notebook = notebook,
@@ -213,7 +226,15 @@ fun WritaNavHost(
             },
             onToggle = notebookState.onToggle,
             onNew = { creatingIn = NewNotebookIn(null) },
+            onAction = manage,
         )
+    NotebookManagement(
+        request = managing,
+        nav = notebookState,
+        onDone = { managing = null },
+        // A notebook deleted from its own view leaves that view: back to Notes.
+        onGone = { id -> if (id == selectedNotebook) navController.popBackStack<NotesRoute>(inclusive = false) },
+    )
     creatingIn?.let { request ->
         val parentName = request.parentId?.let { id -> notebookState.rows.firstOrNull { it.id == id }?.name }
         NewNotebookDialog(
@@ -330,7 +351,23 @@ fun WritaNavHost(
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
             val rail = collectRailPreference()
             val sync = syncCard()
+            // Dragging with the mouse onto the notebooks in the rail: a notebook into another, notes into one.
+            val drag = remember { NotebookDragState() }
+            drag.canDrop = { dragged, target -> canDropOnNotebook(notebookState.all, dragged, target) }
+            drag.onDrop = { dragged, target ->
+                val parent = (target as? DropTarget.OnNotebook)?.id
+                when (dragged) {
+                    is DragItem.NotebookItem -> {
+                        managing = NotebookRequest(dragged.id, NotebookAction.Move, MoveTarget(parent))
+                    }
+
+                    is DragItem.NotesItem -> {
+                        scope.launch { notebookState.onMoveNotes(dragged.ids, parent) }
+                    }
+                }
+            }
             CompositionLocalProvider(
+                LocalNotebookDrag provides drag,
                 LocalDesktopEditor provides true,
                 // The list's width beside a note, as the user dragged it, in Notes, Archive and Trash alike.
                 LocalListPaneWidth provides rail.listPaneWidth,
@@ -347,6 +384,7 @@ fun WritaNavHost(
                     notebooks = notebookNav,
                     content = screens,
                 )
+                NotebookDragGhost(drag)
             }
         }
     }
@@ -441,3 +479,63 @@ private class NewNotebookIn(
             )
     }
 }
+
+/** Keeps the notebook a dialog is about across the app being restored. */
+private val NotebookRequestSaver =
+    androidx.compose.runtime.saveable.Saver<NotebookRequest?, List<String>>(
+        save = { request ->
+            request?.let {
+                listOf(
+                    it.id,
+                    it.action.name,
+                    if (it.target ==
+                        null
+                    ) {
+                        ""
+                    } else {
+                        "to"
+                    },
+                    it.target?.parentId.orEmpty(),
+                )
+            }
+        },
+        restore = { saved ->
+            NotebookRequest(
+                saved[0],
+                NotebookAction.valueOf(saved[1]),
+                MoveTarget(saved[3].ifEmpty { null }).takeIf { saved[2] == "to" },
+            )
+        },
+    )
+
+/**
+ * Whether [dragged] may be let go on [target]. A notebook can go inside another (not inside itself or what is inside
+ * it, nor where it is already) or to the top level (if it is not there); notes can go into any notebook.
+ */
+internal fun canDropOnNotebook(
+    notebooks: List<Notebook>,
+    dragged: DragItem,
+    target: DropTarget,
+): Boolean =
+    when (dragged) {
+        is DragItem.NotesItem -> {
+            target is DropTarget.OnNotebook
+        }
+
+        is DragItem.NotebookItem -> {
+            val notebook = notebooks.firstOrNull { it.id == dragged.id }
+            val here = notebook?.parentId?.takeIf { parent -> notebooks.any { it.id == parent } }
+            when (target) {
+                DropTarget.TopLevel -> {
+                    notebook != null && here != null
+                }
+
+                is DropTarget.OnNotebook -> {
+                    notebook != null &&
+                        target.id != dragged.id &&
+                        target.id != here &&
+                        target.id !in NotebookTree.descendantIds(notebooks, dragged.id)
+                }
+            }
+        }
+    }

@@ -165,6 +165,7 @@ private fun DrawerItems(
                     selected = node.id == notebooks.selectedId,
                     onSelect = { notebooks.onSelect(node.id) },
                     onToggle = { open -> notebooks.onToggle(node.id, open) },
+                    onAction = { action -> notebooks.onAction(node.id, action) },
                 )
             }
         }

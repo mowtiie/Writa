@@ -1,6 +1,10 @@
 package com.mowtiie.writa.navigation
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,11 +43,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -55,28 +66,45 @@ import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.RightClickItem
+import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.feature.notebooks.DeleteMode
+import com.mowtiie.writa.feature.notebooks.DeleteNotebookDialog
+import com.mowtiie.writa.feature.notebooks.MergeNotebooksDialog
 import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.Notebook
+import com.mowtiie.writa.feature.notebooks.NotebookEdit
 import com.mowtiie.writa.feature.notebooks.NotebookNode
+import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
 import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notebooks.NotebookTree
+import com.mowtiie.writa.feature.notebooks.RenameNotebookDialog
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
+import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_folder_filled
 import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.notebook_collapse
 import com.mowtiie.writa.shared.generated.resources.notebook_create
 import com.mowtiie.writa.shared.generated.resources.notebook_create_failed
+import com.mowtiie.writa.shared.generated.resources.notebook_delete
 import com.mowtiie.writa.shared.generated.resources.notebook_exists
 import com.mowtiie.writa.shared.generated.resources.notebook_expand
+import com.mowtiie.writa.shared.generated.resources.notebook_move_notebook
+import com.mowtiie.writa.shared.generated.resources.notebook_move_notebook_title
 import com.mowtiie.writa.shared.generated.resources.notebook_name_label
 import com.mowtiie.writa.shared.generated.resources.notebook_new
 import com.mowtiie.writa.shared.generated.resources.notebook_new_in
+import com.mowtiie.writa.shared.generated.resources.notebook_new_sub
 import com.mowtiie.writa.shared.generated.resources.notebook_notes
+import com.mowtiie.writa.shared.generated.resources.notebook_rename
 import com.mowtiie.writa.shared.generated.resources.notebook_row_description
 import com.mowtiie.writa.shared.generated.resources.notebook_state_closed
 import com.mowtiie.writa.shared.generated.resources.notebook_state_open
+import com.mowtiie.writa.shared.generated.resources.notebook_top_level
 import com.mowtiie.writa.shared.generated.resources.notebooks_title
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import kotlinx.coroutines.flow.SharingStarted
@@ -85,11 +113,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.io.IOException
 import java.security.GeneralSecurityException
+
+/** What can be done with a notebook from its row in the navigation or from its own view's menu. */
+enum class NotebookAction { NewInside, Rename, Move, Delete }
 
 /** The notebooks in the navigation: the visible rows of the tree and what can be done with them. */
 class NotebookNavState(
@@ -97,6 +130,22 @@ class NotebookNavState(
     val onToggle: (id: String, open: Boolean) -> Unit = { _, _ -> },
     /** Makes a notebook; the result says whether it was made, or the name is taken. */
     val onCreate: suspend (name: String, parentId: String?) -> NewNotebook = { _, _ -> NewNotebook.Invalid },
+    /** Every notebook, and the notes directly in each, for the dialogs that rename, move and delete. */
+    val all: List<Notebook> = emptyList(),
+    val counts: Map<String, Int> = emptyMap(),
+    val onRename: suspend (
+        id: String,
+        name: String,
+        merge: Boolean,
+    ) -> NotebookEdit = { _, _, _ -> NotebookEdit.Invalid },
+    val onMove: suspend (
+        id: String,
+        parentId: String?,
+        merge: Boolean,
+    ) -> NotebookEdit = { _, _, _ -> NotebookEdit.Invalid },
+    val onDelete: suspend (id: String, mode: DeleteMode) -> Unit = { _, _ -> },
+    /** Files notes (by id) in a notebook: notes dropped on its row. */
+    val onMoveNotes: suspend (ids: Collection<Long>, notebookId: String?) -> Unit = { _, _ -> },
 )
 
 /** What the drawer and the rail show of the notebooks. */
@@ -108,19 +157,69 @@ internal class NotebookNav(
     val onToggle: (id: String, open: Boolean) -> Unit = { _, _ -> },
     /** Asks for a new top-level notebook (the + beside the heading). */
     val onNew: () -> Unit = {},
+    /** Something to do with the notebook of a row: its menu (right-click, or a long press on the phone). */
+    val onAction: (id: String, action: NotebookAction) -> Unit = { _, _ -> },
 )
 
 class NotebookNavViewModel(
     private val notebooks: NotebookRepository,
     private val settingsStore: SettingsStore,
 ) : ViewModel() {
-    val rows: StateFlow<List<NotebookNode>> =
+    /** The tree's rows with every notebook and the counts they come from, as one state so they never disagree. */
+    val tree: StateFlow<NotebookTreeState> =
         combine(
             notebooks.observeNotebooks(),
             notebooks.observeNoteCounts(),
             settingsStore.settings.map { it.openNotebooks },
-        ) { all, counts, open -> NotebookTree.flatten(all, open, counts) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+        ) { all, counts, open -> NotebookTreeState(NotebookTree.flatten(all, open, counts), all, counts) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotebookTreeState())
+
+    suspend fun rename(
+        id: String,
+        name: String,
+        merge: Boolean,
+    ): NotebookEdit = attempt { notebooks.rename(id, name, merge) }
+
+    suspend fun move(
+        id: String,
+        parentId: String?,
+        merge: Boolean,
+    ): NotebookEdit = attempt { notebooks.move(id, parentId, merge) }
+
+    suspend fun moveNotes(
+        ids: Collection<Long>,
+        notebookId: String?,
+    ) {
+        try {
+            notebooks.moveNotes(ids, notebookId)
+        } catch (_: IOException) {
+            // Nothing was moved.
+        } catch (_: GeneralSecurityException) {
+            // Likewise.
+        }
+    }
+
+    suspend fun delete(
+        id: String,
+        mode: DeleteMode,
+    ) {
+        try {
+            notebooks.delete(id, mode)
+        } catch (_: IOException) {
+            // Nothing was lost: the notebook is still there.
+        } catch (_: GeneralSecurityException) {
+            // Likewise.
+        }
+    }
+
+    private suspend fun attempt(change: suspend () -> NotebookEdit): NotebookEdit =
+        try {
+            change()
+        } catch (_: IOException) {
+            NotebookEdit.Invalid
+        } catch (_: GeneralSecurityException) {
+            NotebookEdit.Invalid
+        }
 
     fun onToggle(
         id: String,
@@ -156,9 +255,28 @@ fun rememberNotebookNavState(): NotebookNavState {
         appViewModel { app ->
             NotebookNavViewModel(app.notebookRepository, app.settingsStore)
         }
-    val rows by viewModel.rows.collectAsStateWithLifecycle()
-    return remember(rows, viewModel) { NotebookNavState(rows, viewModel::onToggle, viewModel::create) }
+    val tree by viewModel.tree.collectAsStateWithLifecycle()
+    return remember(tree, viewModel) {
+        NotebookNavState(
+            rows = tree.rows,
+            onToggle = viewModel::onToggle,
+            onCreate = viewModel::create,
+            all = tree.all,
+            counts = tree.counts,
+            onRename = viewModel::rename,
+            onMove = viewModel::move,
+            onDelete = viewModel::delete,
+            onMoveNotes = viewModel::moveNotes,
+        )
+    }
 }
+
+/** The tree's rows, every notebook and the note counts at one moment. */
+class NotebookTreeState(
+    val rows: List<NotebookNode> = emptyList(),
+    val all: List<Notebook> = emptyList(),
+    val counts: Map<String, Int> = emptyMap(),
+)
 
 // ---------------------------- rows ----------------------------
 
@@ -193,13 +311,105 @@ internal fun NotebookDrawerRow(
     selected: Boolean,
     onSelect: () -> Unit,
     onToggle: (Boolean) -> Unit,
+    onAction: (NotebookAction) -> Unit = {},
 ) {
     val description = notebookDescription(node)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = (12 + 16 * node.depth).dp, end = 12.dp),
-    ) {
-        Chevron(node, onToggle)
+    val labels = actionLabels()
+    val drag = LocalNotebookDrag.current
+    var menuOpen by remember { mutableStateOf(false) }
+    val items =
+        remember(labels, onAction) {
+            NotebookAction.entries.map { action ->
+                RightClickItem(labels.getValue(action), actionIcon(action)) { onAction(action) }
+            }
+        }
+    RightClickMenu(items) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    // The desktop drags a notebook by its row, onto another or onto the strip at the tree's foot.
+                    .draggableToNotebook(drag) { DragItem.NotebookItem(node.id, node.name) }
+                    .padding(start = (12 + 16 * node.depth).dp, end = 12.dp)
+                    .onLongPress { menuOpen = true }
+                    .semantics {
+                        customActions =
+                            NotebookAction.entries.map { action ->
+                                CustomAccessibilityAction(labels.getValue(action)) {
+                                    onAction(action)
+                                    true
+                                }
+                            }
+                    },
+        ) {
+            Chevron(node, onToggle)
+            Box(Modifier.weight(1f).notebookDropTarget(drag, node.id)) {
+                NotebookItem(node, selected, onSelect, description)
+                // The phone's long press: the same actions, in a menu under the row.
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    for (action in NotebookAction.entries) {
+                        DropdownMenuItem(
+                            text = { Text(labels.getValue(action)) },
+                            leadingIcon = { Icon(painterResource(actionIcon(action)), contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onAction(action)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun actionLabels(): Map<NotebookAction, String> =
+    mapOf(
+        NotebookAction.NewInside to stringResource(Res.string.notebook_new_sub),
+        NotebookAction.Rename to stringResource(Res.string.notebook_rename),
+        NotebookAction.Move to stringResource(Res.string.notebook_move_notebook),
+        NotebookAction.Delete to stringResource(Res.string.notebook_delete),
+    )
+
+private fun actionIcon(action: NotebookAction): DrawableResource =
+    when (action) {
+        NotebookAction.NewInside -> Res.drawable.ic_plus
+        NotebookAction.Rename -> Res.drawable.ic_edit
+        NotebookAction.Move -> Res.drawable.ic_folder
+        NotebookAction.Delete -> Res.drawable.ic_delete
+    }
+
+/** A long press (a finger; a mouse has the right-click menu), ahead of the row, so the press is not also a click. */
+private fun Modifier.onLongPress(onLongPress: () -> Unit): Modifier =
+    pointerInput(onLongPress) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.type == PointerType.Mouse) return@awaitEachGesture
+            var timedOut = true
+            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                waitForUpOrCancellation(PointerEventPass.Initial)
+                timedOut = false
+            }
+            if (timedOut) {
+                onLongPress()
+                // The rest of this press is the long press's: the row must not take it for a tap.
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    }
+
+@Composable
+private fun NotebookItem(
+    node: NotebookNode,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    description: String,
+) {
+    run {
         NavigationDrawerItem(
             label = { Text(node.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             icon = {
@@ -212,7 +422,7 @@ internal fun NotebookDrawerRow(
             selected = selected,
             onClick = onSelect,
             // The name is read from its text; this adds the rest: "notebook, level 1, collapsed, 3 notes".
-            modifier = Modifier.weight(1f).semantics { stateDescription = description },
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = description },
             colors = NavigationDrawerItemDefaults.colors(),
         )
     }
@@ -265,9 +475,23 @@ internal fun NotebookRailItems(
         // The rail offers each child its whole height, so the tree is held to what is left below the places.
         Modifier
             .onGloballyPositioned { top = it.positionInWindow().y }
-            .heightIn(max = room)
-            .verticalScroll(rememberScrollState()),
+            .heightIn(max = room),
     ) {
+        // The tree scrolls; the strip for the top level stays under it, in sight however long the tree is.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            NotebookRailRows(nav, railExpanded, onSelect)
+        }
+        if (railExpanded) LocalNotebookDrag.current?.let { TopLevelDropStrip(it) }
+    }
+}
+
+@Composable
+private fun NotebookRailRows(
+    nav: NotebookNav,
+    railExpanded: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Column {
         Spacer(Modifier.height(12.dp))
         if (railExpanded) {
             NotebooksHeading(nav.onNew)
@@ -277,6 +501,7 @@ internal fun NotebookRailItems(
                     selected = node.id == nav.selectedId,
                     onSelect = { onSelect(node.id) },
                     onToggle = { open -> nav.onToggle(node.id, open) },
+                    onAction = { action -> nav.onAction(node.id, action) },
                 )
             }
         } else {
@@ -309,7 +534,10 @@ internal fun NotebookRailItems(
                     },
                     label = { Text(node.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     railExpanded = false,
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = "${node.name}, $description" },
+                    modifier =
+                        Modifier
+                            .notebookDropTarget(LocalNotebookDrag.current, node.id)
+                            .clearAndSetSemantics { contentDescription = "${node.name}, $description" },
                 )
             }
         }
@@ -394,4 +622,139 @@ fun NewNotebookDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
     )
+}
+
+// ---------------------------- renaming, moving, deleting ----------------------------
+
+/** A notebook and what is to be done with it, until its dialog is closed. */
+internal class NotebookRequest(
+    val id: String,
+    val action: NotebookAction,
+    /** For a Move: where it goes, when it was dragged there; no picker then. */
+    val target: MoveTarget? = null,
+)
+
+/** The notebook a notebook was dragged onto ([parentId] null: the top level). */
+internal class MoveTarget(
+    val parentId: String?,
+)
+
+/** The Move of a notebook that [otherName] is in the way of, waiting for the answer to "Merge?". */
+private class MoveMerge(
+    val id: String,
+    val parentId: String?,
+    val otherName: String,
+)
+
+/**
+ * The dialogs for what [request] asks of a notebook: its new name, the notebook to move it into, or what happens to
+ * its notes when it is deleted (an empty notebook goes at once). [onDone] when the dialog is closed, [onGone] when
+ * the notebook is deleted, so the screen that showed it can leave.
+ */
+@Composable
+internal fun NotebookManagement(
+    request: NotebookRequest?,
+    nav: NotebookNavState,
+    onDone: () -> Unit,
+    onGone: (id: String) -> Unit,
+) {
+    val notebook = request?.let { asked -> nav.all.firstOrNull { it.id == asked.id } }
+    if (request == null || notebook == null) {
+        // The notebook went (deleted on another device) while its dialog was open.
+        if (request != null) LaunchedEffect(request) { onDone() }
+        return
+    }
+    val scope = rememberCoroutineScope()
+    var merge by remember { mutableStateOf<MoveMerge?>(null) }
+    // While a change is being written its dialog stays, so closing it does not end the work.
+    var working by remember { mutableStateOf(false) }
+    when (request.action) {
+        NotebookAction.NewInside -> {
+            // Made by the host's own dialog.
+            LaunchedEffect(request) { onDone() }
+        }
+
+        NotebookAction.Rename -> {
+            RenameNotebookDialog(
+                name = notebook.name,
+                onRename = { name, mergeThem -> nav.onRename(notebook.id, name, mergeThem) },
+                onDismiss = onDone,
+            )
+        }
+
+        NotebookAction.Move -> {
+            val dropped = request.target
+            if (dropped != null) {
+                // Dragged onto a notebook: no question about where, only about a name in the way.
+                LaunchedEffect(request) {
+                    when (val result = nav.onMove(notebook.id, dropped.parentId, false)) {
+                        is NotebookEdit.Clash -> merge = MoveMerge(notebook.id, dropped.parentId, result.otherName)
+                        else -> onDone()
+                    }
+                }
+            } else {
+                NotebookPickerDialog(
+                    title = stringResource(Res.string.notebook_move_notebook_title),
+                    notebooks = nav.all,
+                    selectedId = notebook.parentId,
+                    excluded = setOf(notebook.id),
+                    noneLabel = stringResource(Res.string.notebook_top_level),
+                    onPick = { parentId ->
+                        working = true
+                        scope.launch {
+                            when (val result = nav.onMove(notebook.id, parentId, false)) {
+                                is NotebookEdit.Clash -> merge = MoveMerge(notebook.id, parentId, result.otherName)
+                                else -> onDone()
+                            }
+                            working = false
+                        }
+                    },
+                    // The merge question, if there is one, takes over; otherwise the picker is simply closed.
+                    onDismiss = { if (!working && merge == null) onDone() },
+                )
+            }
+        }
+
+        NotebookAction.Delete -> {
+            val inside = nav.all.count { it.parentId == notebook.id && it.deletedAt == null }
+            val hasNotes = (nav.counts[notebook.id] ?: 0) > 0
+            if (inside == 0 && !hasNotes) {
+                // Nothing in it that could be lost: no question.
+                LaunchedEffect(request) {
+                    nav.onDelete(notebook.id, DeleteMode.MoveUp)
+                    onGone(notebook.id)
+                    onDone()
+                }
+            } else {
+                DeleteNotebookDialog(
+                    name = notebook.name,
+                    notebooks = inside,
+                    onDelete = { mode ->
+                        scope.launch {
+                            nav.onDelete(notebook.id, mode)
+                            onGone(notebook.id)
+                            onDone()
+                        }
+                    },
+                    onDismiss = onDone,
+                )
+            }
+        }
+    }
+    merge?.let { pending ->
+        MergeNotebooksDialog(
+            otherName = pending.otherName,
+            onMerge = {
+                merge = null
+                scope.launch {
+                    nav.onMove(pending.id, pending.parentId, true)
+                    onDone()
+                }
+            },
+            onDismiss = {
+                merge = null
+                onDone()
+            },
+        )
+    }
 }

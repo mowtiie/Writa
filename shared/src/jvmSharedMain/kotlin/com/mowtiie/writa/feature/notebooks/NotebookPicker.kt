@@ -52,6 +52,10 @@ fun NotebookPickerDialog(
     onPick: (String?) -> Unit,
     onDismiss: () -> Unit,
     onCreate: (suspend (String) -> NewNotebook)? = null,
+    /** What the first row is called, for "no notebook" (the top level, when moving a notebook). */
+    noneLabel: String = stringResource(Res.string.notebook_none),
+    /** Notebooks that cannot be picked, nor can anything inside them (a notebook being moved). */
+    excluded: Set<String> = emptySet(),
 ) {
     // The branches above the chosen notebook start open, so it is in sight.
     var open by rememberSaveable {
@@ -65,7 +69,9 @@ fun NotebookPickerDialog(
         )
     }
     var creating by rememberSaveable { mutableStateOf(false) }
-    val rows = NotebookTree.flatten(notebooks, open.toSet())
+    val hidden = excluded + excluded.flatMap { NotebookTree.descendantIds(notebooks, it) }
+    val choices = notebooks.filter { it.id !in hidden }
+    val rows = NotebookTree.flatten(choices, open.toSet())
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -76,7 +82,7 @@ fun NotebookPickerDialog(
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     ChoiceRow(
-                        label = stringResource(Res.string.notebook_none),
+                        label = noneLabel,
                         selected = notebooks.none { it.id == selectedId && it.deletedAt == null },
                         onClick = {
                             onPick(null)

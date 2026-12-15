@@ -153,12 +153,17 @@ import com.mowtiie.writa.feature.notes.ui.TagFilterActions
 import com.mowtiie.writa.feature.notes.ui.TagFilterRow
 import com.mowtiie.writa.feature.notes.ui.TagNotesDialog
 import com.mowtiie.writa.feature.notes.ui.rememberClickKeys
+import com.mowtiie.writa.navigation.DragItem
+import com.mowtiie.writa.navigation.LocalNotebookDrag
+import com.mowtiie.writa.navigation.NotebookAction
+import com.mowtiie.writa.navigation.draggableToNotebook
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_close
 import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_delete
+import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_edit_square
 import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_label
@@ -173,13 +178,16 @@ import com.mowtiie.writa.shared.generated.resources.ic_share
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notebook_delete
 import com.mowtiie.writa.shared.generated.resources.notebook_folders
 import com.mowtiie.writa.shared.generated.resources.notebook_more
 import com.mowtiie.writa.shared.generated.resources.notebook_move
+import com.mowtiie.writa.shared.generated.resources.notebook_move_notebook
 import com.mowtiie.writa.shared.generated.resources.notebook_move_title
 import com.mowtiie.writa.shared.generated.resources.notebook_new_sub
 import com.mowtiie.writa.shared.generated.resources.notebook_notes
 import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
+import com.mowtiie.writa.shared.generated.resources.notebook_rename
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_discard
@@ -253,8 +261,8 @@ class NotesNavigation(
     val onShowTagHandled: () -> Unit = {},
     /** Opens a notebook's view, from a notebook listed in another's. */
     val onOpenNotebook: (String) -> Unit = {},
-    /** Asks for a new notebook inside the notebook with this id. */
-    val onNewNotebookInside: (String) -> Unit = {},
+    /** Asks for something to be done with the notebook with this id: a new notebook in it, renaming, moving, deleting. */
+    val onNotebookAction: (id: String, action: NotebookAction) -> Unit = { _, _ -> },
 )
 
 /** What the user can do on the list, apart from going elsewhere. */
@@ -602,14 +610,23 @@ private fun NotebookMenuButton(
             Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.notebook_new_sub)) },
-                leadingIcon = { Icon(painterResource(Res.drawable.ic_plus), contentDescription = null) },
-                onClick = {
-                    open = false
-                    navigation.onNewNotebookInside(notebook.id)
-                },
-            )
+            val items =
+                listOf(
+                    Triple(NotebookAction.NewInside, Res.string.notebook_new_sub, Res.drawable.ic_plus),
+                    Triple(NotebookAction.Rename, Res.string.notebook_rename, Res.drawable.ic_edit),
+                    Triple(NotebookAction.Move, Res.string.notebook_move_notebook, Res.drawable.ic_folder),
+                    Triple(NotebookAction.Delete, Res.string.notebook_delete, Res.drawable.ic_delete),
+                )
+            for ((action, label, icon) in items) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        navigation.onNotebookAction(notebook.id, action)
+                    },
+                )
+            }
         }
     }
 }
@@ -1103,6 +1120,14 @@ private fun NoteList(
                     closeRequested = state.isSelecting || openNote != item.note.id,
                     onOpened = { openNote = item.note.id },
                     notebook = paths[item.note.notebookId],
+                    dragIds = {
+                        // A selected note drags all that are selected; any other, itself.
+                        if (state.isSelecting && item.key in state.selected) {
+                            state.selectedNotes.map { it.id }
+                        } else {
+                            listOf(item.note.id)
+                        }
+                    },
                 )
             }
         }
@@ -1253,6 +1278,8 @@ private fun SwipeableNote(
     closeRequested: Boolean,
     onOpened: () -> Unit,
     notebook: String? = null,
+    /** The notes (by id) a mouse drag of this card takes onto a notebook in the rail. */
+    dragIds: () -> List<Long> = { emptyList() },
 ) {
     val note = item.note
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -1373,7 +1400,11 @@ private fun SwipeableNote(
                 showPinned = false,
                 modifier =
                     Modifier
-                        .then(clickKeys?.modifier() ?: Modifier)
+                        // The desktop drags the note (or the selection) onto a notebook in the rail.
+                        .draggableToNotebook(LocalNotebookDrag.current) {
+                            val ids = dragIds().takeIf { it.isNotEmpty() }
+                            ids?.let { DragItem.NotesItem(it, if (it.size == 1) note.title else "${it.size}") }
+                        }.then(clickKeys?.modifier() ?: Modifier)
                         .semantics {
                             customActions =
                                 buildList {

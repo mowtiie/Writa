@@ -88,7 +88,7 @@ internal fun NotesWithEditor(
                 showTag = navigation.showTag,
                 onShowTagHandled = navigation.onShowTagHandled,
                 onOpenNotebook = navigation.onOpenNotebook,
-                onNewNotebookInside = navigation.onNewNotebookInside,
+                onNotebookAction = navigation.onNotebookAction,
             )
         }
     notes(listNavigation)

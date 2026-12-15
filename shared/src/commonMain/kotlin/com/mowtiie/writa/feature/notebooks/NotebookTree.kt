@@ -127,6 +127,21 @@ object NotebookTree {
         return "…$separator" + kept.joinToString(separator)
     }
 
+    /** The ids of every notebook inside [id], at any depth. */
+    fun descendantIds(
+        notebooks: List<Notebook>,
+        id: String,
+    ): Set<String> {
+        val found = LinkedHashSet<String>()
+        val pending = ArrayDeque(listOf(id))
+        while (pending.isNotEmpty() && found.size < notebooks.size) {
+            for (child in childrenOf(notebooks, pending.removeFirst())) {
+                if (child.id != id && found.add(child.id)) pending.addLast(child.id)
+            }
+        }
+        return found
+    }
+
     /** Whether a notebook named [name] is already directly inside [parentId], other than [except]. */
     fun nameTaken(
         notebooks: List<Notebook>,
