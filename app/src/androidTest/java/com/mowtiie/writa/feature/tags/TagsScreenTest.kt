@@ -62,7 +62,6 @@ import com.mowtiie.writa.shared.generated.resources.tags_empty_search
 import com.mowtiie.writa.shared.generated.resources.tags_search_hint
 import com.mowtiie.writa.shared.generated.resources.tags_sort_least_used
 import com.mowtiie.writa.shared.generated.resources.tags_sort_name_az
-import com.mowtiie.writa.shared.generated.resources.tags_sort_title
 import com.mowtiie.writa.shared.generated.resources.tags_title
 import com.mowtiie.writa.shared.generated.resources.tags_trashed
 import com.mowtiie.writa.text
@@ -472,17 +471,16 @@ class TagsScreenTest {
     }
 
     @Test
-    fun sortOpensADialogWithTheCurrentChoiceSelectedAndChoosingApplies() {
+    fun sortOpensAMenuWithTheCurrentChoiceSelectedAndChoosingApplies() {
         state = state.copy(sort = TagSort.NAME_AZ)
         show()
 
         rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).performClick()
-        rule.onNodeWithText(text(Res.string.tags_sort_title)).assertIsDisplayed()
         rule.onNodeWithText(text(Res.string.tags_sort_name_az)).assertIsSelected()
         rule.onNodeWithText(text(Res.string.tags_sort_least_used)).performClick()
 
         assertEquals(listOf("sort:LEAST_USED"), calls)
-        rule.onAllNodesWithText(text(Res.string.tags_sort_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.tags_sort_least_used)).assertCountEquals(0)
     }
 
     @Test

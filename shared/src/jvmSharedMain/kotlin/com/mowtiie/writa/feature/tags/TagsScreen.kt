@@ -78,6 +78,7 @@ import com.mowtiie.writa.feature.notes.list.SearchTopBar
 import com.mowtiie.writa.feature.notes.ui.BranchChevron
 import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.RevealAction
+import com.mowtiie.writa.feature.notes.ui.SortMenuButton
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.noteListItemColors
 import com.mowtiie.writa.feature.notes.ui.openNoteListItemColors
@@ -115,7 +116,6 @@ import com.mowtiie.writa.shared.generated.resources.tags_sort_least_used
 import com.mowtiie.writa.shared.generated.resources.tags_sort_most_used
 import com.mowtiie.writa.shared.generated.resources.tags_sort_name_az
 import com.mowtiie.writa.shared.generated.resources.tags_sort_name_za
-import com.mowtiie.writa.shared.generated.resources.tags_sort_title
 import com.mowtiie.writa.shared.generated.resources.tags_title
 import com.mowtiie.writa.shared.generated.resources.tags_trashed
 import org.jetbrains.compose.resources.StringResource
@@ -204,7 +204,6 @@ fun TagsScreen(
     var openTag by remember { mutableStateOf<String?>(null) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    var showSort by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
     // The desktop has New tag in the bar, beside search and sort; the phone, as a floating button.
     val desktop = LocalShortcuts.current != null
@@ -227,7 +226,7 @@ fun TagsScreen(
                             onSearchOpen = actions.onSearchOpen,
                             onSearchChange = actions.onSearchChange,
                             onSearchClose = actions.onSearchClose,
-                            onSort = { showSort = true },
+                            sort = { SortMenuButton(TagSort.entries, state.sort, ::sortLabel, actions.onSortSelected) },
                             hint = stringResource(Res.string.tags_search_hint),
                             actions = {
                                 val newTag = stringResource(Res.string.tag_new)
@@ -253,10 +252,7 @@ fun TagsScreen(
                                 TooltipIconButton(label = search, onClick = actions.onSearchOpen) {
                                     Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
                                 }
-                                val sort = stringResource(Res.string.notes_menu_sort)
-                                TooltipIconButton(label = sort, onClick = { showSort = true }) {
-                                    Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
-                                }
+                                SortMenuButton(TagSort.entries, state.sort, ::sortLabel, actions.onSortSelected)
                             },
                             scrollBehavior = scrollBehavior,
                         )
@@ -335,9 +331,6 @@ fun TagsScreen(
         }
     }
 
-    if (showSort) {
-        SortDialog(current = state.sort, onSelected = actions.onSortSelected, onDismiss = { showSort = false })
-    }
     renaming?.let { tag ->
         RenameTagDialog(
             tag = tag,
@@ -513,34 +506,6 @@ internal fun whereText(tag: TagSummary): String? {
             tag.trashed.takeIf { it > 0 }?.let { stringResource(Res.string.tags_trashed, it) },
         )
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-}
-
-@Composable
-private fun SortDialog(
-    current: TagSort,
-    onSelected: (TagSort) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.tags_sort_title)) },
-        text = {
-            DialogContent(Modifier.selectableGroup()) {
-                for (sort in TagSort.entries) {
-                    ChoiceRow(
-                        label = stringResource(sortLabel(sort)),
-                        selected = sort == current,
-                        onClick = {
-                            onSelected(sort)
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
-    )
 }
 
 private fun sortLabel(sort: TagSort): StringResource =

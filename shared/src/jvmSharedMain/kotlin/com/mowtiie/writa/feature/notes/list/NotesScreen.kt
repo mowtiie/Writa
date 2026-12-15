@@ -141,6 +141,7 @@ import com.mowtiie.writa.feature.notes.ui.NoteListMargin
 import com.mowtiie.writa.feature.notes.ui.NoteTagging
 import com.mowtiie.writa.feature.notes.ui.RevealAction
 import com.mowtiie.writa.feature.notes.ui.SelectionTopBar
+import com.mowtiie.writa.feature.notes.ui.SortMenuButton
 import com.mowtiie.writa.feature.notes.ui.SwipeToReveal
 import com.mowtiie.writa.feature.notes.ui.TagFilterActions
 import com.mowtiie.writa.feature.notes.ui.TagFilterRow
@@ -211,7 +212,6 @@ import com.mowtiie.writa.shared.generated.resources.notes_select_all
 import com.mowtiie.writa.shared.generated.resources.notes_selection_hint
 import com.mowtiie.writa.shared.generated.resources.notes_sort_newest
 import com.mowtiie.writa.shared.generated.resources.notes_sort_oldest
-import com.mowtiie.writa.shared.generated.resources.notes_sort_title
 import com.mowtiie.writa.shared.generated.resources.notes_sort_title_az
 import com.mowtiie.writa.shared.generated.resources.notes_sort_title_za
 import com.mowtiie.writa.shared.generated.resources.notes_tag_title
@@ -335,7 +335,6 @@ fun NotesScreen(
     UndoSnackbar(snackbarHost, state.pendingDelete, actions.onUndo)
     MessageSnackbar(snackbarHost, state.message, actions.onMessageShown)
 
-    var showSort by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     // Back leaves the selection before it leaves the screen.
     BackHandler(enabled = state.isSelecting, onBack = actions.onClearSelection)
@@ -405,8 +404,8 @@ fun NotesScreen(
                             title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
                             search = state.search,
                             searchOpen = state.isSearchOpen,
+                            state = state,
                             actions = actions,
-                            onSort = { showSort = true },
                             navigation = navigation,
                         )
                     }
@@ -419,7 +418,8 @@ fun NotesScreen(
                         NotesTopBar(
                             title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
                             onSearch = actions.onSearchOpen,
-                            onSort = { showSort = true },
+                            state = state,
+                            actions = actions,
                             navigation = navigation,
                             scrollBehavior = scrollBehavior,
                         )
@@ -461,9 +461,6 @@ fun NotesScreen(
         }
     }
 
-    if (showSort) {
-        SortDialog(current = state.sort, onSelected = { actions.onSortSelected(it) }, onDismiss = { showSort = false })
-    }
     // "Tags…" for the notes it was asked for (by id), as long as they are listed.
     tagging?.let { ids ->
         val notes = state.items.map { it.note }.filter { it.id in ids }
@@ -500,8 +497,8 @@ private fun DesktopNotesHeader(
     title: String?,
     search: String,
     searchOpen: Boolean,
+    state: NoteListUiState,
     actions: NotesActions,
-    onSort: () -> Unit,
     navigation: NotesNavigation,
 ) {
     DesktopListHeader(
@@ -521,7 +518,7 @@ private fun DesktopNotesHeader(
         onSearchOpen = actions.onSearchOpen,
         onSearchChange = actions.onSearchChange,
         onSearchClose = actions.onSearchClose,
-        onSort = onSort,
+        sort = { SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected) },
     )
 }
 
@@ -539,7 +536,7 @@ internal fun DesktopListHeader(
     onSearchOpen: () -> Unit,
     onSearchChange: (String) -> Unit,
     onSearchClose: () -> Unit,
-    onSort: () -> Unit,
+    sort: @Composable () -> Unit,
     hint: String = stringResource(Res.string.notes_search_hint),
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -550,10 +547,7 @@ internal fun DesktopListHeader(
         ) {
             navigationIcon()
             TopBarTitle(title, Modifier.weight(1f).padding(start = 12.dp))
-            val sort = stringResource(Res.string.notes_menu_sort)
-            TooltipIconButton(label = sort, onClick = onSort, modifier = Modifier.padding(end = 4.dp)) {
-                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
-            }
+            Box(Modifier.padding(end = 4.dp)) { sort() }
             actions()
         }
         ListSearchField(search, searchOpen, onSearchOpen, onSearchChange, onSearchClose, hint)
@@ -676,7 +670,8 @@ private fun NotesTopBar(
     /** The tag view's title, or null for "Notes". */
     title: String?,
     onSearch: () -> Unit,
-    onSort: () -> Unit,
+    state: NoteListUiState,
+    actions: NotesActions,
     navigation: NotesNavigation,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
@@ -699,10 +694,7 @@ private fun NotesTopBar(
             TooltipIconButton(label = search, onClick = onSearch) {
                 Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
             }
-            val sort = stringResource(Res.string.notes_menu_sort)
-            TooltipIconButton(label = sort, onClick = onSort) {
-                Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
-            }
+            SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected)
         },
     )
 }
@@ -881,35 +873,7 @@ private fun bannerText(reason: RefreshFailure): StringResource =
         RefreshFailure.SchemaOutdated, RefreshFailure.Other -> Res.string.notes_banner_other
     }
 
-@Composable
-internal fun SortDialog(
-    current: Sort,
-    onSelected: (Sort) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.notes_sort_title)) },
-        text = {
-            DialogContent(Modifier.selectableGroup()) {
-                for (sort in Sort.entries) {
-                    ChoiceRow(
-                        label = stringResource(sortLabel(sort)),
-                        selected = sort == current,
-                        onClick = {
-                            onSelected(sort)
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
-    )
-}
-
-private fun sortLabel(sort: Sort): StringResource =
+internal fun sortLabel(sort: Sort): StringResource =
     when (sort) {
         Sort.NEWEST -> Res.string.notes_sort_newest
         Sort.OLDEST -> Res.string.notes_sort_oldest
