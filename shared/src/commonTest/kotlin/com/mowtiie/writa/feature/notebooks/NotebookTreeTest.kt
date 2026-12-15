@@ -70,6 +70,29 @@ class NotebookTreeTest {
     }
 
     @Test
+    fun aClosedNotebookShowsEveryNoteInsideItAndAnOpenOneOnlyItsOwn() {
+        val counts = mapOf("work" to 1, "projects" to 2, "writa" to 4, "home" to 8)
+        val closed = NotebookTree.flatten(all, emptySet(), counts).first { it.id == "work" }
+        assertEquals(7, closed.shownCount)
+        assertEquals(1, closed.noteCount)
+        val open = NotebookTree.flatten(all, setOf("work", "projects"), counts)
+        assertEquals(listOf(1, 2, 4), open.filter { it.id in setOf("work", "projects", "writa") }.map { it.shownCount })
+        // A closed one among them still counts what is inside it.
+        val projectsClosed = NotebookTree.flatten(all, setOf("work"), counts).first { it.id == "projects" }
+        assertEquals(6, projectsClosed.shownCount)
+        // Without notebooks inside, the count is its own.
+        assertEquals(
+            8,
+            closed
+                .let {
+                    NotebookTree.flatten(all, emptySet(), counts).first { n ->
+                        n.id == "home"
+                    }
+                }.shownCount,
+        )
+    }
+
+    @Test
     fun thePathRunsFromTheTopLevelDown() {
         assertEquals(listOf("work", "projects", "writa"), NotebookTree.path(all, "writa").map { it.id })
         assertTrue(NotebookTree.path(all, "nope").isEmpty())

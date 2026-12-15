@@ -159,6 +159,7 @@ private fun DrawerItems(
             for (place in Place.content + Place.Settings) PlaceItem(place, marked, onSelect)
             HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
             NotebooksHeading(notebooks.onNew)
+            if (notebooks.rows.isEmpty()) NotebooksEmpty(notebooks.onNew)
             for (node in notebooks.rows) {
                 NotebookDrawerRow(
                     node = node,

@@ -1,6 +1,7 @@
 package com.mowtiie.writa.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +38,10 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.notebook_drag_move
+import com.mowtiie.writa.shared.generated.resources.notebook_drag_notes
 import com.mowtiie.writa.shared.generated.resources.notebook_top_level
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -80,6 +84,9 @@ internal class NotebookDragState {
     private val rows = mutableStateMapOf<String, Rect>()
     private var strip by mutableStateOf<Rect?>(null)
 
+    /** Places that open on a drag held over them, rather than take a drop: the icon-only rail's notebooks item. */
+    private val springs = mutableStateMapOf<String, Rect>()
+
     var canDrop: (DragItem, DropTarget) -> Boolean = { _, _ -> true }
     var onDrop: (DragItem, DropTarget) -> Unit = { _, _ -> }
 
@@ -93,6 +100,20 @@ internal class NotebookDragState {
     fun unregister(id: String) {
         rows.remove(id)
     }
+
+    fun registerSpring(
+        id: String,
+        bounds: Rect,
+    ) {
+        springs[id] = bounds
+    }
+
+    fun unregisterSpring(id: String) {
+        springs.remove(id)
+    }
+
+    /** Whether the pointer is over the row or the spring place with this id, whatever can be dropped there. */
+    fun isOver(id: String): Boolean = (rows[id] ?: springs[id])?.contains(pointer) == true
 
     fun registerStrip(bounds: Rect?) {
         strip = bounds
@@ -158,7 +179,10 @@ internal fun Modifier.notebookDropTarget(
         .onGloballyPositioned { drag.register(id, it.boundsInWindow()) }
         .then(
             if (hovered) {
-                Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(28.dp))
+                // The row that takes the drop: tinted and outlined, so it reads at a glance and not by colour alone.
+                Modifier
+                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                    .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
             } else {
                 Modifier
             },
@@ -258,8 +282,22 @@ internal fun NotebookDragGhost(drag: NotebookDragState) {
                     IntOffset(at.x.roundToInt() + POINTER_GAP, at.y.roundToInt() + POINTER_GAP)
                 },
         ) {
+            val text =
+                when (dragged) {
+                    is DragItem.NotebookItem -> {
+                        stringResource(Res.string.notebook_drag_move, dragged.label)
+                    }
+
+                    is DragItem.NotesItem -> {
+                        if (dragged.ids.size > 1) {
+                            pluralStringResource(Res.plurals.notebook_drag_notes, dragged.ids.size, dragged.ids.size)
+                        } else {
+                            stringResource(Res.string.notebook_drag_move, dragged.label)
+                        }
+                    }
+                }
             Text(
-                dragged.label,
+                text,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )

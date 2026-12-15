@@ -13,7 +13,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -94,6 +97,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -586,7 +590,42 @@ private fun DesktopNotesHeader(
         onSearchClose = actions.onSearchClose,
         sort = { SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected) },
         actions = { state.notebook?.let { NotebookMenuButton(it, navigation) } },
+        aboveTitle =
+            state.notebook?.ancestors?.takeIf { it.isNotEmpty() }?.let { crumbs ->
+                { NotebookBreadcrumb(crumbs, navigation.onOpenNotebook) }
+            },
     )
+}
+
+/**
+ * Where a notebook sits: the notebooks above it, as `Work › Clients ›`, each a tap up the tree. Scrolled to its end,
+ * so the nearest stay in sight when the path is long.
+ */
+@Composable
+private fun NotebookBreadcrumb(
+    crumbs: List<NotebookCrumb>,
+    onOpen: (String) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    val separator = stringResource(Res.string.notebook_path_separator)
+    Row(Modifier.horizontalScroll(scroll)) {
+        for (crumb in crumbs) {
+            Text(
+                text = crumb.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.clickable(role = Role.Button) { onOpen(crumb.id) }.padding(vertical = 2.dp),
+            )
+            Text(
+                text = separator.trim(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        }
+    }
 }
 
 /** The title of a tag's or a notebook's view; null in Notes. */
@@ -648,6 +687,8 @@ internal fun DesktopListHeader(
     sort: @Composable () -> Unit,
     hint: String = stringResource(Res.string.notes_search_hint),
     actions: @Composable RowScope.() -> Unit = {},
+    /** Over the title: where a notebook sits. */
+    aboveTitle: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Row(
@@ -655,7 +696,10 @@ internal fun DesktopListHeader(
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
         ) {
             navigationIcon()
-            TopBarTitle(title, Modifier.weight(1f).padding(start = 12.dp))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                aboveTitle?.invoke()
+                TopBarTitle(title)
+            }
             Box(Modifier.padding(end = 4.dp)) { sort() }
             actions()
         }
@@ -785,7 +829,14 @@ private fun NotesTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
-        title = { TopBarTitle(title ?: stringResource(Res.string.notes_title)) },
+        title = {
+            Column {
+                state.notebook?.ancestors?.takeIf { it.isNotEmpty() }?.let {
+                    NotebookBreadcrumb(it, navigation.onOpenNotebook)
+                }
+                TopBarTitle(title ?: stringResource(Res.string.notes_title))
+            }
+        },
         // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
         navigationIcon = {
             if (hasUp(state)) {

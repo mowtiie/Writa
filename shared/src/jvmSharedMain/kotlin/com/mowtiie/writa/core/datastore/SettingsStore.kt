@@ -39,6 +39,14 @@ class SettingsStore(
         it[OPEN_NOTEBOOKS] = if (open) opened + id else opened - id
     }
 
+    /** Remembers [id] as the notebook just picked: first among the recent ones, which keep to the last few. */
+    suspend fun noteRecentNotebook(id: String) =
+        write {
+            val before = it[RECENT_NOTEBOOKS].orEmpty().split(',').filter { recent -> recent.isNotEmpty() }
+            it[RECENT_NOTEBOOKS] =
+                (listOf(id) + before.filter { recent -> recent != id }).take(MAX_RECENT).joinToString(",")
+        }
+
     suspend fun setRenderMarkdown(enabled: Boolean) = write { it[RENDER_MARKDOWN] = enabled }
 
     suspend fun setRailCollapsed(collapsed: Boolean) = write { it[RAIL_COLLAPSED] = collapsed }
@@ -65,6 +73,8 @@ class SettingsStore(
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
             keepInTray = preferences[KEEP_IN_TRAY] ?: defaults.keepInTray,
             openNotebooks = preferences[OPEN_NOTEBOOKS] ?: defaults.openNotebooks,
+            recentNotebooks =
+                preferences[RECENT_NOTEBOOKS]?.split(',')?.filter { it.isNotEmpty() } ?: defaults.recentNotebooks,
         )
     }
 
@@ -80,5 +90,7 @@ class SettingsStore(
         val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")
         val KEEP_IN_TRAY = booleanPreferencesKey("keep_in_tray")
         val OPEN_NOTEBOOKS = stringSetPreferencesKey("open_notebooks")
+        val RECENT_NOTEBOOKS = stringPreferencesKey("recent_notebooks")
+        const val MAX_RECENT = 5
     }
 }

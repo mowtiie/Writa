@@ -10,10 +10,15 @@ data class NotebookNode(
     /** The notes directly in it (not in the notebooks inside it). */
     val noteCount: Int,
     val isOpen: Boolean,
+    /** The notes in it and in every notebook inside it, at any depth. */
+    val subtreeCount: Int = noteCount,
 ) {
     val id: String get() = notebook.id
     val name: String get() = notebook.name
     val hasChildren: Boolean get() = childCount > 0
+
+    /** The count to show: a closed notebook counts what is inside it too, so none of its notes is hidden. */
+    val shownCount: Int get() = if (hasChildren && !isOpen) subtreeCount else noteCount
 }
 
 /** The notebooks as a tree, read from the flat list that is stored. Pure, so it is easy to test. */
@@ -65,6 +70,16 @@ object NotebookTree {
             }
         val rows = mutableListOf<NotebookNode>()
         val seen = HashSet<String>()
+        val totals = HashMap<String, Int>()
+
+        fun total(id: String): Int =
+            totals[id] ?: run {
+                // Set first, so a loop in bad data ends instead of recursing.
+                totals[id] = noteCounts[id] ?: 0
+                val sum = (noteCounts[id] ?: 0) + byParent[id].orEmpty().sumOf { total(it.id) }
+                totals[id] = sum
+                sum
+            }
 
         fun visit(
             parentId: String?,
@@ -74,7 +89,8 @@ object NotebookTree {
                 if (!seen.add(notebook.id)) continue
                 val children = byParent[notebook.id].orEmpty().size
                 val isOpen = notebook.id in open
-                rows += NotebookNode(notebook, depth, children, noteCounts[notebook.id] ?: 0, isOpen)
+                rows +=
+                    NotebookNode(notebook, depth, children, noteCounts[notebook.id] ?: 0, isOpen, total(notebook.id))
                 if (isOpen) visit(notebook.id, depth + 1)
             }
         }

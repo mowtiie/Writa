@@ -78,6 +78,15 @@
     <string name="notebook_create">Create</string>
     <string name="notebook_exists">There is a notebook with this name here already</string>
     <string name="notebook_create_failed">Couldn\'t make the notebook</string>
+    <string name="notebook_empty_hint">Group notes together</string>
+    <string name="notebook_drag_move">Move %1$s</string>
+    <plurals name="notebook_drag_notes">
+        <item quantity="one">Move %1$d note</item>
+        <item quantity="other">Move %1$d notes</item>
+    </plurals>
+    <string name="notebook_search">Search notebooks</string>
+    <string name="notebook_search_none">No notebook has that name</string>
+    <string name="notebook_recent">Recent</string>
     <string name="notebook_more">More</string>
     <string name="notebook_expand">Open %1$s</string>
     <string name="notebook_collapse">Close %1$s</string>

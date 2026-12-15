@@ -72,6 +72,44 @@ class NotebooksTest {
         }
 
     @Test
+    fun aClosedNotebookCountsTheNotesInsideItToo() =
+        app {
+            awaitText("Work")
+            // Work holds one note and Projects, inside it, another: closed, Work says 2; open, only its own 1.
+            waitUntil(
+                "the rolled-up count",
+                UI_TIMEOUT_MS,
+            ) { onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithContentDescription("Open Work").performClick()
+            awaitText("Projects")
+            waitUntil("its own count", UI_TIMEOUT_MS) { onAllNodesWithText("2").fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun tappingANotebookOpensItsViewAndItsBranch() =
+        app {
+            awaitText("Work")
+            check(onAllNodesWithText("Projects").fetchSemanticsNodes().isEmpty())
+            onAllNodesWithText("Work").onFirst().performClick()
+            // One tap: the view, and the notebook inside it shown in the tree.
+            awaitText("Filed in Work")
+            onNodeWithContentDescription("Close Work").assertExists()
+        }
+
+    @Test
+    fun aNotebookInsideAnotherNamesItsPathAboveItsTitle() =
+        app {
+            awaitText("Work")
+            onAllNodesWithText("Work").onFirst().performClick()
+            awaitText("Projects")
+            onAllNodesWithText("Projects").onFirst().performClick()
+            awaitText("Filed in Projects")
+            // The notebooks above it, as a breadcrumb with a separator.
+            awaitText("›")
+            screenshot("notebook-breadcrumb")
+        }
+
+    @Test
     fun newNotebookMakesAnEmptyOneInTheRail() =
         app {
             awaitText("Notebooks")

@@ -65,6 +65,14 @@ data class NotebookView(
     val name: String,
     val parentId: String?,
     val folders: List<FolderRow>,
+    /** The notebooks above it, from the top level down: the breadcrumb of its view. */
+    val ancestors: List<NotebookCrumb> = emptyList(),
+)
+
+/** A notebook above the one in view, for its breadcrumb. */
+data class NotebookCrumb(
+    val id: String,
+    val name: String,
 )
 
 /** Notes that were swiped away or trashed from the selection, waiting out the undo period before the trash. */
@@ -213,6 +221,7 @@ class NoteListViewModel(
                     id = here.id,
                     name = here.name,
                     parentId = here.parentId?.takeIf { parent -> all.any { it.id == parent } },
+                    ancestors = NotebookTree.path(all, notebookId).dropLast(1).map { NotebookCrumb(it.id, it.name) },
                     folders =
                         inside.map { child ->
                             FolderRow(

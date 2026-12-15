@@ -44,4 +44,6 @@ data class AppSettings(
     val keepInTray: Boolean = false,
     /** The ids of the notebooks opened in the navigation tree on this device. */
     val openNotebooks: Set<String> = emptySet(),
+    /** The ids of the notebooks notes were last filed in on this device, the latest first. */
+    val recentNotebooks: List<String> = emptyList(),
 )
