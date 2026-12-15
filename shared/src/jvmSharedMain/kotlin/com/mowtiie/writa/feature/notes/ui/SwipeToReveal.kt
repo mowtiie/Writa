@@ -58,9 +58,9 @@ internal class RevealAction(
 
 /**
  * A list item that reveals actions when swiped towards its start, the Material 3 swipe-to-reveal pattern: a partial
- * swipe stops with [actions] as tonal pills as tall as the item and [primary] as a tertiary pill at the end; a full swipe runs
- * [primary]. Only one item should be open at a time: [onOpened] tells the caller this one opened, and [closeRequested]
- * closes it again.
+ * swipe stops with [actions] as tonal pills as tall as the item and [primary] as a tertiary pill at the end; a full
+ * swipe runs [primary]. Only one item should be open at a time: [onOpened] tells the caller this one opened, and
+ * [closeRequested] closes it again.
  *
  * The buttons exist only while the item is moved, so screen readers do not meet them; the item itself must offer the
  * same actions as custom accessibility actions, as Material asks of every swipe.
