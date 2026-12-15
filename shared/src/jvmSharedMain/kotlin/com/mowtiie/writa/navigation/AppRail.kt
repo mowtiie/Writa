@@ -11,12 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -39,40 +35,24 @@ import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
-import com.mowtiie.writa.core.ui.RightClickItem
-import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
-import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_close
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.editor_title_new
 import com.mowtiie.writa.shared.generated.resources.ic_edit_square
-import com.mowtiie.writa.shared.generated.resources.ic_label
-import com.mowtiie.writa.shared.generated.resources.ic_label_filled
 import com.mowtiie.writa.shared.generated.resources.ic_menu
 import com.mowtiie.writa.shared.generated.resources.ic_menu_open
-import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.rail_collapse
 import com.mowtiie.writa.shared.generated.resources.rail_expand
-import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -135,10 +115,6 @@ internal fun AppRail(
     /** The user keeps the rail to icons in a wide window. */
     collapsed: Boolean = false,
     onCollapsedChange: (Boolean) -> Unit = {},
-    pins: PinnedTags = PinnedTags(),
-    /** The pinned tag whose view is showing, marked instead of its place. */
-    selectedTag: String? = null,
-    onSelectTag: (String) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -151,15 +127,8 @@ internal fun AppRail(
         }
         LaunchedEffect(mode) { if (mode == RailMode.Expanded) modalState.snapTo(WideNavigationRailValue.Collapsed) }
         val scope = rememberCoroutineScope()
-        // Where the docked rail and the window end, for the room the pinned tags have.
-        var railBottom by remember { mutableFloatStateOf(0f) }
-        var windowBottom by remember { mutableFloatStateOf(0f) }
 
-        Row(
-            Modifier.fillMaxSize().onGloballyPositioned {
-                windowBottom = it.positionInWindow().y + it.size.height
-            },
-        ) {
+        Row(Modifier.fillMaxSize()) {
             if (docked) {
                 // The places at the top; Settings (and, under it, the sync status) pinned at the bottom.
                 // As wide as the rail itself, so what sits under it can fill that width.
@@ -171,10 +140,7 @@ internal fun AppRail(
                 ) {
                     WideNavigationRail(
                         state = dockedState,
-                        modifier =
-                            Modifier.weight(1f).onGloballyPositioned {
-                                railBottom = it.positionInWindow().y + it.size.height
-                            },
+                        modifier = Modifier.weight(1f),
                         // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
                         colors =
                             WideNavigationRailDefaults.colors(
@@ -209,9 +175,7 @@ internal fun AppRail(
                         },
                     ) {
                         // Settings right after the places, as note apps list it.
-                        val place = selected.takeIf { selectedTag == null }
-                        RailItems(Place.content + Place.Settings, place, expanded, onSelect)
-                        PinnedRailItems(pins, selectedTag, expanded, { railBottom }, onSelectTag)
+                        RailItems(Place.content + Place.Settings, selected, expanded, onSelect)
                     }
                     // Lined up with the items above: at their start when expanded, centred when not.
                     Column(
@@ -267,14 +231,9 @@ internal fun AppRail(
                     }
                 },
             ) {
-                val marked = selected.takeIf { selectedTag == null }
-                RailItems(Place.content + Place.Settings, marked, railExpanded = true) { place ->
+                RailItems(Place.content + Place.Settings, selected, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
                     onSelect(place)
-                }
-                PinnedRailItems(pins, selectedTag, railExpanded = true, bottom = { windowBottom }) { tag ->
-                    scope.launch { modalState.collapse() }
-                    onSelectTag(tag)
                 }
             }
         }
@@ -350,60 +309,5 @@ private fun RailItems(
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             railExpanded = railExpanded,
         )
-    }
-}
-
-/**
- * The pinned tags, under the places: the path (its own name alone under the icon of the icon-only rail), the tag icon,
- * filled while its view shows, and "Unpin" in its right-click menu. They scroll when there are more than fit.
- */
-@Composable
-private fun PinnedRailItems(
-    pins: PinnedTags,
-    selectedTag: String?,
-    railExpanded: Boolean,
-    /** Where the rail ends, in the window's pixels. */
-    bottom: () -> Float,
-    onSelect: (String) -> Unit,
-) {
-    if (pins.tags.isEmpty()) return
-    val unpin = stringResource(Res.string.tag_unpin)
-    var top by remember { mutableFloatStateOf(0f) }
-    val room = with(LocalDensity.current) { (bottom() - top).coerceAtLeast(0f).toDp() }
-    Column(
-        // The rail offers each child its whole height, so the list is held to what is left below the places.
-        Modifier
-            .onGloballyPositioned { top = it.positionInWindow().y }
-            .heightIn(max = room)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Spacer(Modifier.height(12.dp))
-        for (tag in pins.tags) {
-            val shown = if (railExpanded) TagPath.shortened(tag) else TagPath.name(tag)
-            RightClickMenu(listOf(RightClickItem(unpin, Res.drawable.ic_pin_outline) { pins.onUnpin(tag) })) {
-                WideNavigationRailItem(
-                    selected = tag == selectedTag,
-                    onClick = { onSelect(tag) },
-                    icon = {
-                        Icon(
-                            painterResource(
-                                if (tag == selectedTag) Res.drawable.ic_label_filled else Res.drawable.ic_label,
-                            ),
-                            contentDescription = null,
-                        )
-                    },
-                    label = {
-                        Text(
-                            shown,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier =
-                                if (shown == tag) Modifier else Modifier.semantics { contentDescription = tag },
-                        )
-                    },
-                    railExpanded = railExpanded,
-                )
-            }
-        }
     }
 }

@@ -4,10 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
-import com.mowtiie.writa.core.datastore.tagBranch
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
-import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,24 +13,21 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
 
-/** The tag picked on the desktop's Tags page, and the notes in the list under it. */
+/** The tag picked on the desktop's Tags page, and the notes in the list that have it. */
 data class TagSelection(
     val tag: String,
     val notes: List<Note>,
-    /** Null once no note anywhere has the tag. */
-    val summary: TagSummary? = null,
 )
 
 data class TagsUiState(
-    /** The rows shown: the tree's open branches, searched and sorted. */
-    val tags: List<TagEntry> = emptyList(),
+    /** The tags shown: searched and sorted. */
+    val tags: List<TagSummary> = emptyList(),
     /** False until the notes have been read once, so an empty list is not mistaken for no tags. */
     val isLoaded: Boolean = false,
     /** Every tag, for the rename dialog's merge check: a name can clash with a tag the search hides. */
@@ -41,8 +36,6 @@ data class TagsUiState(
     val isSearchOpen: Boolean = false,
     val sort: TagSort = TagSort.MOST_USED,
     val empty: TagsEmpty? = null,
-    /** The keys of the tags pinned to the drawer or the rail. */
-    val pinned: Set<String> = emptySet(),
 )
 
 /**
@@ -69,15 +62,10 @@ class TagsViewModel(
         }
 
     private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
-    private val openBranches = settingsStore.settings.map { it.openTagBranches }.distinctUntilChanged()
-    private val pins = settingsStore.settings.map { it.pinnedTags }.distinctUntilChanged()
-
-    /** Which branches are open and which tags are pinned, both by hash. */
-    private val marks = combine(openBranches, pins, ::Pair)
 
     val state: StateFlow<TagsUiState> =
-        combine(everyTag, search, searchOpen, sort, marks) { all, search, searchOpen, sort, (open, pinned) ->
-            val shown = all.rows(search, sort) { tagBranch(it) in open }
+        combine(everyTag, search, searchOpen, sort) { all, search, searchOpen, sort ->
+            val shown = all.shown(search, sort)
             TagsUiState(
                 tags = shown,
                 isLoaded = true,
@@ -86,7 +74,6 @@ class TagsViewModel(
                 isSearchOpen = searchOpen,
                 sort = sort,
                 empty = emptyReason(isLoaded = true, all.size, shown.size, search),
-                pinned = all.filter { tagBranch(it.name) in pinned }.mapTo(HashSet()) { Tags.key(it.name) },
             )
         }.distinctUntilChanged()
             .stateIn(
@@ -99,33 +86,13 @@ class TagsViewModel(
     private val selected = MutableStateFlow(savedState.get<String>(KEY_SELECTED))
 
     val selection: StateFlow<TagSelection?> =
-        combine(selected, repository.observeActive(), everyTag) { tag, notes, all ->
-            tag?.let {
-                TagSelection(
-                    tag = it,
-                    notes = notes.filter { note -> Tags.matches(note.tags, Tags.key(it)) },
-                    summary = all.firstOrNull { summary -> Tags.key(summary.name) == Tags.key(it) },
-                )
-            }
+        combine(selected, repository.observeActive()) { tag, notes ->
+            tag?.let { TagSelection(it, notes.filter { note -> Tags.contains(note.tags, it) }) }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun onSelect(tag: String?) {
         savedState[KEY_SELECTED] = tag
         selected.value = tag
-    }
-
-    fun onToggle(
-        tag: String,
-        open: Boolean,
-    ) {
-        viewModelScope.launch { settingsStore.setTagBranchOpen(tag, open) }
-    }
-
-    fun onPin(
-        tag: String,
-        pinned: Boolean,
-    ) {
-        viewModelScope.launch { settingsStore.setTagPinned(tag, pinned) }
     }
 
     fun onSearchOpen() {
@@ -153,40 +120,9 @@ class TagsViewModel(
     suspend fun rename(
         from: String,
         to: String,
-    ): Boolean =
-        written {
-            val target = Tags.clean(to)
-            val open = openBranches.first()
-            val moved = everyTag.first().map { it.name }.filter { tagBranch(it) in open && TagPath.isUnder(it, from) }
-            val pinned = pinnedUnder(from)
-            repository.renameTag(from, target)
-            // Pins go with their tags.
-            for (tag in pinned) settingsStore.setTagPinned(tag, false)
-            for (tag in pinned) settingsStore.setTagPinned(TagPath.rename(tag, from, target), true)
-            // The tag is in sight under its new name, with the branches that were open still open.
-            for (tag in TagPath.ancestors(target) + moved.map { TagPath.rename(it, from, target) }) {
-                settingsStore.setTagBranchOpen(tag, true)
-            }
-        }
+    ): Boolean = written { repository.renameTag(from, to) }
 
-    suspend fun delete(
-        tag: String,
-        keepUnder: Boolean = false,
-    ): Boolean =
-        written {
-            val pinned = pinnedUnder(tag)
-            repository.deleteTag(tag, keepUnder)
-            for (name in pinned) settingsStore.setTagPinned(name, false)
-            if (keepUnder) {
-                for (name in pinned) TagPath.withoutLevel(name, tag)?.let { settingsStore.setTagPinned(it, true) }
-            }
-        }
-
-    /** The pinned tags that are [tag] or under it. */
-    private suspend fun pinnedUnder(tag: String): List<String> {
-        val pinned = pins.first()
-        return everyTag.first().map { it.name }.filter { tagBranch(it) in pinned && TagPath.isUnder(it, tag) }
-    }
+    suspend fun delete(tag: String): Boolean = written { repository.deleteTag(tag) }
 
     /** The repository throws when the device's storage or its key fails; nothing is written then. */
     private suspend fun written(block: suspend () -> Unit): Boolean =

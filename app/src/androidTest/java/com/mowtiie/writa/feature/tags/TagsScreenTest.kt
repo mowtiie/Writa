@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,33 +28,22 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.core.ui.theme.WritaTheme
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_item_with_count
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import com.mowtiie.writa.shared.generated.resources.notes_search_close
 import com.mowtiie.writa.shared.generated.resources.tag_change_failed
-import com.mowtiie.writa.shared.generated.resources.tag_collapse
-import com.mowtiie.writa.shared.generated.resources.tag_collapsed
 import com.mowtiie.writa.shared.generated.resources.tag_delete
-import com.mowtiie.writa.shared.generated.resources.tag_delete_branch
-import com.mowtiie.writa.shared.generated.resources.tag_delete_level
 import com.mowtiie.writa.shared.generated.resources.tag_delete_title
-import com.mowtiie.writa.shared.generated.resources.tag_expand
-import com.mowtiie.writa.shared.generated.resources.tag_level
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
-import com.mowtiie.writa.shared.generated.resources.tag_move_under_itself
 import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.shared.generated.resources.tag_new_create
 import com.mowtiie.writa.shared.generated.resources.tag_new_exists
-import com.mowtiie.writa.shared.generated.resources.tag_note_count
-import com.mowtiie.writa.shared.generated.resources.tag_pin
-import com.mowtiie.writa.shared.generated.resources.tag_pinned
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
-import com.mowtiie.writa.shared.generated.resources.tag_rename_under
-import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import com.mowtiie.writa.shared.generated.resources.tags_archived
 import com.mowtiie.writa.shared.generated.resources.tags_empty
 import com.mowtiie.writa.shared.generated.resources.tags_empty_search
@@ -81,7 +69,7 @@ class TagsScreenTest {
     private var succeed = true
     private var state by mutableStateOf(
         TagsUiState(
-            tags = listOf(TagEntry(TagSummary("home", 3, 1, 1)), TagEntry(TagSummary("work", 2, 0, 0))),
+            tags = listOf(TagSummary("home", 3, 1, 1), TagSummary("work", 2, 0, 0)),
             isLoaded = true,
             allTags = listOf("home", "work"),
         ),
@@ -98,16 +86,14 @@ class TagsScreenTest {
                                 calls += "rename:$from:$to"
                                 succeed
                             },
-                            delete = { tag, keepUnder ->
-                                calls += if (keepUnder) "delete:$tag:keep" else "delete:$tag"
+                            delete = { tag ->
+                                calls += "delete:$tag"
                                 succeed
                             },
                             onSearchOpen = { calls += "searchOpen" },
                             onSearchChange = { calls += "search:$it" },
                             onSearchClose = { calls += "searchClose" },
                             onSortSelected = { calls += "sort:$it" },
-                            onToggle = { tag, open -> calls += "toggle:$tag:$open" },
-                            onPin = { tag, pinned -> calls += "pin:$tag:$pinned" },
                         ),
                     navigation =
                         TagsNavigation(
@@ -164,9 +150,9 @@ class TagsScreenTest {
     fun aTagIsReadWithItsCountAndWhereItsNotesAre() {
         show()
 
-        val count = text(Res.plurals.tag_note_count, 5, 5)
+        val count = text(Res.plurals.drawer_item_with_count, 5, "home", 5)
         val where = "${text(Res.string.tags_archived, 1)} · ${text(Res.string.tags_trashed, 1)}"
-        rule.onNode(hasContentDescription("home, ${text(Res.string.tag_level, 1)}, $count, $where")).assertIsDisplayed()
+        rule.onNode(hasContentDescription("$count, $where")).assertIsDisplayed()
     }
 
     @Test
@@ -215,123 +201,6 @@ class TagsScreenTest {
         show()
 
         rule.onAllNodesWithText(text(Res.string.tags_empty)).assertCountEquals(0)
-    }
-
-    // ---------------------------- the tree ----------------------------
-
-    private fun showTree(open: Boolean) {
-        val work = TagEntry(TagSummary("work", 2, 0, 0), hasChildren = true, isOpen = open)
-        val child = TagEntry(TagSummary("work/plans", 1, 0, 0))
-        state =
-            state.copy(tags = if (open) listOf(work, child) else listOf(work), allTags = listOf("work", "work/plans"))
-        show()
-    }
-
-    @Test
-    fun aClosedBranchIsReadAsCollapsedAndItsChevronOpensIt() {
-        showTree(open = false)
-        val count = text(Res.plurals.tag_note_count, 2, 2)
-
-        rule
-            .onNode(
-                hasContentDescription(
-                    "work, ${text(Res.string.tag_level, 1)}, ${text(Res.string.tag_collapsed)}, $count",
-                ),
-            ).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(Res.string.tag_expand), useUnmergedTree = true).performClick()
-
-        assertEquals(listOf("toggle:work:true"), calls)
-    }
-
-    @Test
-    fun aChildShowsItsOwnNameAndOpensByItsPath() {
-        showTree(open = true)
-
-        tagRow("plans").performClick()
-
-        assertEquals(listOf("open:work/plans"), calls)
-    }
-
-    @Test
-    fun screenReadersCanCloseRenameAndDeleteABranch() {
-        showTree(open = true)
-
-        tagRow("work").performCustomAccessibilityActionWithLabel(text(Res.string.tag_collapse))
-
-        assertEquals(listOf("toggle:work:false"), calls)
-        val actions =
-            tagRow("work")
-                .fetchSemanticsNode()
-                .config[SemanticsActions.CustomActions]
-                .map { it.label }
-        val expected =
-            listOf(Res.string.tag_collapse, Res.string.tag_pin, Res.string.tag_rename, Res.string.tag_delete)
-        assertEquals(expected.map { text(it) }, actions)
-    }
-
-    private fun askToDeleteWork() {
-        showTree(open = false)
-        tagRow("work").performCustomAccessibilityActionWithLabel(text(Res.string.tag_delete))
-    }
-
-    private fun confirmDelete() {
-        rule.onNode(hasText(text(Res.string.tag_delete)) and hasClickAction()).performClick()
-        rule.waitForIdle()
-    }
-
-    @Test
-    fun deletingATagWithTagsUnderItKeepsThemUnlessAskedNotTo() {
-        askToDeleteWork()
-        rule.onNodeWithText(text(Res.string.tag_delete_level, "work")).assertIsSelected()
-
-        confirmDelete()
-
-        assertEquals(listOf("delete:work:keep"), calls)
-    }
-
-    @Test
-    fun theWholeBranchCanBeDeleted() {
-        askToDeleteWork()
-        rule.onNodeWithText(text(Res.plurals.tag_delete_branch, 1, "work", 1)).performClick()
-
-        confirmDelete()
-
-        assertEquals(listOf("delete:work"), calls)
-    }
-
-    @Test
-    fun renamingABranchSaysTheTagsUnderItGoWithItAndRefusesToMoveItUnderItself() {
-        showTree(open = false)
-        tagRow("work").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
-        rule.onNodeWithText(text(Res.plurals.tag_rename_under, 1, 1)).assertIsDisplayed()
-
-        rule.onNode(hasSetTextAction()).performTextReplacement("work/old")
-
-        rule.onNodeWithText(text(Res.string.tag_move_under_itself)).assertIsDisplayed()
-        rule.onNode(renameButton).assertIsNotEnabled()
-    }
-
-    // ---------------------------- pinning ----------------------------
-
-    @Test
-    fun aTagIsPinnedFromItsSwipe() {
-        show()
-        swipeOpen("home")
-
-        rule.onNodeWithContentDescription(text(Res.string.tag_pin)).performClick()
-
-        assertEquals(listOf("pin:home:true"), calls)
-    }
-
-    @Test
-    fun aPinnedTagSaysSoAndCanBeUnpinned() {
-        state = state.copy(pinned = setOf("home"))
-        show()
-
-        rule.onNode(hasContentDescription(text(Res.string.tag_pinned), substring = true)).assertIsDisplayed()
-        tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_unpin))
-
-        assertEquals(listOf("pin:home:false"), calls)
     }
 
     // ---------------------------- swiping ----------------------------
@@ -499,7 +368,7 @@ class TagsScreenTest {
 
     @Test
     fun renamingChecksForAClashWithEveryTagNotJustTheShownOnes() {
-        state = state.copy(tags = listOf(TagEntry(TagSummary("home", 3, 1, 1))), allTags = listOf("home", "work"))
+        state = state.copy(tags = listOf(TagSummary("home", 3, 1, 1)), allTags = listOf("home", "work"))
         show()
         tagRow("home").performCustomAccessibilityActionWithLabel(text(Res.string.tag_rename))
 

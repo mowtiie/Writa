@@ -12,11 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -27,10 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -40,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalDrawerState
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
-import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
@@ -54,13 +45,10 @@ import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_delete_filled
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_label_filled
-import com.mowtiie.writa.shared.generated.resources.ic_more_vert
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_notes_filled
 import com.mowtiie.writa.shared.generated.resources.ic_settings
 import com.mowtiie.writa.shared.generated.resources.ic_settings_filled
-import com.mowtiie.writa.shared.generated.resources.tag_pinned_options
-import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -110,21 +98,14 @@ internal fun AppDrawer(
     wide: Boolean = false,
     syncStatus: SyncStatus? = null,
     onSync: () -> Unit = {},
-    pins: PinnedTags = PinnedTags(),
-    /** The pinned tag whose view is showing, marked instead of its place. */
-    selectedTag: String? = null,
-    onSelectTag: (String) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val permanent = wide && selected != null
     LaunchedEffect(permanent) { if (permanent) drawerState.snapTo(DrawerValue.Closed) }
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
-    val items: @Composable () -> Unit = {
-        DrawerItems(selected, onSelect, syncStatus, onSync, pins, selectedTag, onSelectTag)
-    }
     Row(Modifier.fillMaxSize()) {
         if (permanent) {
-            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { items() }
+            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { DrawerItems(selected, onSelect, syncStatus, onSync) }
         }
         Box(Modifier.weight(1f)) {
             ModalNavigationDrawer(
@@ -134,7 +115,7 @@ internal fun AppDrawer(
                     // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
                     // would rest on screen. Only its items are left out while the permanent sheet shows them.
                     ModalDrawerSheet(drawerState) {
-                        if (!permanent) items()
+                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync)
                     }
                 },
             ) {
@@ -157,12 +138,9 @@ private fun DrawerItems(
     onSelect: (Place) -> Unit,
     syncStatus: SyncStatus?,
     onSync: () -> Unit,
-    pins: PinnedTags,
-    selectedTag: String?,
-    onSelectTag: (String) -> Unit,
 ) {
-    // As the desktop's rail: the places, then Settings right after them (About is a group in the settings), the
-    // pinned tags under those, and the sync card at the foot.
+    // As the desktop's rail: the places, then Settings right after them (About is a group in the settings), and the
+    // sync card at the foot.
     Column(Modifier.fillMaxHeight().padding(bottom = 12.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Text(
@@ -171,14 +149,7 @@ private fun DrawerItems(
                 fontFamily = LocalSerifFont.current,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
             )
-            val place = selected.takeIf { selectedTag == null }
-            for (item in Place.content + Place.Settings) PlaceItem(item, place, onSelect)
-            if (pins.tags.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
-                for (tag in pins.tags) {
-                    PinnedItem(tag, tag == selectedTag, { onSelectTag(tag) }, { pins.onUnpin(tag) })
-                }
-            }
+            for (place in Place.content + Place.Settings) PlaceItem(place, selected, onSelect)
         }
         syncStatus?.let { status ->
             SyncCard(
@@ -199,55 +170,6 @@ private fun DrawerItems(
             )
         }
     }
-}
-
-/** A pinned tag: its path, the tag icon (filled while its view shows), and a menu to unpin it. */
-@Composable
-private fun PinnedItem(
-    tag: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    onUnpin: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    val shown = TagPath.shortened(tag)
-    val unpin = stringResource(Res.string.tag_unpin)
-    val options = stringResource(Res.string.tag_pinned_options, tag)
-    NavigationDrawerItem(
-        label = {
-            Text(
-                shown,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (shown == tag) Modifier else Modifier.semantics { contentDescription = tag },
-            )
-        },
-        icon = {
-            Icon(
-                painterResource(if (selected) Res.drawable.ic_label_filled else Res.drawable.ic_label),
-                contentDescription = null,
-            )
-        },
-        badge = {
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = options)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(unpin) },
-                        onClick = {
-                            menu = false
-                            onUnpin()
-                        },
-                    )
-                }
-            }
-        },
-        selected = selected,
-        onClick = onClick,
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-    )
 }
 
 /** A drawer item: the place's icon (filled for the place showing, as the rail's) and name. */

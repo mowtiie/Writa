@@ -88,47 +88,6 @@ class TagsTest {
     }
 
     @Test
-    fun aTagTakesInTheTagsUnderIt() {
-        assertTrue(Tags.matches(listOf("Work/Projects"), "work"))
-        assertTrue(Tags.matchesFilter(listOf("work/a", "home"), setOf("work", "home"), all = true))
-        assertFalse(Tags.matches(listOf("homework"), "home"))
-        assertFalse(Tags.matches(listOf("work"), "work/a"))
-    }
-
-    @Test
-    fun aNameFitsWhenNoLevelIsTooLong() {
-        val part = "x".repeat(Tags.MAX_TAG_LENGTH)
-
-        assertTrue(Tags.fits("$part/$part"))
-        assertFalse(Tags.fits("${part}x"))
-    }
-
-    @Test
-    fun whatIsTypedFindsAnyPartAndASlashWhatIsUnder() {
-        assertTrue(Tags.matchesTyped("work/Projects", " #proj "))
-        assertTrue(Tags.matchesTyped("work/projects", "work/"))
-        assertTrue(Tags.matchesTyped("work/projects/writa", "projects/"))
-        assertFalse(Tags.matchesTyped("work", "work/"))
-        assertFalse(Tags.matchesTyped("homework/a", "work/"))
-        assertTrue(Tags.matchesTyped("anything", " "))
-    }
-
-    @Test
-    fun everyLevelAboveATagIsATagToo() {
-        assertEquals(listOf("a", "a/b", "a/b/c", "d"), Tags.withAncestors(listOf("a/b/c", "A", "d")))
-    }
-
-    @Test
-    fun pickingATagUnderAPickedOneNarrowsIt() {
-        val keys = setOf("work", "work/admin", "home")
-
-        assertEquals(setOf("work/admin", "home"), Tags.narrowed(keys))
-        assertFalse(Tags.matchesFilter(listOf("work/plans"), setOf("work", "work/admin"), all = false))
-        assertTrue(Tags.matchesFilter(listOf("work/admin"), setOf("work", "work/admin"), all = false))
-        assertFalse(Tags.matchesFilter(listOf("work/plans"), setOf("work", "work/admin"), all = true))
-    }
-
-    @Test
     fun noTagMatchesEverything() {
         assertTrue(Tags.matches(emptyList(), null))
         assertTrue(Tags.matches(listOf("a"), null))

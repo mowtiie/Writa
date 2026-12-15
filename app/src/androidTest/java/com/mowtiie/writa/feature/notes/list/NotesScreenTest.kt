@@ -106,7 +106,6 @@ import com.mowtiie.writa.shared.generated.resources.notes_trashed
 import com.mowtiie.writa.shared.generated.resources.notes_undo
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out
 import com.mowtiie.writa.shared.generated.resources.settings_sync_now
-import com.mowtiie.writa.shared.generated.resources.tag_collapse
 import com.mowtiie.writa.shared.generated.resources.tag_filter_clear
 import com.mowtiie.writa.shared.generated.resources.tag_filter_match_all
 import com.mowtiie.writa.shared.generated.resources.tags_dialog_done
@@ -404,14 +403,6 @@ class NotesScreenTest {
         rule.onNodeWithText("#a  #b  #c  " + text(Res.string.notes_more_tags, 2)).assertIsDisplayed()
     }
 
-    @Test
-    fun aCardShortensALongPathAndReadsItWhole() {
-        show(stateWith(note(1, tags = listOf("personal-things/projects/writa"))))
-
-        rule.onNodeWithText("#…/projects/writa").assertIsDisplayed()
-        rule.onNode(hasContentDescription("#personal-things/projects/writa", substring = true)).assertIsDisplayed()
-    }
-
     // ---------------------------- the banner ----------------------------
 
     @Test
@@ -653,22 +644,6 @@ class NotesScreenTest {
         // The dialog's row for the tag (the note's row shows it too).
         rule.onNode(hasText("#work") and isToggleable()).assertIsDisplayed()
         assertTrue("clearSelection" in calls)
-    }
-
-    @Test
-    fun theTagsDialogIsATreeWhoseBranchesClose() {
-        show(
-            stateWith(note(1, tags = listOf("work/plans"))) {
-                it.copy(selected = setOf(1L), knownTags = listOf("work/plans"))
-            },
-        )
-        rule.onNodeWithContentDescription(text(Res.string.notes_action_tags)).performClick()
-
-        rule.onNode(hasText("plans") and isToggleable()).assertIsOn()
-        rule.onNodeWithContentDescription(text(Res.string.tag_collapse), useUnmergedTree = true).performClick()
-
-        rule.onAllNodesWithText("plans").assertCountEquals(0)
-        rule.onNode(hasText("#work") and isToggleable()).assertIsOff()
     }
 
     @Test

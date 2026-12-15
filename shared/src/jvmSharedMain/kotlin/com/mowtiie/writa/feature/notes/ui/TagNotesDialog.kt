@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.feature.notes.Note
-import com.mowtiie.writa.feature.notes.TagPath
-import com.mowtiie.writa.feature.notes.TagTree
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_tags_create
@@ -44,7 +42,7 @@ class NoteTagging(
 )
 
 /**
- * "Tags…" for one note or several, without opening them: every tag in use as a tree, each ticked when all of [notes] have it,
+ * "Tags…" for one note or several, without opening them: every tag in use, each ticked when all of [notes] have it,
  * dashed when some do; a click puts it on all of them, or takes it off all when every one has it. The field searches
  * the tags, and a name no tag has can be created (Enter takes it, or the first match). Each change is made at once.
  */
@@ -56,36 +54,13 @@ internal fun TagNotesDialog(
 ) {
     var typed by rememberSaveable { mutableStateOf("") }
     val ids = notes.map { it.id }
-    val all = Tags.withAncestors(notes.flatMap { it.tags } + tagging.known)
-    val wanted = Tags.clean(typed)
-    val creatable = wanted.takeIf { it.isNotEmpty() && !Tags.contains(all, it) }
-    // Open to begin with: the way to each tag the notes have.
-    var open by rememberSaveable {
-        mutableStateOf(
-            ArrayList(
-                notes
-                    .flatMap { it.tags }
-                    .flatMap(TagPath::ancestors)
-                    .map(Tags::key)
-                    .distinct(),
-            ),
-        )
-    }
-    val rows = TagTree.rows(all, typed) { Tags.key(it) in open }
-    val toggleBranch = { tag: String ->
-        val key = Tags.key(tag)
-        open = ArrayList(if (key in open) open - key else open + key)
-    }
+    val all = (notes.flatMap { it.tags } + tagging.known).distinctBy(Tags::key)
+    val wanted = Tags.key(Tags.clean(typed))
+    val shown = all.filter { Tags.key(it).contains(wanted) }.sortedByDescending { Tags.key(it) == wanted }
+    val creatable = Tags.clean(typed).takeIf { it.isNotEmpty() && all.none { tag -> Tags.key(tag) == wanted } }
     val add = { tag: String ->
-        open = ArrayList(open + TagPath.ancestors(tag).map(Tags::key))
         tagging.onSet(ids, tag, true)
         typed = ""
-    }
-    // Enter takes the new name, or else the tag of that name, or the first one found.
-    val submit = {
-        val found = all.filter { Tags.matchesTyped(it, typed) }
-        val exact = found.firstOrNull { Tags.key(it) == Tags.key(wanted) }
-        (creatable ?: exact ?: found.firstOrNull())?.let(add)
     }
 
     AlertDialog(
@@ -103,19 +78,19 @@ internal fun TagNotesDialog(
             DialogContent {
                 OutlinedTextField(
                     value = typed,
-                    onValueChange = { if (Tags.fits(it)) typed = it },
+                    onValueChange = { if (it.length <= Tags.MAX_TAG_LENGTH) typed = it },
                     label = { Text(stringResource(Res.string.editor_tags_search)) },
                     prefix = { Text("#") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    keyboardActions =
+                        KeyboardActions(onDone = { (creatable ?: shown.firstOrNull())?.let(add) }),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
                 creatable?.let { name ->
                     TagRow(stringResource(Res.string.editor_tags_create, "#$name"), ToggleableState.Off) { add(name) }
                 }
-                for (row in rows) {
-                    val tag = row.tag
+                for (tag in shown) {
                     val having = notes.count { Tags.contains(it.tags, tag) }
                     val state =
                         when (having) {
@@ -123,16 +98,7 @@ internal fun TagNotesDialog(
                             notes.size -> ToggleableState.On
                             else -> ToggleableState.Indeterminate
                         }
-                    TagRow(
-                        // A level below another reads as its own name, under its parent.
-                        label = if (TagPath.depth(tag) == 0) "#$tag" else TagPath.name(tag),
-                        state = state,
-                        modifier =
-                            Modifier.padding(start = tagIndent(tag)).tagTreeSemantics(row) { toggleBranch(tag) },
-                        chevron = {
-                            if (row.hasChildren) BranchChevron(row.isOpen, row.canToggle) { toggleBranch(tag) }
-                        },
-                    ) { tagging.onSet(ids, tag, state != ToggleableState.On) }
+                    TagRow("#$tag", state) { tagging.onSet(ids, tag, state != ToggleableState.On) }
                 }
             }
         },
@@ -145,20 +111,17 @@ internal fun TagNotesDialog(
 private fun TagRow(
     label: String,
     state: ToggleableState,
-    modifier: Modifier = Modifier,
-    chevron: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
-            modifier
+            Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .triStateToggleable(state = state, role = Role.Checkbox, onClick = onClick),
     ) {
         TriStateCheckbox(state = state, onClick = null)
-        Text(label, modifier = Modifier.padding(start = 12.dp).weight(1f))
-        chevron()
+        Text(label, modifier = Modifier.padding(start = 12.dp))
     }
 }

@@ -26,14 +26,19 @@ object TagEntry {
     ): List<String> = typed.split(',').fold(tags, Tags::add)
 
     /**
-     * The tags offered in the tag picker and field: the note's own first, then those of other notes (most used first),
-     * each once and with every level above it, keeping the ones found by what was typed ([Tags.matchesTyped]).
+     * The tags offered in the tag picker: the note's own first, then those of other notes (most used first), each
+     * once, keeping the ones that contain what was typed anywhere.
      */
     fun choices(
         known: List<String>,
         tags: List<String>,
         typed: String,
-    ): List<String> = Tags.withAncestors(tags + known).filter { Tags.matchesTyped(it, typed) }
+    ): List<String> {
+        val wanted = Tags.key(Tags.clean(typed))
+        return (tags + known.filterNot { Tags.contains(tags, it) })
+            .distinctBy(Tags::key)
+            .filter { Tags.key(it).contains(wanted) }
+    }
 
     /**
      * [choices] in a fixed [order] of tag keys. Tags the order does not know yet, such as one just created, come
@@ -55,7 +60,7 @@ object TagEntry {
         typed: String,
     ): String? {
         val tag = Tags.clean(typed)
-        return tag.takeUnless { it.isEmpty() || Tags.contains(Tags.withAncestors(tags + known), it) }
+        return tag.takeUnless { it.isEmpty() || Tags.contains(tags, it) || Tags.contains(known, it) }
     }
 }
 

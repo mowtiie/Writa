@@ -77,7 +77,6 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(null, onSync = {}) },
-                pinnedTags = { PinnedTags() },
                 authState = AuthState.SignedIn,
                 notes = { navigation ->
                     Column {
@@ -109,7 +108,6 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(null, onSync = {}) },
-                pinnedTags = { PinnedTags() },
                 authState = AuthState.SignedIn,
                 tags = { navigation ->
                     Column {
@@ -149,7 +147,6 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(null, onSync = {}) },
-                pinnedTags = { PinnedTags() },
                 authState = AuthState.SignedIn,
                 notes = { navigation ->
                     Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }

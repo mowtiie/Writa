@@ -47,29 +47,23 @@ import com.mowtiie.writa.core.ui.PaneHint
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
-import com.mowtiie.writa.feature.notes.TagPath
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.feature.notes.ui.NoteListItem
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
-import com.mowtiie.writa.shared.generated.resources.ic_pin
-import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.tag_change_failed
 import com.mowtiie.writa.shared.generated.resources.tag_delete
 import com.mowtiie.writa.shared.generated.resources.tag_merge_confirm
 import com.mowtiie.writa.shared.generated.resources.tag_merge_message
 import com.mowtiie.writa.shared.generated.resources.tag_merge_title
-import com.mowtiie.writa.shared.generated.resources.tag_move
 import com.mowtiie.writa.shared.generated.resources.tag_note_count
 import com.mowtiie.writa.shared.generated.resources.tag_notes_none
-import com.mowtiie.writa.shared.generated.resources.tag_pin
 import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_label
 import com.mowtiie.writa.shared.generated.resources.tag_show_in_notes
-import com.mowtiie.writa.shared.generated.resources.tag_unpin
 import com.mowtiie.writa.shared.generated.resources.tags_pane_empty
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
@@ -88,20 +82,12 @@ internal fun TagsWithDetail(
     navigation: TagsNavigation,
     selection: TagSelection?,
     onSelect: (String?) -> Unit,
-    onToggle: (tag: String, open: Boolean) -> Unit = { _, _ -> },
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    // The tag "Move to…" is asking about, and the move being made: the tag and its new name.
-    var asking by rememberSaveable { mutableStateOf<String?>(null) }
-    var moving by rememberSaveable { mutableStateOf<String?>(null) }
-    var movingTo by rememberSaveable { mutableStateOf("") }
-    val move = { tag: String, parent: String? ->
-        movingTo = TagPath.movedTo(tag, parent)
-        moving = tag
-    }
     // A tag that has gone (deleted, renamed elsewhere) is no longer shown.
     val picked = selection?.takeIf { s -> state.allTags.any { Tags.key(it) == Tags.key(s.tag) } }
+    val summary = picked?.let { s -> state.tags.firstOrNull { Tags.key(it.name) == Tags.key(s.tag) } }
     ListDetailPanes(
         detailOpen = picked != null,
         list = {
@@ -119,9 +105,6 @@ internal fun TagsWithDetail(
                         onNewTagNote = navigation.onNewTagNote,
                     ),
                 selectedTag = picked?.tag,
-                onToggle = onToggle,
-                onMove = move,
-                onAskMove = { asking = it },
                 onRenameInPlace = { tag ->
                     onSelect(tag)
                     editing = true
@@ -132,46 +115,22 @@ internal fun TagsWithDetail(
             if (picked != null) {
                 TagDetail(
                     selection = picked,
+                    summary = summary,
                     allTags = state.allTags,
                     editing = editing,
                     onEditingChange = { editing = it },
                     rename = { to -> actions.rename(picked.tag, to).also { if (it) onSelect(to) } },
                     onDelete = { deleting = true },
-                    pinned = Tags.key(picked.tag) in state.pinned,
-                    onPin = { actions.onPin(picked.tag, it) },
-                    onMove =
-                        { asking = picked.tag }.takeIf { destinations(picked.tag, state.allTags).isNotEmpty() },
                     onShowInNotes = { noteId -> navigation.onShowInNotes(picked.tag, noteId) },
                 )
             }
         },
         empty = { PaneHint(stringResource(Res.string.tags_pane_empty)) },
     )
-    asking?.let { tag ->
-        MoveTagDialog(tag, state.allTags, onMove = { move(tag, it) }, onDismiss = { asking = null })
-    }
-    moving?.let { tag ->
-        MoveTag(
-            tag = tag,
-            target = movingTo,
-            existing = state.allTags,
-            rename = { to ->
-                actions.rename(tag, to).also { moved ->
-                    // The tag beside the list follows, when it moved.
-                    val shown = picked?.tag
-                    if (moved && shown != null && TagPath.isUnder(shown, tag)) {
-                        onSelect(TagPath.rename(shown, tag, to))
-                    }
-                }
-            },
-            onDone = { moving = null },
-        )
-    }
     if (deleting && picked != null) {
         DeleteTagDialog(
             tag = picked.tag,
-            under = Tags.countUnder(state.allTags, picked.tag),
-            onDelete = { keepUnder -> actions.delete(picked.tag, keepUnder).also { if (it) onSelect(null) } },
+            onDelete = { actions.delete(picked.tag).also { if (it) onSelect(null) } },
             onDismiss = { deleting = false },
         )
     }
@@ -184,19 +143,15 @@ internal fun TagsWithDetail(
 @Composable
 private fun TagDetail(
     selection: TagSelection,
+    summary: TagSummary?,
     allTags: List<String>,
     editing: Boolean,
     onEditingChange: (Boolean) -> Unit,
     rename: suspend (String) -> Boolean,
     onDelete: () -> Unit,
     onShowInNotes: (noteId: Long?) -> Unit,
-    pinned: Boolean,
-    onPin: (Boolean) -> Unit,
-    /** "Move to…"; null when the tag has nowhere to go. */
-    onMove: (() -> Unit)? = null,
 ) {
     val tag = selection.tag
-    val summary = selection.summary
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -208,13 +163,6 @@ private fun TagDetail(
                     RenameInPlace(tag, allTags, rename, onDone = { onEditingChange(false) }, Modifier.weight(1f))
                 } else {
                     TopBarTitle("#$tag", Modifier.weight(1f))
-                    val pinLabel = stringResource(if (pinned) Res.string.tag_unpin else Res.string.tag_pin)
-                    TooltipIconButton(label = pinLabel, onClick = { onPin(!pinned) }) {
-                        Icon(
-                            painterResource(if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline),
-                            contentDescription = pinLabel,
-                        )
-                    }
                     val renameLabel = stringResource(Res.string.tag_rename)
                     TooltipIconButton(label = renameLabel, onClick = { onEditingChange(true) }) {
                         Icon(painterResource(Res.drawable.ic_edit), contentDescription = renameLabel)
@@ -224,7 +172,6 @@ private fun TagDetail(
                         Icon(painterResource(Res.drawable.ic_delete), contentDescription = deleteLabel)
                     }
                     Spacer(Modifier.width(4.dp))
-                    onMove?.let { TextButton(onClick = it) { Text(stringResource(Res.string.tag_move)) } }
                     FilledTonalButton(onClick = { onShowInNotes(null) }) {
                         Text(stringResource(Res.string.tag_show_in_notes))
                     }
@@ -291,9 +238,8 @@ private fun RenameInPlace(
             if (rename(target)) onDone() else failed = true
         }
     }
-    val submit = submit@{
+    val submit = {
         val name = Tags.clean(field.text)
-        if (movesUnderItself(tag, name, allTags)) return@submit
         val other = allTags.firstOrNull { Tags.key(it) == Tags.key(name) && Tags.key(it) != Tags.key(tag) }
         when {
             name.isEmpty() || name == tag -> onDone()
@@ -304,11 +250,9 @@ private fun RenameInPlace(
     Column(modifier) {
         OutlinedTextField(
             value = field,
-            onValueChange = { if (Tags.fits(it.text)) field = it },
+            onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },
             label = { Text(stringResource(Res.string.tag_rename_label)) },
             prefix = { Text("#") },
-            supportingText = renameNote(tag, Tags.clean(field.text), allTags)?.let { { Text(it) } },
-            isError = movesUnderItself(tag, Tags.clean(field.text), allTags),
             singleLine = true,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),

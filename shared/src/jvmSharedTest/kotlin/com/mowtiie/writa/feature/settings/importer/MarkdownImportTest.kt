@@ -209,15 +209,6 @@ class MarkdownImportTest {
     }
 
     @Test
-    fun `a nested tag's length limit is for each level`() {
-        val path = "twenty characters ok/and twenty more here"
-        val result = read(file("n.md", "---\ntags: [$path]\n---\nx"))
-
-        assertEquals(listOf(path), result.notes.single().tags)
-        assertTrue(result.shortenedTags.isEmpty())
-    }
-
-    @Test
     fun `links in code, to the web or outside the import are left alone`() {
         val text = "`[a](b.md)` [b](https://example.com/b.md) [c](c.md) [d](../b.md)\n\n```\n[[b]] [a](b.md)\n```\n"
 

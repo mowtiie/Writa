@@ -53,30 +53,6 @@
     <string name="tags_sort_name_az">Name A–Z</string>
     <string name="tags_sort_name_za">Name Z–A</string>
     <string name="tags_sort_least_used">Least used</string>
-    <string name="tag_expand">Expand</string>
-    <string name="tag_collapse">Collapse</string>
-    <string name="tag_expanded">expanded</string>
-    <string name="tag_collapsed">collapsed</string>
-    <string name="tag_level">level %1$d</string>
-    <plurals name="tag_rename_under">
-        <item quantity="one">The tag under it is renamed too</item>
-        <item quantity="other">The %1$d tags under it are renamed too</item>
-    </plurals>
-    <string name="tag_move_under_itself">A tag can't move under itself</string>
-    <string name="tag_delete_branch_message">The notes themselves stay, archived and trashed ones too.</string>
-    <string name="tag_delete_level">Delete only #%1$s; tags under it move up a level</string>
-    <plurals name="tag_delete_branch">
-        <item quantity="one">Delete #%1$s and the tag under it</item>
-        <item quantity="other">Delete #%1$s and the %2$d tags under it</item>
-    </plurals>
-    <string name="tag_move">Move to…</string>
-    <string name="tag_move_title">Move #%1$s to</string>
-    <string name="tag_move_top">Top level</string>
-    <string name="tag_move_drop_top">Drop here for the top level</string>
-    <string name="tag_pin">Pin to navigation</string>
-    <string name="tag_unpin">Unpin from navigation</string>
-    <string name="tag_pinned">pinned</string>
-    <string name="tag_pinned_options">Options for #%1$s</string>
     <string name="tag_rename">Rename</string>
     <string name="tag_delete">Delete</string>
     <string name="tag_new">New tag</string>

@@ -1,13 +1,19 @@
 package com.mowtiie.writa.feature.notes
 
 object Tags {
-    /** The longest one level of a tag can be; see [TagPath]. */
     const val MAX_TAG_LENGTH = 30
 
-    /** Whether [typed] can go in a tag name field: no level of it is too long. */
-    fun fits(typed: String): Boolean = !TagPath.isShortened(typed)
+    private val whitespaceRun = Regex("\\s+")
 
-    fun clean(raw: String?): String = if (raw == null) "" else TagPath.tidy(raw)
+    fun clean(raw: String?): String {
+        if (raw == null) return ""
+        return raw
+            .trim()
+            .replace(whitespaceRun, " ")
+            .trimStart { it == '#' || it.isWhitespace() }
+            .take(MAX_TAG_LENGTH)
+            .trim()
+    }
 
     fun key(tag: String): String = tag.lowercase()
 
@@ -35,59 +41,22 @@ object Tags {
         b: List<String>,
     ): Boolean = a.size == b.size && a.map(::key).toSet() == b.map(::key).toSet()
 
-    /**
-     * Whether a note with [noteTags] belongs in the view of the tag with [selectedKey], which takes in the tags
-     * under it; null is every note.
-     */
+    /** Whether a note with [noteTags] belongs in the view of the tag with [selectedKey]; null is every note. */
     fun matches(
         noteTags: List<String>,
         selectedKey: String?,
-    ): Boolean = selectedKey == null || noteTags.any { TagPath.isUnder(it, selectedKey) }
+    ): Boolean = selectedKey == null || noteTags.any { key(it) == selectedKey }
 
-    /**
-     * The picked [keys] that filter: picking a tag under a picked one narrows that one to it, so the one above no
-     * longer counts by itself.
-     */
-    fun narrowed(keys: Set<String>): Set<String> =
-        keys.filterTo(LinkedHashSet()) { key -> keys.none { it != key && TagPath.isUnder(it, key) } }
-
-    /**
-     * Whether a note with [noteTags] passes a filter of [keys], [narrowed]: all of them, or any ([all] false); none
-     * passes all.
-     */
+    /** Whether a note with [noteTags] passes a filter of [keys]: all of them, or any ([all] false); none passes all. */
     fun matchesFilter(
         noteTags: List<String>,
         keys: Set<String>,
         all: Boolean,
     ): Boolean {
         if (keys.isEmpty()) return true
-        if (all) return keys.all { matches(noteTags, it) }
-        return narrowed(keys).any { matches(noteTags, it) }
+        val own = noteTags.mapTo(HashSet(), ::key)
+        return if (all) own.containsAll(keys) else keys.any { it in own }
     }
-
-    /** [tags] with every level above each of them, parents first, each once: `work` is a tag while `work/a` is. */
-    fun withAncestors(tags: List<String>): List<String> = tags.flatMap { TagPath.ancestors(it) + it }.distinctBy(::key)
-
-    /**
-     * Whether [tag] is found by what is [typed] in a tag field or search: anywhere in its path, ignoring case and a
-     * leading `#`. Ending in `/`, such as `work/`, it finds what is under that level.
-     */
-    fun matchesTyped(
-        tag: String,
-        typed: String,
-    ): Boolean {
-        val path = key(clean(typed))
-        if (path.isEmpty()) return true
-        if (!typed.trimEnd().endsWith(TagPath.SEPARATOR)) return path in key(tag)
-        val slash = TagPath.SEPARATOR
-        return "$slash$path$slash" in "$slash${key(tag)}"
-    }
-
-    /** How many of [tags] are under [tag], at any level. */
-    fun countUnder(
-        tags: Collection<String>,
-        tag: String,
-    ): Int = tags.count { key(it) != key(tag) && TagPath.isUnder(it, tag) }
 
     fun usage(tagsPerNote: Iterable<List<String>>): Map<String, Int> {
         val spelling = LinkedHashMap<String, String>()
