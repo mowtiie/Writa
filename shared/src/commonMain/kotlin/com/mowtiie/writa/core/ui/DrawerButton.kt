@@ -29,6 +29,9 @@ val LocalDrawerState = staticCompositionLocalOf<DrawerState?> { null }
 /** True while the drawer stays open beside the screen (a wide window): there is nothing for ☰ to open. */
 val LocalDrawerAlwaysShown = compositionLocalOf { false }
 
+/** True while the sidebar beside the screens has New note, so a screen's own button for it is not needed. */
+val LocalNewNoteInNavigation = compositionLocalOf { false }
+
 /** True while the phone's bottom tabs are the navigation: the drawer is not used, and a notebook's view leads back. */
 val LocalBottomTabs = compositionLocalOf { false }
 

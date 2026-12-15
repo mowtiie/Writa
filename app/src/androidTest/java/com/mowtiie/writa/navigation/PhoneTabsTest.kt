@@ -58,7 +58,7 @@ class PhoneTabsTest {
         rule.setContent {
             WritaNavHost(
                 authState = AuthState.SignedIn,
-                phoneTabs = true,
+                shell = NavigationShell.Tabs,
                 notebooks = { state },
                 syncCard = { SyncCardState(null, onSync = {}) },
                 notes = { Text("the notes", Modifier.testTag("notes")) },

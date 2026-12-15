@@ -8,15 +8,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.DividerGrip
 import com.mowtiie.writa.core.ui.GripWidth
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
+import com.mowtiie.writa.core.ui.LocalNewNoteInNavigation
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_close
@@ -163,7 +169,11 @@ internal fun AppRail(
                 )
             }
             Box(Modifier.weight(1f)) {
-                CompositionLocalProvider(LocalDrawerAlwaysShown provides docked, content = content)
+                CompositionLocalProvider(
+                    LocalDrawerAlwaysShown provides docked,
+                    LocalNewNoteInNavigation provides (docked && onNewNote != null),
+                    content = content,
+                )
             }
         }
         if (!docked && selected != null) {
@@ -266,7 +276,14 @@ private fun DockedSidebar(
     val current = (pending ?: width ?: StandardSidebarWidth).coerceIn(MinSidebarWidth, widest)
     Box(Modifier.fillMaxHeight()) {
         Row(Modifier.fillMaxHeight()) {
-            Column(Modifier.fillMaxHeight().width(current).background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .width(current)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    // Under Android's status and navigation bars (the desktop has none, so nothing changes there).
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Vertical)),
+            ) {
                 Column {
                     RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open, onHide)
                     onNewNote?.let { NewNoteButton(expanded = true, onClick = it) }

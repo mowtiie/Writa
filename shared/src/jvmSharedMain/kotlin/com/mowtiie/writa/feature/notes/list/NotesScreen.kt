@@ -124,7 +124,7 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.LocalBottomTabs
-import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
+import com.mowtiie.writa.core.ui.LocalNewNoteInNavigation
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.RightClickItem
@@ -496,7 +496,7 @@ fun NotesScreen(
         floatingActionButton = {
             // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
             AnimatedVisibility(
-                visible = !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) && fabVisible,
+                visible = !state.isSelecting && !LocalNewNoteInNavigation.current && fabVisible,
                 enter = scaleIn() + fadeIn(),
                 exit = scaleOut() + fadeOut(),
             ) {
