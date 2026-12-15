@@ -13,4 +13,5 @@ fun RemoteNote.toNote(): Note =
         createdAt = createdAt.orEmpty(),
         updatedAt = updatedAt,
         deletedAt = deletedAt,
+        notebookId = notebookId,
     )

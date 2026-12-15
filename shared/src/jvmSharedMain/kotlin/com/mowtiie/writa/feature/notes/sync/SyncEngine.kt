@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notes.sync
 
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.network.ApiException
+import com.mowtiie.writa.feature.notebooks.RecordSync
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.PendingChange
 import com.mowtiie.writa.feature.notes.cache.ClientIdGenerator
@@ -11,6 +12,7 @@ import com.mowtiie.writa.feature.notes.remote.DeletedAtChange
 import com.mowtiie.writa.feature.notes.remote.NoteInsert
 import com.mowtiie.writa.feature.notes.remote.NotePatch
 import com.mowtiie.writa.feature.notes.remote.NoteRemoteDataSource
+import com.mowtiie.writa.feature.notes.remote.NotebookChange
 import com.mowtiie.writa.feature.notes.remote.toNote
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.note_conflict_copy_title
@@ -61,6 +63,8 @@ class SyncEngine(
     private val conflictTitle: ConflictTitle,
     private val clientIds: ClientIdGenerator,
     scope: CoroutineScope,
+    /** Notebooks and tags, uploaded before the notes that refer to them. */
+    private val records: RecordSync? = null,
 ) {
     private enum class Outcome { Done, Transient, Refused }
 
@@ -89,6 +93,7 @@ class SyncEngine(
     /** One pass over the queue. False if it stopped early because of a network or server problem. */
     suspend fun runPass(): Boolean =
         passLock.withLock {
+            if (records?.push() == false) return@withLock false
             for (change in cache.pending()) {
                 if (push(change) == Outcome.Transient) return@withLock false
             }
@@ -259,6 +264,7 @@ class SyncEngine(
         tags = note.tags,
         pinned = note.pinned,
         archived = note.archived,
+        notebookId = note.notebookId,
         clientId = clientId,
         deletedAt = note.deletedAt,
         createdAt = note.createdAt.takeIf { keepDates && it.isNotEmpty() },
@@ -277,6 +283,7 @@ class SyncEngine(
             tags = note.tags.takeIf { changed(DirtyMask.TAGS) },
             pinned = note.pinned.takeIf { changed(DirtyMask.PINNED) },
             archived = note.archived.takeIf { changed(DirtyMask.ARCHIVED) },
+            notebook = NotebookChange(note.notebookId).takeIf { changed(DirtyMask.NOTEBOOK) },
             deletedAt =
                 if (changed(DirtyMask.TRASH)) {
                     note.deletedAt?.let(DeletedAtChange::MoveToTrash) ?: DeletedAtChange.Restore

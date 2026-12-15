@@ -158,6 +158,7 @@ class NoteRemoteDataSource(
             if (withTags) putJsonArray("tags") { tags.forEach { add(JsonPrimitive(it)) } }
             if (withPinned) put("pinned", pinned)
             if (withArchived) put("archived", archived)
+            if (forCreate && notebookId != null) put("notebook_id", notebookId)
             if (forCreate && clientId != null) put("client_id", clientId)
             if (forCreate && deletedAt != null) put("deleted_at", deletedAt)
             if (forCreate && createdAt != null) put("created_at", createdAt)
@@ -171,6 +172,7 @@ class NoteRemoteDataSource(
             tags?.let { list -> putJsonArray("tags") { list.forEach { add(JsonPrimitive(it)) } } }
             pinned?.let { put("pinned", it) }
             archived?.let { put("archived", it) }
+            notebook?.let { put("notebook_id", it.id?.let(::JsonPrimitive) ?: JsonNull) }
             when (val change = deletedAt) {
                 is DeletedAtChange.MoveToTrash -> put("deleted_at", change.timestamp)
                 DeletedAtChange.Restore -> put("deleted_at", JsonNull)

@@ -3,6 +3,7 @@ package com.mowtiie.writa.feature.notes
 import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
+import com.mowtiie.writa.feature.notebooks.RecordSync
 import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.cache.NoteCache
@@ -32,6 +33,7 @@ class NoteRepository(
     private val syncEngine: SyncEngine,
     private val clock: Clock,
     private val ownerSource: CacheOwnerSource,
+    private val records: RecordSync? = null,
 ) {
     /** Whether someone is signed in to a server, so notes are backed up and synced. False for a notebook kept only here. */
     val isSyncing: Flow<Boolean> = ownerSource.owner.map { it != CacheOwner.LOCAL }.distinctUntilChanged()
@@ -104,7 +106,11 @@ class NoteRepository(
         try {
             _refreshState.value = RefreshState.Loading
             syncEngine.sync()
-            syncEngine.withPassesPaused { cache.mergeServerNotes(remote.fetchAll().map { it.toNote() }) }
+            syncEngine.withPassesPaused {
+                // Notebooks and tags first, so every note's notebook is there when the note arrives.
+                records?.refresh()
+                cache.mergeServerNotes(remote.fetchAll().map { it.toNote() })
+            }
             cache.takeAddedToAccount()?.let { _addedToAccount.value = it }
             _refreshState.value = RefreshState.Idle
         } catch (e: CancellationException) {
@@ -317,6 +323,7 @@ class NoteRepository(
         if (stored.tags != edited.tags) mask = mask or DirtyMask.TAGS
         if (stored.pinned != edited.pinned) mask = mask or DirtyMask.PINNED
         if (stored.archived != edited.archived) mask = mask or DirtyMask.ARCHIVED
+        if (stored.notebookId != edited.notebookId) mask = mask or DirtyMask.NOTEBOOK
         if (stored.isTrashed != edited.isTrashed) mask = mask or DirtyMask.TRASH
         return mask
     }

@@ -21,6 +21,10 @@ import com.mowtiie.writa.desktop.security.FileSecureStorageFactory
 import com.mowtiie.writa.desktop.security.KeyFileNoteCrypto
 import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.crash.CrashReportStore
+import com.mowtiie.writa.feature.notebooks.NotebookCache
+import com.mowtiie.writa.feature.notebooks.NotebookCodec
+import com.mowtiie.writa.feature.notebooks.NotebookRemoteDataSource
+import com.mowtiie.writa.feature.notebooks.RecordSync
 import com.mowtiie.writa.feature.notes.NoteCodec
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
@@ -140,12 +144,28 @@ class DesktopContainer(
         NoteRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher)
     }
 
+    private val recordSync: RecordSync by lazy {
+        val key = DpapiKeyFile(File(dir, CACHE_KEY_FILE), Dpapi(CACHE_KEY_PURPOSE))
+        RecordSync(
+            NotebookCache(
+                notebooks = database.notebookDao(),
+                tags = database.tagDao(),
+                meta = database.noteDao(),
+                transactions = DriverTransactionRunner(database),
+                codec = NotebookCodec(KeyFileNoteCrypto(key), json),
+                ownerSource = cacheOwnerSource,
+                clock = clock,
+            ),
+            NotebookRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher),
+        )
+    }
+
     private val syncEngine: SyncEngine by lazy {
-        SyncEngine(noteCache, remote, DatedConflictTitle(), clientIds, applicationScope)
+        SyncEngine(noteCache, remote, DatedConflictTitle(), clientIds, applicationScope, recordSync)
     }
 
     override val noteRepository: NoteRepository by lazy {
-        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource)
+        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync)
     }
 
     /** Fetches and uploads when the window comes to the front, and every few minutes (the phone's pull-to-refresh). */

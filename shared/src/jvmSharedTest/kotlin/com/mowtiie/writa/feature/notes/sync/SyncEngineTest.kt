@@ -306,6 +306,32 @@ class SyncEngineTest {
         assertEquals("2026-11-02T00:00:00Z", runBlocking { cache.get(5) }?.deletedAt)
     }
 
+    // ---------------------------- notebooks ----------------------------
+
+    @Test
+    fun aNoteFiledInANotebookIsCreatedWithIt() {
+        val local = createOffline()
+        edit(local.copy(notebookId = "nb-1"), DirtyMask.NOTEBOOK)
+        server.enqueue(ok(row(55)))
+
+        assertTrue(pass())
+
+        assertEquals("nb-1", requestBody(next()).getValue("notebook_id").jsonPrimitive.content)
+    }
+
+    @Test
+    fun movingANoteOutOfItsNotebookSendsNull() {
+        seedSynced(5)
+        edit(note(5).copy(notebookId = null), DirtyMask.NOTEBOOK)
+        server.enqueue(ok(row(5)))
+
+        assertTrue(pass())
+
+        val sent = requestBody(next())
+        assertEquals(setOf("notebook_id"), sent.keys)
+        assertTrue(sent.getValue("notebook_id") is kotlinx.serialization.json.JsonNull)
+    }
+
     // ---------------------------- conflicts ----------------------------
 
     @Test

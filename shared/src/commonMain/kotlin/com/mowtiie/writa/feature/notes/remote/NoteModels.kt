@@ -16,6 +16,7 @@ data class RemoteNote(
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("deleted_at") val deletedAt: String? = null,
     @SerialName("client_id") val clientId: String? = null,
+    @SerialName("notebook_id") val notebookId: String? = null,
 )
 
 /** A note to create. `user_id` is never sent: the server fills it from the token. */
@@ -25,6 +26,7 @@ data class NoteInsert(
     val tags: List<String> = emptyList(),
     val pinned: Boolean = false,
     val archived: Boolean = false,
+    val notebookId: String? = null,
     val clientId: String? = null,
     val deletedAt: String? = null,
     /** Left out, the server dates the note when it arrives. */
@@ -39,7 +41,13 @@ data class NotePatch(
     val tags: List<String>? = null,
     val pinned: Boolean? = null,
     val archived: Boolean? = null,
+    val notebook: NotebookChange? = null,
     val deletedAt: DeletedAtChange? = null,
+)
+
+/** Files a note in [id], or in no notebook when null. Wrapped so "leave as it is" (no change at all) stays apart. */
+data class NotebookChange(
+    val id: String?,
 )
 
 sealed interface DeletedAtChange {
