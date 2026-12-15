@@ -96,6 +96,8 @@ import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_folder_filled
 import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_pin
+import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.notebook_actions
 import com.mowtiie.writa.shared.generated.resources.notebook_collapse
@@ -112,11 +114,13 @@ import com.mowtiie.writa.shared.generated.resources.notebook_new
 import com.mowtiie.writa.shared.generated.resources.notebook_new_in
 import com.mowtiie.writa.shared.generated.resources.notebook_new_sub
 import com.mowtiie.writa.shared.generated.resources.notebook_notes
+import com.mowtiie.writa.shared.generated.resources.notebook_pin
 import com.mowtiie.writa.shared.generated.resources.notebook_rename
 import com.mowtiie.writa.shared.generated.resources.notebook_row_description
 import com.mowtiie.writa.shared.generated.resources.notebook_state_closed
 import com.mowtiie.writa.shared.generated.resources.notebook_state_open
 import com.mowtiie.writa.shared.generated.resources.notebook_top_level
+import com.mowtiie.writa.shared.generated.resources.notebook_unpin
 import com.mowtiie.writa.shared.generated.resources.notebooks_title
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import kotlinx.coroutines.delay
@@ -135,7 +139,7 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 
 /** What can be done with a notebook from its row in the navigation or from its own view's menu. */
-enum class NotebookAction { NewInside, Rename, Move, Delete }
+enum class NotebookAction { NewInside, TogglePin, Rename, Move, Delete }
 
 /** The notebooks in the navigation: the visible rows of the tree and what can be done with them. */
 class NotebookNavState(
@@ -159,6 +163,10 @@ class NotebookNavState(
     val onDelete: suspend (id: String, mode: DeleteMode) -> Unit = { _, _ -> },
     /** Files notes (by id) in a notebook: notes dropped on its row. */
     val onMoveNotes: suspend (ids: Collection<Long>, notebookId: String?) -> Unit = { _, _ -> },
+    /** The ids of the pinned notebooks, in the order they were pinned, and the recent ones, latest first. */
+    val pinned: List<String> = emptyList(),
+    val recent: List<String> = emptyList(),
+    val onPin: (id: String, pinned: Boolean) -> Unit = { _, _ -> },
 )
 
 /** What the drawer and the rail show of the notebooks. */
@@ -172,6 +180,8 @@ internal class NotebookNav(
     val onNew: () -> Unit = {},
     /** Something to do with the notebook of a row: its menu (right-click, or a long press on the phone). */
     val onAction: (id: String, action: NotebookAction) -> Unit = { _, _ -> },
+    /** The ids of the pinned notebooks: their menus say Unpin. */
+    val pinned: Set<String> = emptySet(),
 )
 
 class NotebookNavViewModel(
@@ -183,9 +193,16 @@ class NotebookNavViewModel(
         combine(
             notebooks.observeNotebooks(),
             notebooks.observeNoteCounts(),
-            settingsStore.settings.map { it.openNotebooks },
-        ) { all, counts, open -> NotebookTreeState(NotebookTree.flatten(all, open, counts), all, counts) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotebookTreeState())
+            settingsStore.settings,
+        ) { all, counts, settings ->
+            NotebookTreeState(
+                NotebookTree.flatten(all, settings.openNotebooks, counts),
+                all,
+                counts,
+                settings.pinnedNotebooks,
+                settings.recentNotebooks,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotebookTreeState())
 
     suspend fun rename(
         id: String,
@@ -234,6 +251,13 @@ class NotebookNavViewModel(
             NotebookEdit.Invalid
         }
 
+    fun onPin(
+        id: String,
+        pinned: Boolean,
+    ) {
+        viewModelScope.launch { settingsStore.setNotebookPinned(id, pinned) }
+    }
+
     fun onToggle(
         id: String,
         open: Boolean,
@@ -280,6 +304,9 @@ fun rememberNotebookNavState(): NotebookNavState {
             onMove = viewModel::move,
             onDelete = viewModel::delete,
             onMoveNotes = viewModel::moveNotes,
+            pinned = tree.pinned,
+            recent = tree.recent,
+            onPin = viewModel::onPin,
         )
     }
 }
@@ -289,6 +316,8 @@ class NotebookTreeState(
     val rows: List<NotebookNode> = emptyList(),
     val all: List<Notebook> = emptyList(),
     val counts: Map<String, Int> = emptyMap(),
+    val pinned: List<String> = emptyList(),
+    val recent: List<String> = emptyList(),
 )
 
 // ---------------------------- rows ----------------------------
@@ -352,9 +381,10 @@ internal fun NotebookDrawerRow(
     onSelect: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onAction: (NotebookAction) -> Unit = {},
+    pinned: Boolean = false,
 ) {
     val description = notebookDescription(node)
-    val labels = actionLabels()
+    val labels = actionLabels(pinned)
     val drag = LocalNotebookDrag.current
     var menuOpen by remember { mutableStateOf(false) }
     // Held over a closed notebook in a drag, it opens, so a notebook deep inside can be dropped on without letting go.
@@ -366,9 +396,9 @@ internal fun NotebookDrawerRow(
         }
     }
     val items =
-        remember(labels, onAction) {
+        remember(labels, onAction, pinned) {
             NotebookAction.entries.map { action ->
-                RightClickItem(labels.getValue(action), actionIcon(action)) { onAction(action) }
+                RightClickItem(labels.getValue(action), actionIcon(action, pinned)) { onAction(action) }
             }
         }
     RightClickMenu(items) {
@@ -407,7 +437,7 @@ internal fun NotebookDrawerRow(
                 for (action in NotebookAction.entries) {
                     DropdownMenuItem(
                         text = { Text(labels.getValue(action)) },
-                        leadingIcon = { Icon(painterResource(actionIcon(action)), contentDescription = null) },
+                        leadingIcon = { Icon(painterResource(actionIcon(action, pinned)), contentDescription = null) },
                         onClick = {
                             menuOpen = false
                             onAction(action)
@@ -420,19 +450,29 @@ internal fun NotebookDrawerRow(
 }
 
 @Composable
-private fun actionLabels(): Map<NotebookAction, String> =
+private fun actionLabels(pinned: Boolean): Map<NotebookAction, String> =
     mapOf(
         NotebookAction.NewInside to stringResource(Res.string.notebook_new_sub),
+        NotebookAction.TogglePin to stringResource(if (pinned) Res.string.notebook_unpin else Res.string.notebook_pin),
         NotebookAction.Rename to stringResource(Res.string.notebook_rename),
         NotebookAction.Move to stringResource(Res.string.notebook_move_notebook),
         NotebookAction.Delete to stringResource(Res.string.notebook_delete),
     )
 
-private fun actionIcon(action: NotebookAction): DrawableResource =
+private fun actionIcon(
+    action: NotebookAction,
+    pinned: Boolean,
+): DrawableResource =
     when (action) {
         NotebookAction.NewInside -> Res.drawable.ic_plus
+
+        // Filled only for what is on: a pinned notebook's menu offers to unpin it.
+        NotebookAction.TogglePin -> if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline
+
         NotebookAction.Rename -> Res.drawable.ic_edit
+
         NotebookAction.Move -> Res.drawable.ic_folder
+
         NotebookAction.Delete -> Res.drawable.ic_delete
     }
 
@@ -614,6 +654,7 @@ private fun NotebookRailRows(
                     onSelect = { onSelect(node.id) },
                     onToggle = { open -> nav.onToggle(node.id, open) },
                     onAction = { action -> nav.onAction(node.id, action) },
+                    pinned = node.id in nav.pinned,
                 )
             }
         } else {
@@ -695,6 +736,7 @@ private fun NotebookRailFlyout(
                             open = false
                             nav.onAction(node.id, action)
                         },
+                        pinned = node.id in nav.pinned,
                     )
                 }
             }
@@ -830,8 +872,8 @@ internal fun NotebookManagement(
     // While a change is being written its dialog stays, so closing it does not end the work.
     var working by remember { mutableStateOf(false) }
     when (request.action) {
-        NotebookAction.NewInside -> {
-            // Made by the host's own dialog.
+        NotebookAction.NewInside, NotebookAction.TogglePin -> {
+            // Made by the host, with no dialog.
             LaunchedEffect(request) { onDone() }
         }
 

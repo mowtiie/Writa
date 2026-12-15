@@ -46,4 +46,6 @@ data class AppSettings(
     val openNotebooks: Set<String> = emptySet(),
     /** The ids of the notebooks notes were last filed in on this device, the latest first. */
     val recentNotebooks: List<String> = emptyList(),
+    /** The ids of the notebooks pinned to the top of the navigation on this device, in the order they were pinned. */
+    val pinnedNotebooks: List<String> = emptyList(),
 )

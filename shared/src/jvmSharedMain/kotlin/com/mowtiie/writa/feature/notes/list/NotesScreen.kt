@@ -191,7 +191,9 @@ import com.mowtiie.writa.shared.generated.resources.notebook_move_title
 import com.mowtiie.writa.shared.generated.resources.notebook_new_sub
 import com.mowtiie.writa.shared.generated.resources.notebook_notes
 import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
+import com.mowtiie.writa.shared.generated.resources.notebook_pin
 import com.mowtiie.writa.shared.generated.resources.notebook_rename
+import com.mowtiie.writa.shared.generated.resources.notebook_unpin
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_discard
@@ -652,6 +654,11 @@ private fun NotebookMenuButton(
             val items =
                 listOf(
                     Triple(NotebookAction.NewInside, Res.string.notebook_new_sub, Res.drawable.ic_plus),
+                    Triple(
+                        NotebookAction.TogglePin,
+                        if (notebook.pinned) Res.string.notebook_unpin else Res.string.notebook_pin,
+                        if (notebook.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
+                    ),
                     Triple(NotebookAction.Rename, Res.string.notebook_rename, Res.drawable.ic_edit),
                     Triple(NotebookAction.Move, Res.string.notebook_move_notebook, Res.drawable.ic_folder),
                     Triple(NotebookAction.Delete, Res.string.notebook_delete, Res.drawable.ic_delete),

@@ -94,6 +94,33 @@ class SettingsStoreTest {
         }
 
     @Test
+    fun pinnedNotebooksKeepTheOrderTheyWerePinnedIn() =
+        runTest {
+            val store = SettingsStore(dataStore())
+
+            store.setNotebookPinned("b", true)
+            store.setNotebookPinned("a", true)
+            store.setNotebookPinned("c", true)
+            // Pinned again, it moves to the end instead of being listed twice.
+            store.setNotebookPinned("b", true)
+            assertEquals(listOf("a", "c", "b"), store.settings.first().pinnedNotebooks)
+
+            store.setNotebookPinned("c", false)
+            store.setNotebookPinned("nowhere", false)
+            assertEquals(listOf("a", "b"), store.settings.first().pinnedNotebooks)
+        }
+
+    @Test
+    fun theLastNotebooksPickedAreRememberedLatestFirst() =
+        runTest {
+            val store = SettingsStore(dataStore())
+
+            for (id in listOf("a", "b", "c", "d", "e", "f", "c")) store.noteRecentNotebook(id)
+
+            assertEquals(listOf("c", "f", "e", "d", "b"), store.settings.first().recentNotebooks)
+        }
+
+    @Test
     fun markdownIsRenderedUntilTurnedOff() =
         runTest {
             val store = SettingsStore(dataStore())

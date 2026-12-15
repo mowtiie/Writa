@@ -120,13 +120,12 @@ fun WritaNavHost(
     /** The notebook a rename, move or delete was asked for, until its dialog is closed. */
     var managing by rememberSaveable(stateSaver = NotebookRequestSaver) { mutableStateOf<NotebookRequest?>(null) }
     var creatingIn by rememberSaveable(stateSaver = NewNotebookIn.Saver) { mutableStateOf<NewNotebookIn?>(null) }
+    val notebookState = notebooks()
     val manage: (String, NotebookAction) -> Unit = { id, action ->
-        if (action ==
-            NotebookAction.NewInside
-        ) {
-            creatingIn = NewNotebookIn(id)
-        } else {
-            managing = NotebookRequest(id, action)
+        when (action) {
+            NotebookAction.NewInside -> creatingIn = NewNotebookIn(id)
+            NotebookAction.TogglePin -> notebookState.onPin(id, id !in notebookState.pinned)
+            else -> managing = NotebookRequest(id, action)
         }
     }
 
@@ -213,7 +212,6 @@ fun WritaNavHost(
             target != showing || (target == Place.Notes && inNotebook) -> navController.open(target)
         }
     }
-    val notebookState = notebooks()
     val selectedNotebook =
         current?.takeIf { it.destination.hasRoute(NotebookRoute::class) }?.toRoute<NotebookRoute>()?.notebook
     val notebookNav =
@@ -227,6 +225,7 @@ fun WritaNavHost(
             onToggle = notebookState.onToggle,
             onNew = { creatingIn = NewNotebookIn(null) },
             onAction = manage,
+            pinned = notebookState.pinned.toSet(),
         )
     NotebookManagement(
         request = managing,

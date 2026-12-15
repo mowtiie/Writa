@@ -47,6 +47,16 @@ class SettingsStore(
                 (listOf(id) + before.filter { recent -> recent != id }).take(MAX_RECENT).joinToString(",")
         }
 
+    /** Pins [id] to the top of the navigation (last, if it is not pinned yet), or unpins it. */
+    suspend fun setNotebookPinned(
+        id: String,
+        pinned: Boolean,
+    ) = write {
+        val before = it[PINNED_NOTEBOOKS].orEmpty().split(',').filter { pin -> pin.isNotEmpty() }
+        val after = if (pinned) (before.filter { pin -> pin != id } + id).takeLast(MAX_PINNED) else before - id
+        it[PINNED_NOTEBOOKS] = after.joinToString(",")
+    }
+
     suspend fun setRenderMarkdown(enabled: Boolean) = write { it[RENDER_MARKDOWN] = enabled }
 
     suspend fun setRailCollapsed(collapsed: Boolean) = write { it[RAIL_COLLAPSED] = collapsed }
@@ -73,6 +83,8 @@ class SettingsStore(
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
             keepInTray = preferences[KEEP_IN_TRAY] ?: defaults.keepInTray,
             openNotebooks = preferences[OPEN_NOTEBOOKS] ?: defaults.openNotebooks,
+            pinnedNotebooks =
+                preferences[PINNED_NOTEBOOKS]?.split(',')?.filter { it.isNotEmpty() } ?: defaults.pinnedNotebooks,
             recentNotebooks =
                 preferences[RECENT_NOTEBOOKS]?.split(',')?.filter { it.isNotEmpty() } ?: defaults.recentNotebooks,
         )
@@ -92,5 +104,7 @@ class SettingsStore(
         val OPEN_NOTEBOOKS = stringSetPreferencesKey("open_notebooks")
         val RECENT_NOTEBOOKS = stringPreferencesKey("recent_notebooks")
         const val MAX_RECENT = 5
+        val PINNED_NOTEBOOKS = stringPreferencesKey("pinned_notebooks")
+        const val MAX_PINNED = 20
     }
 }

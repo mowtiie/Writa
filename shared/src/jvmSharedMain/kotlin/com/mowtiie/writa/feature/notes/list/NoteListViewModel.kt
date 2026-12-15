@@ -67,6 +67,8 @@ data class NotebookView(
     val folders: List<FolderRow>,
     /** The notebooks above it, from the top level down: the breadcrumb of its view. */
     val ancestors: List<NotebookCrumb> = emptyList(),
+    /** Pinned to the top of the navigation on this device. */
+    val pinned: Boolean = false,
 )
 
 /** A notebook above the one in view, for its breadcrumb. */
@@ -214,13 +216,18 @@ class NoteListViewModel(
         if (notebookId == null || notebooks == null) {
             flowOf(null)
         } else {
-            combine(notebooks.observeNotebooks(), notebooks.observeNoteCounts()) { all, counts ->
+            combine(
+                notebooks.observeNotebooks(),
+                notebooks.observeNoteCounts(),
+                settingsStore.settings.map { it.pinnedNotebooks },
+            ) { all, counts, pins ->
                 val here = all.firstOrNull { it.id == notebookId } ?: return@combine null
                 val inside = NotebookTree.childrenOf(all, notebookId)
                 NotebookView(
                     id = here.id,
                     name = here.name,
                     parentId = here.parentId?.takeIf { parent -> all.any { it.id == parent } },
+                    pinned = notebookId in pins,
                     ancestors = NotebookTree.path(all, notebookId).dropLast(1).map { NotebookCrumb(it.id, it.name) },
                     folders =
                         inside.map { child ->

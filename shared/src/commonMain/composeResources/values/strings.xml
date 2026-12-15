@@ -87,6 +87,8 @@
     <string name="notebook_search">Search notebooks</string>
     <string name="notebook_search_none">No notebook has that name</string>
     <string name="notebook_recent">Recent</string>
+    <string name="notebook_pin">Pin</string>
+    <string name="notebook_unpin">Unpin</string>
     <string name="notebook_more">More</string>
     <string name="notebook_expand">Open %1$s</string>
     <string name="notebook_collapse">Close %1$s</string>
