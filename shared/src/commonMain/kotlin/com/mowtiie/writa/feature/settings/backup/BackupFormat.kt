@@ -74,6 +74,7 @@ class BackupFormat : BackupCodec {
                             it.archived,
                             it.tags,
                             it.updatedAt,
+                            it.notebook,
                         )
                     },
             )
@@ -154,6 +155,8 @@ private class BackupFileNote(
     val archived: Boolean = false,
     val tags: List<String> = emptyList(),
     val updatedAt: String? = null,
+    /** After the others, so the files of notes in no notebook are what older versions wrote. */
+    val notebook: List<String> = emptyList(),
 )
 
 /**
@@ -223,6 +226,10 @@ private object RawBackupReader : DeserializationStrategy<RawBackup> {
                         ?.takeIf(
                             JsonPrimitive::isString,
                         )?.content
+                },
+            notebook =
+                (entry["notebook"] as? JsonArray)?.mapNotNull {
+                    (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
                 },
         )
 

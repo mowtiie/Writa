@@ -41,13 +41,16 @@ class MarkdownImportTest {
         options: MarkdownImportOptions = MarkdownImportOptions(),
     ) = read(file("Name.md", text), options = options).notes.single()
 
+    /** Folders as tags, the way imports worked before notebooks. */
+    private val asTags = MarkdownImportOptions(folderTags = FolderTags.FullPath)
+
     private fun MarkdownImportResult.note(title: String): NewNote = notes.single { it.title == title }
 
     // ---------------------------- the source apps ----------------------------
 
     @Test
     fun `a Joplin export keeps titles, folders, tags and dates`() {
-        val result = import.read(fixtures("joplin-frontmatter"))
+        val result = import.read(fixtures("joplin-frontmatter"), asTags)
 
         val router = result.note("Router setup")
         assertEquals(listOf("home", "how to", "Personal/Tech"), router.tags)
@@ -70,7 +73,7 @@ class MarkdownImportTest {
 
     @Test
     fun `a plain Joplin export counts its attachments`() {
-        val result = import.read(fixtures("joplin-markdown"))
+        val result = import.read(fixtures("joplin-markdown"), asTags)
 
         assertEquals(listOf("Trip"), result.notes.map { it.title })
         assertEquals(listOf("Notes"), result.notes.single().tags)
@@ -80,7 +83,7 @@ class MarkdownImportTest {
 
     @Test
     fun `an Obsidian vault reads both tag forms and keeps its links working`() {
-        val result = import.read(fixtures("obsidian"))
+        val result = import.read(fixtures("obsidian"), asTags)
 
         val home = result.note("Home")
         assertEquals(listOf("index", "area/home"), home.tags)
@@ -114,7 +117,7 @@ class MarkdownImportTest {
 
     @Test
     fun `a Notion export loses the ids and links its pages`() {
-        val result = import.read(fixtures("notion"))
+        val result = import.read(fixtures("notion"), asTags)
 
         val trip = result.note("Trip planning")
         val packing = result.note("Packing list")
@@ -249,5 +252,46 @@ class MarkdownImportTest {
 
         assertEquals(listOf("two"), add.map { it.content })
         assertEquals(listOf("A", "B"), duplicates.map { it.title })
+    }
+
+    @Test
+    fun `folders become nested notebooks unless asked for tags`() {
+        val result = import.read(fixtures("joplin-frontmatter"))
+
+        val router = result.note("Router setup")
+        assertEquals(listOf("Personal", "Tech"), router.notebookPath)
+        assertEquals(listOf("home", "how to"), router.tags)
+        // Asked for tags, the notebooks are not made.
+        assertEquals(
+            emptyList<String>(),
+            import.read(fixtures("joplin-frontmatter"), asTags).note("Router setup").notebookPath,
+        )
+    }
+
+    @Test
+    fun `a Notion page's folder is a notebook without the id Notion adds`() {
+        val packing = import.read(fixtures("notion")).note("Packing list")
+
+        assertEquals(listOf("Trip planning"), packing.notebookPath)
+        assertEquals(emptyList<String>(), packing.tags)
+    }
+
+    @Test
+    fun `a notebook name is cleaned and an empty folder name leaves a level out`() {
+        val notes =
+            import
+                .read(
+                    listOf(file("  Work   Stuff /  /a.md", "# A\nText"), file("x".repeat(100) + "/b.md", "# B\nText")),
+                ).notes
+
+        assertEquals(listOf("Work Stuff"), notes.first { it.title == "A" }.notebookPath)
+        assertEquals(
+            60,
+            notes
+                .first { it.title == "B" }
+                .notebookPath
+                .single()
+                .length,
+        )
     }
 }

@@ -173,7 +173,14 @@ class AppContainer(
     }
 
     override val markdownImportService: MarkdownImportService by lazy {
-        MarkdownImportService(noteRepository, documents, ZoneId.systemDefault(), ioDispatcher, defaultDispatcher)
+        MarkdownImportService(
+            noteRepository,
+            documents,
+            ZoneId.systemDefault(),
+            ioDispatcher,
+            defaultDispatcher,
+            notebookRepository,
+        )
     }
 
     override val backupService: BackupService by lazy {
@@ -182,6 +189,7 @@ class AppContainer(
             BackupFormat(),
             clock,
             ioDispatcher,
+            notebookRepository,
         )
     }
 

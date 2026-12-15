@@ -70,6 +70,36 @@ class BackupFormatTest {
         }
     }
 
+    // ---------------------------- notebooks ----------------------------
+
+    @Test
+    fun aNotesNotebooksAreWrittenAsAPathAndReadBack() {
+        val filed = note(title = "In a notebook").copy(notebook = listOf("Work", "Projects"))
+
+        val text = write(filed, note(title = "Loose"))
+
+        val entries = root(text).getValue("notes").jsonArray.map { it.jsonObject }
+        assertEquals(
+            listOf("Work", "Projects"),
+            entries[0].getValue("notebook").jsonArray.map { it.jsonPrimitive.content },
+        )
+        // A note in no notebook has no key, so its entry is what older versions wrote.
+        assertFalse("notebook" in entries[1])
+        assertEquals(listOf(listOf("Work", "Projects"), emptyList()), read(text).map { it.notebook })
+    }
+
+    @Test
+    fun aNotebookOfTheWrongTypeOrWithBlankNamesIsDropped() {
+        val read =
+            read(
+                """{"version":1,"notes":[
+                {"title":"a","content":"","notebook":"Work"},
+                {"title":"b","content":"","notebook":["Work"," ",3,"Home"]}]}""",
+            )
+
+        assertEquals(listOf(emptyList(), listOf("Work", "Home")), read.map { it.notebook })
+    }
+
     // ---------------------------- writing ----------------------------
 
     @Test

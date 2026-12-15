@@ -330,7 +330,8 @@ class SettingsViewModelTest {
             val found = viewModel.settledUntil { it.markdownImport != null && it.busy == null }.markdownImport!!
 
             assertEquals(listOf("A"), found.chosen.map { it.title })
-            assertEquals(listOf("Work"), found.chosen.single().tags)
+            assertEquals(listOf("Work"), found.chosen.single().notebookPath)
+            assertEquals(emptyList<String>(), found.chosen.single().tags)
             assertTrue(found.hasFolders)
             assertEquals(1, found.preview.result.otherFiles)
             assertTrue(fixture.dao.rows.isEmpty())

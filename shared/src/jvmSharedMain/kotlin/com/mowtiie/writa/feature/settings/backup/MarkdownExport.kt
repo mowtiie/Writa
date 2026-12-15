@@ -1,5 +1,7 @@
 package com.mowtiie.writa.feature.settings.backup
 
+import com.mowtiie.writa.feature.notebooks.Notebook
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.noteDate
 import java.io.OutputStream
@@ -9,8 +11,9 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Notes as a zip of Markdown files, in the shape Obsidian and Joplin read: one file per note, named after its title,
- * with its tags and dates as front matter and its text as written. Archived notes are in `Archive/`. Writa's own
- * import gets the same notes back from it.
+ * with its tags and dates as front matter and its text as written. A note's notebooks are its folders, nested as the
+ * notebooks are, and archived notes are in `Archive/` (with their notebooks inside it). Writa's own import gets the
+ * same notes back from it.
  */
 internal object MarkdownExport {
     const val ARCHIVE = "Archive"
@@ -30,11 +33,12 @@ internal object MarkdownExport {
     fun write(
         out: OutputStream,
         notes: List<Note>,
+        notebooks: List<Notebook> = emptyList(),
     ) {
         val zip = ZipOutputStream(out)
         val taken = HashSet<String>()
         for (note in notes) {
-            val folder = if (note.archived) "$ARCHIVE/" else ""
+            val folder = (if (note.archived) "$ARCHIVE/" else "") + folderOf(note, notebooks)
             val entry = ZipEntry(unused(folder, fileName(note.title), taken))
             // What an app without front matter goes by.
             val changed = noteDate(note.updatedAt) ?: noteDate(note.createdAt)
@@ -46,6 +50,12 @@ internal object MarkdownExport {
         zip.finish()
         zip.flush()
     }
+
+    /** The folders of the notebooks a note is in, each followed by a `/`; none for a note in no notebook. */
+    private fun folderOf(
+        note: Note,
+        notebooks: List<Notebook>,
+    ): String = NotebookTree.path(notebooks, note.notebookId).joinToString("") { fileName(it.name) + "/" }
 
     fun text(note: Note): String =
         buildString {

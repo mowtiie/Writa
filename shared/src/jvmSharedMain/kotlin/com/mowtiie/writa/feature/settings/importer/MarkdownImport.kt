@@ -3,6 +3,7 @@ package com.mowtiie.writa.feature.settings.importer
 import com.mowtiie.writa.core.ui.markdown.MarkdownLimits
 import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.cache.NewNote
@@ -20,15 +21,17 @@ class MarkdownFile(
     val modifiedAt: Instant? = null,
 )
 
-/** Which tag, if any, a note gets for the folder its file was in. */
+/** What a note's folder becomes: the notebooks it goes in, a tag, or nothing. */
 enum class FolderTags {
+    /** The folders are notebooks, nested as they were. */
+    Notebooks,
     FullPath,
     LastFolder,
     None,
 }
 
 data class MarkdownImportOptions(
-    val folderTags: FolderTags = FolderTags.FullPath,
+    val folderTags: FolderTags = FolderTags.Notebooks,
     /** Whether `#tags` written in the text become tags of the note. */
     val inlineTags: Boolean = false,
 )
@@ -63,6 +66,7 @@ class MarkdownImport(
         val updatedAt: String?,
         val pinned: Boolean,
         val archived: Boolean,
+        val notebookPath: List<String>,
     )
 
     fun read(
@@ -101,6 +105,7 @@ class MarkdownImport(
                     archived = note.archived,
                     createdAt = note.createdAt,
                     updatedAt = note.updatedAt,
+                    notebookPath = note.notebookPath,
                 )
             }
         // An undated note will be dated now, so it is the newest there is.
@@ -177,8 +182,17 @@ class MarkdownImport(
             updatedAt = updated ?: modified.takeIf { created == null },
             pinned = properties.pinned,
             archived = properties.archived,
+            notebookPath = if (options.folderTags == FolderTags.Notebooks) folders(foldered) else emptyList(),
         )
     }
+
+    /** The folders a file was in, outermost first, as notebook names. */
+    private fun folders(path: String): List<String> =
+        path
+            .split('/')
+            .dropLast(1)
+            .map { NotebookTree.clean(it.replace(notionId, "")) }
+            .filter { it.isNotEmpty() }
 
     private fun folderTags(
         path: String,
@@ -186,7 +200,7 @@ class MarkdownImport(
     ): List<String> {
         val folders = path.split('/').dropLast(1).map { it.replace(notionId, "") }
         return when {
-            folders.isEmpty() || choice == FolderTags.None -> emptyList()
+            folders.isEmpty() || choice == FolderTags.None || choice == FolderTags.Notebooks -> emptyList()
             choice == FolderTags.LastFolder -> listOf(folders.last())
             else -> listOf(folders.joinToString("/"))
         }

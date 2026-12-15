@@ -30,9 +30,11 @@ import com.mowtiie.writa.shared.generated.resources.markdown_import_folder
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_full
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_last
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_none
+import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_notebooks
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_tags
 import com.mowtiie.writa.shared.generated.resources.markdown_import_inline_tags
 import com.mowtiie.writa.shared.generated.resources.markdown_import_more_tags
+import com.mowtiie.writa.shared.generated.resources.markdown_import_notebooks
 import com.mowtiie.writa.shared.generated.resources.markdown_import_shortened
 import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_empty
 import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_large
@@ -111,6 +113,13 @@ private fun ImportSummary(
             }
         Detail(stringResource(Res.string.markdown_import_tags, listed))
     }
+    // Which notebooks the notes go in: those their folders name, found by name or made.
+    val notebooksUsed =
+        state.chosen
+            .flatMap { note -> note.notebookPath.indices.map { note.notebookPath.take(it + 1).map(String::lowercase) } }
+            .distinct()
+            .size
+    if (notebooksUsed > 0) Detail(counted(Res.plurals.markdown_import_notebooks, notebooksUsed))
     if (state.hasFolders) {
         Spacer(Modifier.height(Gap))
         Text(stringResource(Res.string.markdown_import_folder_tags), style = MaterialTheme.typography.titleSmall)
@@ -191,6 +200,7 @@ private fun SwitchRow(
 
 private fun folderLabel(choice: FolderTags): StringResource =
     when (choice) {
+        FolderTags.Notebooks -> Res.string.markdown_import_folder_notebooks
         FolderTags.FullPath -> Res.string.markdown_import_folder_full
         FolderTags.LastFolder -> Res.string.markdown_import_folder_last
         FolderTags.None -> Res.string.markdown_import_folder_none

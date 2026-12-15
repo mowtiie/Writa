@@ -1,5 +1,7 @@
 package com.mowtiie.writa.feature.settings.backup
 
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,13 +26,19 @@ class BackupService(
     private val codec: BackupCodec,
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher,
+    /** Where notes' notebooks are read from and made; without it, backups carry no notebooks. */
+    private val notebooks: NotebookRepository? = null,
 ) {
     /** How many notes an export would contain. */
     suspend fun exportableCount(): Int = exportable().size
 
     /** Writes every note that is not in the trash, archived ones included. */
     suspend fun export(out: OutputStream) {
-        val backup = exportable().map(BackupRules::toBackupNote)
+        val all = notebooks?.observeNotebooks()?.first().orEmpty()
+        val backup =
+            exportable().map { note ->
+                BackupRules.toBackupNote(note, NotebookTree.path(all, note.notebookId).map { it.name })
+            }
         withContext(
             ioDispatcher,
         ) { codec.write(out.asSink().buffered(), backup, clock.instant().toKotlinInstant()) }
@@ -39,7 +47,8 @@ class BackupService(
     /** Writes the same notes as [export] as a zip of Markdown files, see [MarkdownExport]. */
     suspend fun exportMarkdown(out: OutputStream) {
         val notes = exportable()
-        withContext(ioDispatcher) { MarkdownExport.write(out, notes) }
+        val all = notebooks?.observeNotebooks()?.first().orEmpty()
+        withContext(ioDispatcher) { MarkdownExport.write(out, notes, all) }
     }
 
     /** The notes of a backup, for the user to confirm. Throws [InvalidBackupException] or [UnsupportedBackupVersionException]. */
@@ -50,7 +59,10 @@ class BackupService(
      * Adds [backup] to the notes on this device, in its order above the existing ones. They are uploaded like any
      * new note when there is an account, so importing works offline. Returns how many went in.
      */
-    suspend fun import(backup: List<BackupNote>): Int = notes.createAll(backup.map(BackupRules::toNewNote))
+    suspend fun import(backup: List<BackupNote>): Int {
+        val fresh = backup.map(BackupRules::toNewNote)
+        return notes.createAll(notebooks?.fileInto(fresh) ?: fresh)
+    }
 
     private suspend fun exportable(): List<Note> =
         BackupRules.selectForExport(notes.observeActive().first() + notes.observeArchived().first())

@@ -190,11 +190,18 @@ class DesktopContainer(
     }
 
     override val markdownImportService: MarkdownImportService by lazy {
-        MarkdownImportService(noteRepository, documents, ZoneId.systemDefault(), ioDispatcher, defaultDispatcher)
+        MarkdownImportService(
+            noteRepository,
+            documents,
+            ZoneId.systemDefault(),
+            ioDispatcher,
+            defaultDispatcher,
+            notebookRepository,
+        )
     }
 
     override val backupService: BackupService by lazy {
-        BackupService(noteRepository, BackupFormat(), clock, ioDispatcher)
+        BackupService(noteRepository, BackupFormat(), clock, ioDispatcher, notebookRepository)
     }
 
     /** Stops background work, the settings files and the database, when the app exits. */

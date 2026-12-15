@@ -21,7 +21,8 @@ Writa is a simple, open-source notes app for Android and Windows that syncs with
 * **Tables:** pick a size, edit as a grid, add or move rows and columns, paste cells from a spreadsheet, and copy a table as CSV.
 * **Code:** fenced code blocks with syntax colouring.
 * **Links between notes:** link with `[[Note title]]`, get suggestions as you type, see which notes link back, and keep links working when a note is renamed.
-* **Tags:** label notes, filter the list by tags, open a tag to see its notes, and rename, merge or delete tags.
+* **Notebooks:** folders for notes, nested as deep as you like, with a tree in the drawer or the rail; rename, move, merge or delete them, and drag them on the desktop. A note is in one notebook.
+* **Tags:** label notes, filter the list by tags, open a tag to see its notes, and rename, merge or delete tags. Tags can exist before any note has them.
 * **Pin, archive and trash:** keep notes on top, out of the way, or in the trash until you restore them.
 * **Select many:** long-press (or Ctrl+click on Windows) to pick several notes and act on them at once.
 * **Search and sort:** find notes by title or content, and sort by date or title.

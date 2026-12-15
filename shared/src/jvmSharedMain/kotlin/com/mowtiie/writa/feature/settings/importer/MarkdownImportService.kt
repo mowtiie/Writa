@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.settings.importer
 
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.settings.backup.DocumentOpener
@@ -24,6 +25,7 @@ class MarkdownImportService(
     zone: ZoneId,
     private val ioDispatcher: CoroutineDispatcher,
     private val defaultDispatcher: CoroutineDispatcher,
+    private val notebooks: NotebookRepository? = null,
 ) {
     private val reader = MarkdownImport(zone)
 
@@ -48,5 +50,5 @@ class MarkdownImportService(
     }
 
     /** Adds [chosen] to this device, to be uploaded like any new note. Returns how many went in. */
-    suspend fun import(chosen: List<NewNote>): Int = notes.createAll(chosen)
+    suspend fun import(chosen: List<NewNote>): Int = notes.createAll(notebooks?.fileInto(chosen) ?: chosen)
 }

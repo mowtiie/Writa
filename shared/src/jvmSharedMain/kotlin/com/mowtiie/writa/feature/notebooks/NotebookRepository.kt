@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.notebooks
 
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
+import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.sync.SyncEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -91,6 +92,44 @@ class NotebookRepository(
         ids: Collection<Long>,
         notebookId: String?,
     ): Int = notes.moveToNotebook(ids, notebookId)
+
+    /**
+     * Files new notes in the notebooks their [NewNote.notebookPath] names, making the ones that are missing (a name
+     * already in that place, whatever its case, is that notebook). The notes come back with [NewNote.notebookId] set.
+     */
+    suspend fun fileInto(newNotes: List<NewNote>): List<NewNote> {
+        if (newNotes.none { it.notebookPath.isNotEmpty() }) return newNotes
+        val known = HashMap<List<String>, String>()
+
+        suspend fun resolve(path: List<String>): String? {
+            var parent: String? = null
+            val walked = mutableListOf<String>()
+            for (raw in path) {
+                val name = NotebookTree.clean(raw)
+                if (name.isEmpty()) continue
+                walked += NotebookTree.key(name)
+                parent =
+                    known.getOrPut(walked.toList()) {
+                        when (val made = create(name, parent)) {
+                            is NewNotebook.Created -> made.id
+                            is NewNotebook.Exists -> made.id
+                            NewNotebook.Invalid -> return parent
+                        }
+                    }
+            }
+            return parent
+        }
+        return newNotes.map { note ->
+            if (note.notebookPath.isEmpty()) {
+                note
+            } else {
+                note.copy(
+                    notebookId = resolve(note.notebookPath),
+                    notebookPath = emptyList(),
+                )
+            }
+        }
+    }
 
     // ---------------------------- renaming, moving, deleting ----------------------------
 

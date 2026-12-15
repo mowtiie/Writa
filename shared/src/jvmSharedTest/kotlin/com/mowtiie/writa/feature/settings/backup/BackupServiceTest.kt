@@ -2,6 +2,8 @@ package com.mowtiie.writa.feature.settings.backup
 
 import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.network.ApiException
+import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
@@ -121,6 +123,52 @@ class BackupServiceTest {
         }.map { it.method.orEmpty() }.toList()
 
     private fun body(request: RecordedRequest) = Json.parseToJsonElement(request.body.readUtf8())
+
+    // ---------------------------- notebooks ----------------------------
+
+    private fun withNotebooks(): Pair<BackupService, NotebookRepository> {
+        val notebooks = NotebookRepository(fixture.notebookCache, notes, fixture.engine)
+        return BackupService(notes, codec, clock, Dispatchers.IO, notebooks) to notebooks
+    }
+
+    @Test
+    fun importingANoteWithNotebooksMakesThemAndFilesTheNoteInTheInnermost() {
+        val (service, notebooks) = withNotebooks()
+
+        runBlocking {
+            service.import(
+                listOf(
+                    backupNote("a").copy(notebook = listOf("Work", "Projects")),
+                    backupNote("b").copy(notebook = listOf("work")),
+                    backupNote("c"),
+                ),
+            )
+        }
+
+        val all = runBlocking { notebooks.observeNotebooks().first() }
+        // "work" is the Work that exists by then, whatever its case.
+        assertEquals(listOf("Projects", "Work"), all.map { it.name }.sorted())
+        val projects = all.first { it.name == "Projects" }
+        val work = all.first { it.name == "Work" }
+        assertEquals(work.id, projects.parentId)
+        val filed = runBlocking { notes.observeActive().first() }.associate { it.title to it.notebookId }
+        assertEquals(mapOf("a" to projects.id, "b" to work.id, "c" to null), filed)
+    }
+
+    @Test
+    fun exportingCarriesEachNotesNotebookPath() {
+        val (service, notebooks) = withNotebooks()
+        val work = (runBlocking { notebooks.create("Work", null) } as NewNotebook.Created).id
+        val inner = (runBlocking { notebooks.create("Inner", work) } as NewNotebook.Created).id
+        seed(1)
+        seed(2)
+        runBlocking { notes.moveToNotebook(listOf(1L), inner) }
+
+        runBlocking { service.export(ByteArrayOutputStream()) }
+
+        val written = codec.written.orEmpty().associate { it.title to it.notebook }
+        assertEquals(mapOf("t1" to listOf("Work", "Inner"), "t2" to emptyList()), written)
+    }
 
     // ---------------------------- export ----------------------------
 

@@ -10,4 +10,8 @@ data class NewNote(
     /** When the note was first written and last edited, if it was before now. ISO-8601, see `noteDate`. */
     val createdAt: String? = null,
     val updatedAt: String? = null,
+    /** The notebook it is filed in, once there is one. */
+    val notebookId: String? = null,
+    /** The names of the notebooks it goes in, outermost first, to be made or found; resolved into [notebookId]. */
+    val notebookPath: List<String> = emptyList(),
 )

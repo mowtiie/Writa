@@ -214,6 +214,7 @@ class NoteCache(
                             createdAt = new.createdAt ?: new.updatedAt ?: now,
                             updatedAt = new.updatedAt,
                             deletedAt = null,
+                            notebookId = new.notebookId,
                         )
                     codec.encode(note, top + index).copy(version = 1, clientId = clientIds.next())
                 }

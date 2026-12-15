@@ -26,6 +26,8 @@ data class BackupNote(
     val pinned: Boolean,
     val archived: Boolean,
     val updatedAt: String? = null,
+    /** The notebooks the note was in, outermost first; none for a note in no notebook. */
+    val notebook: List<String> = emptyList(),
 )
 
 /** One entry of the `notes` array as read from the file; anything of the wrong type has already been dropped. */
@@ -37,6 +39,7 @@ data class RawBackupNote(
     val archived: Boolean?,
     val tags: List<String>?,
     val updatedAt: String? = null,
+    val notebook: List<String>? = null,
 )
 
 /** What was read from the file, in whatever order its keys came. A null [notes] means there was no array. */
@@ -70,6 +73,11 @@ object BackupRules {
             pinned = raw.pinned ?: false,
             archived = raw.archived ?: false,
             updatedAt = raw.updatedAt,
+            notebook =
+                raw.notebook
+                    .orEmpty()
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() },
         )
     }
 
@@ -86,9 +94,14 @@ object BackupRules {
             archived = note.archived,
             createdAt = noteDate(note.createdAt),
             updatedAt = noteDate(note.updatedAt),
+            notebookPath = note.notebook,
         )
 
-    fun toBackupNote(note: Note): BackupNote =
+    /** [notebook] is the names of the notebooks the note is in, outermost first. */
+    fun toBackupNote(
+        note: Note,
+        notebook: List<String> = emptyList(),
+    ): BackupNote =
         BackupNote(
             title = note.title,
             content = note.content.orEmpty(),
@@ -97,5 +110,6 @@ object BackupRules {
             pinned = note.pinned,
             archived = note.archived,
             updatedAt = note.updatedAt,
+            notebook = notebook,
         )
 }
