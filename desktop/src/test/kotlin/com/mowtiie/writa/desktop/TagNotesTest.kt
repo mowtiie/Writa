@@ -23,7 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** "Tags…" from the desktop's right-click menu: for one note, and for a selection of several. */
+/** "Tags" from the desktop's right-click menu: for one note, and for a selection of several. */
 @OptIn(ExperimentalTestApi::class)
 class TagNotesTest {
     @get:Rule
@@ -36,7 +36,7 @@ class TagNotesTest {
     fun tagsFromTheMenuPutsATagOnTheNoteAndTakesItOff() =
         app {
             onAllNodesWithText("Beta").onLast().performMouseInput { rightClick() }
-            onNodeWithText("Tags…").performClick()
+            onAllNodesWithText("Tags").onLast().performClick()
             awaitText("Done")
             screenshot("tag-notes-one")
 
@@ -58,7 +58,7 @@ class TagNotesTest {
             window().performKeyInput { keyUp(Key.CtrlLeft) }
             waitForIdle()
             onAllNodesWithText("Beta").onLast().performMouseInput { rightClick() }
-            onNodeWithText("Tags…").performClick()
+            onAllNodesWithText("Tags").onLast().performClick()
             awaitText("Tags for 2 notes")
 
             waitUntil("#work is dashed", UI_TIMEOUT_MS) { state("#work") == ToggleableState.Indeterminate }

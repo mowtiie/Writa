@@ -95,6 +95,7 @@ fun TrashScreen(
 
     NoteCollection(
         title = stringResource(Res.string.trash_title),
+        emptyIcon = Res.drawable.ic_delete,
         emptyText =
             emptyText(state.search.search, state.total, Res.string.trash_empty, filtering = state.tagFilter.isActive),
         search = state.search,

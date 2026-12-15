@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -27,6 +28,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_close
 import com.mowtiie.writa.shared.generated.resources.ic_more_vert
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_selected
+import com.mowtiie.writa.shared.generated.resources.notes_selected_description
 import com.mowtiie.writa.shared.generated.resources.notes_selection_close
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -57,9 +59,15 @@ internal fun SelectionTopBar(
             }
         },
         title = {
+            // Just the number; screen readers still say what it counts.
+            val description = pluralStringResource(Res.plurals.notes_selected_description, count, count)
             TopBarTitle(
                 pluralStringResource(Res.plurals.notes_selected, count, count),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = description
+                        liveRegion = LiveRegionMode.Polite
+                    },
             )
         },
         actions = {

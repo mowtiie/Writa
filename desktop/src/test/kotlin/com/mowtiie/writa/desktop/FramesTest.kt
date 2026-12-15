@@ -141,7 +141,7 @@ class FramesTest {
 
             withKey(Key.CtrlLeft) { onAllNodesWithText("Groceries").onLast().performMouseInput { click() } }
             withKey(Key.CtrlLeft) { onAllNodesWithText("Holiday plans").onLast().performMouseInput { click() } }
-            awaitText("2 selected")
+            awaitDescription("2 selected")
             awaitText("Ctrl+click adds a note · Shift+click selects a range")
 
             onAllNodesWithText("Holiday plans").onLast().performMouseInput { rightClick() }

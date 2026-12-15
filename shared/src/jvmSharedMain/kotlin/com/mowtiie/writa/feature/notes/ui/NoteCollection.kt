@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -107,6 +108,7 @@ internal class Confirmation(
 internal fun NoteCollection(
     title: String,
     emptyText: String,
+    emptyIcon: DrawableResource,
     notes: List<Note>,
     isLoaded: Boolean,
     actionFailed: Boolean,
@@ -340,7 +342,7 @@ internal fun NoteCollection(
                     }
                 }
             }
-            if (isLoaded && notes.isEmpty()) EmptyLabel(emptyText)
+            if (isLoaded && notes.isEmpty()) EmptyLabel(emptyText, emptyIcon)
         }
     }
 
@@ -379,14 +381,28 @@ private val SelectionSaver =
     )
 
 @Composable
-private fun EmptyLabel(text: String) {
-    Box(Modifier.fillMaxSize().padding(36.dp), contentAlignment = Alignment.Center) {
+private fun EmptyLabel(
+    text: String,
+    icon: DrawableResource,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = Modifier.fillMaxSize().padding(36.dp),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(64.dp),
+        )
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

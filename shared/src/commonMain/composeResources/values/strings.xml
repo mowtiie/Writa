@@ -219,7 +219,7 @@
         <item quantity="other">Tags for %1$d notes</item>
     </plurals>
     <string name="tags_dialog_done">Done</string>
-    <string name="notes_action_tags">Tags…</string>
+    <string name="notes_action_tags">Tags</string>
     <string name="tag_filter_clear">Clear</string>
     <string name="tag_filter_more">More (%1$d)</string>
     <string name="tag_filter_match_all">Match all</string>
@@ -245,6 +245,10 @@
     </plurals>
     <string name="notes_select">Select</string>
     <plurals name="notes_selected">
+        <item quantity="one">%1$d</item>
+        <item quantity="other">%1$d</item>
+    </plurals>
+    <plurals name="notes_selected_description">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
