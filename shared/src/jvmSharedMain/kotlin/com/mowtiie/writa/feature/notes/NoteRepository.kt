@@ -3,7 +3,9 @@ package com.mowtiie.writa.feature.notes
 import com.mowtiie.writa.core.database.CacheOwner
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
+import com.mowtiie.writa.feature.notebooks.NotebookCache
 import com.mowtiie.writa.feature.notebooks.RecordSync
+import com.mowtiie.writa.feature.notebooks.TagRecord
 import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
 import com.mowtiie.writa.feature.notes.cache.NewNote
 import com.mowtiie.writa.feature.notes.cache.NoteCache
@@ -18,9 +20,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import java.time.Clock
+import java.util.UUID
 
 /**
  * The notes the app shows. Room is the single source of truth: the observers read the cache, [refresh] and the
@@ -34,6 +38,8 @@ class NoteRepository(
     private val clock: Clock,
     private val ownerSource: CacheOwnerSource,
     private val records: RecordSync? = null,
+    /** Where tags that exist with no note are kept. Without it a tag lives only on notes. */
+    private val tagRecords: NotebookCache? = null,
 ) {
     /** Whether someone is signed in to a server, so notes are backed up and synced. False for a notebook kept only here. */
     val isSyncing: Flow<Boolean> = ownerSource.owner.map { it != CacheOwner.LOCAL }.distinctUntilChanged()
@@ -69,11 +75,27 @@ class NoteRepository(
     /** Current id to the id a note first had, for list keys that must not change when an upload renames a note. */
     fun observeStableKeys(): Flow<Map<Long, Long>> = cache.observeStableKeys()
 
-    /** Tags of the notes that exist (trash excluded), most used first, for suggestions in the editor. */
+    /**
+     * Every tag that exists, for suggestions and pickers: first those on notes that exist (trash excluded), most
+     * used first, then the tags that have no note, by name.
+     */
     fun observeKnownTags(): Flow<List<String>> =
-        combine(cache.observeActive(), cache.observeArchived()) { active, archived ->
-            Tags.usage((active + archived).map { it.tags }).keys.toList()
+        combine(
+            cache.observeActive(),
+            cache.observeArchived(),
+            observeStandaloneTags(),
+        ) { active, archived, standalone ->
+            val used = Tags.usage((active + archived).map { it.tags }).keys.toList()
+            val unused = standalone.filter { name -> !Tags.contains(used, name) }
+            used + unused.sortedWith(String.CASE_INSENSITIVE_ORDER)
         }.distinctUntilChanged()
+
+    /** The names of the tags kept as records of their own, with or without notes. */
+    fun observeStandaloneTags(): Flow<List<String>> =
+        (tagRecords?.observeTags() ?: flowOf(emptyList()))
+            .map { records ->
+                records.map { it.name }
+            }.distinctUntilChanged()
 
     suspend fun get(id: Long): Note? = cache.get(id)
 
@@ -219,6 +241,7 @@ class NoteRepository(
         val target = Tags.clean(to)
         if (target.isEmpty()) return 0
         val key = Tags.key(from)
+        renameTagRecord(key, target)
         return retag { tags ->
             if (tags.none { Tags.key(it) == key }) {
                 tags
@@ -262,7 +285,45 @@ class NoteRepository(
     /** Removes [tag] from every note that has it; the notes themselves stay. Returns how many notes changed. */
     suspend fun deleteTag(tag: String): Int {
         val key = Tags.key(tag)
+        tagRecords?.let { cache ->
+            cache
+                .observeTags()
+                .first()
+                .filter { Tags.key(it.name) == key }
+                .forEach { cache.deleteTag(it.id) }
+            syncEngine.trigger()
+        }
         return retag { tags -> tags.filterNot { Tags.key(it) == key } }
+    }
+
+    /**
+     * Makes a tag that no note has yet, so it can be picked later and shows on every device. Nothing happens if a
+     * tag with that name (whatever its case) exists. False if [name] cleans down to nothing.
+     */
+    suspend fun createTag(name: String): Boolean {
+        val clean = Tags.clean(name)
+        val cache = tagRecords
+        if (clean.isEmpty() || cache == null) return false
+        if (Tags.contains(observeKnownTags().first(), clean)) return true
+        cache.saveTag(TagRecord(UUID.randomUUID().toString(), clean, "", null))
+        syncEngine.trigger()
+        return true
+    }
+
+    /** Follows a rename in the tag's own record: it takes the new name, or goes if another record has that name. */
+    private suspend fun renameTagRecord(
+        fromKey: String,
+        to: String,
+    ) {
+        val cache = tagRecords ?: return
+        val records = cache.observeTags().first()
+        val record = records.firstOrNull { Tags.key(it.name) == fromKey } ?: return
+        if (records.any { it.id != record.id && Tags.key(it.name) == Tags.key(to) }) {
+            cache.deleteTag(record.id)
+        } else {
+            cache.saveTag(record.copy(name = to))
+        }
+        syncEngine.trigger()
     }
 
     private suspend fun retag(transform: (List<String>) -> List<String>): Int =

@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,6 +104,7 @@ import com.mowtiie.writa.shared.generated.resources.tags_sort_name_az
 import com.mowtiie.writa.shared.generated.resources.tags_sort_name_za
 import com.mowtiie.writa.shared.generated.resources.tags_title
 import com.mowtiie.writa.shared.generated.resources.tags_trashed
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -114,8 +116,6 @@ class TagsNavigation(
     val onOpenDrawer: () -> Unit = {},
     /** The desktop's Tags page: Notes showing only [tag]'s notes, with a note open when given. */
     val onShowInNotes: (tag: String, noteId: Long?) -> Unit = { _, _ -> },
-    /** Starts a note with a new tag (tags live on notes). */
-    val onNewTagNote: (String) -> Unit = {},
 )
 
 /**
@@ -125,6 +125,8 @@ class TagsNavigation(
 class TagsActions(
     val rename: suspend (from: String, to: String) -> Boolean = { _, _ -> true },
     val delete: suspend (tag: String) -> Boolean = { true },
+    /** Makes a tag that no note has yet. */
+    val create: suspend (name: String) -> Boolean = { true },
     val onSearchOpen: () -> Unit = {},
     val onSearchChange: (String) -> Unit = {},
     val onSearchClose: () -> Unit = {},
@@ -145,6 +147,7 @@ fun TagsDestination(
             TagsActions(
                 rename = viewModel::rename,
                 delete = viewModel::delete,
+                create = viewModel::create,
                 onSearchOpen = viewModel::onSearchOpen,
                 onSearchChange = viewModel::onSearchChange,
                 onSearchClose = viewModel::onSearchClose,
@@ -181,6 +184,7 @@ fun TagsScreen(
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
     var naming by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // The desktop has New tag in the bar, beside search and sort; the phone, as a floating button.
     val desktop = LocalShortcuts.current != null
     // Ctrl+F: into the search field (the desktop's; the field itself answers once the search is open).
@@ -289,7 +293,7 @@ fun TagsScreen(
     if (naming) {
         NewTagDialog(
             existing = state.allTags,
-            onCreate = navigation.onNewTagNote,
+            onCreate = { name -> scope.launch { actions.create(name) } },
             onDismiss = { naming = false },
         )
     }

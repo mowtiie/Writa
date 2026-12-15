@@ -2,10 +2,14 @@ package com.mowtiie.writa.feature.notes
 
 import com.mowtiie.writa.core.database.CacheMeta
 import com.mowtiie.writa.core.database.FakeNoteDao
+import com.mowtiie.writa.core.database.FakeNotebookDao
+import com.mowtiie.writa.core.database.FakeTagDao
 import com.mowtiie.writa.core.database.PassThroughTransactionRunner
 import com.mowtiie.writa.core.network.TestBackend
 import com.mowtiie.writa.core.network.apiJson
 import com.mowtiie.writa.core.security.FakeNoteCrypto
+import com.mowtiie.writa.feature.notebooks.NotebookCache
+import com.mowtiie.writa.feature.notebooks.NotebookCodec
 import com.mowtiie.writa.feature.notes.cache.CacheOwnerSource
 import com.mowtiie.writa.feature.notes.cache.ClientIdGenerator
 import com.mowtiie.writa.feature.notes.cache.NoteCache
@@ -53,6 +57,18 @@ class NotesFixture(
             clock = clock,
             clientIds = ClientIdGenerator { "local-${++clientIdCounter}" },
             defaultDispatcher = cacheDispatcher,
+        )
+
+    /** Notebooks and tags over in-memory DAOs; the owner record is the same as the notes'. */
+    val notebookCache =
+        NotebookCache(
+            notebooks = FakeNotebookDao(),
+            tags = FakeTagDao(),
+            meta = dao,
+            transactions = PassThroughTransactionRunner(),
+            codec = NotebookCodec(crypto, apiJson),
+            ownerSource = ownerSource,
+            clock = clock,
         )
 
     val engine =

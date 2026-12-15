@@ -102,7 +102,6 @@ internal fun TagsWithDetail(
                         },
                         onOpenDrawer = navigation.onOpenDrawer,
                         onShowInNotes = navigation.onShowInNotes,
-                        onNewTagNote = navigation.onNewTagNote,
                     ),
                 selectedTag = picked?.tag,
                 onRenameInPlace = { tag ->

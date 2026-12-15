@@ -14,17 +14,20 @@ data class TagSummary(
 
     companion object {
         /**
-         * Every tag on any of the notes, most used first and then by name. A tag spelled differently on different
+         * Every tag on any of the notes, and the [standalone] ones that have none, most used first and then by name. A tag spelled differently on different
          * notes is one tag, named as in the list first, then the archive, then the trash.
          */
         fun of(
             active: List<Note>,
             archived: List<Note>,
             trashed: List<Note>,
+            standalone: List<String> = emptyList(),
         ): List<TagSummary> {
             val counts = listOf(active, archived, trashed).map { notes -> Tags.usage(notes.map { it.tags }) }
             val names = LinkedHashMap<String, String>()
             for (usage in counts) for (name in usage.keys) names.getOrPut(Tags.key(name)) { name }
+            // Tags made with no note, last, so a spelling on a note wins.
+            for (name in standalone) names.getOrPut(Tags.key(name)) { name }
 
             fun countIn(
                 usage: Map<String, Int>,

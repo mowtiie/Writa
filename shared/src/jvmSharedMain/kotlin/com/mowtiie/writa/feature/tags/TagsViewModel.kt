@@ -40,7 +40,7 @@ data class TagsUiState(
 
 /**
  * The Tags screen: every tag on any note, archived and trashed ones included, since this is where tags get cleaned
- * up. The search and whether it is open survive the app being restored; the sort is a setting, kept
+ * up, and the tags made with no note. The search and whether it is open survive the app being restored; the sort is a setting, kept
  * across launches. Renaming and deleting change every note that has the tag; they answer false if nothing could be
  * written.
  */
@@ -53,12 +53,13 @@ class TagsViewModel(
     private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
 
     private val everyTag: Flow<List<TagSummary>> =
-        combine(repository.observeActive(), repository.observeArchived(), repository.observeTrashed()) {
-            active,
-            archived,
-            trashed,
-            ->
-            TagSummary.of(active, archived, trashed)
+        combine(
+            repository.observeActive(),
+            repository.observeArchived(),
+            repository.observeTrashed(),
+            repository.observeStandaloneTags(),
+        ) { active, archived, trashed, standalone ->
+            TagSummary.of(active, archived, trashed, standalone)
         }
 
     private val sort: Flow<TagSort> = settingsStore.settings.map { it.tagSort }.distinctUntilChanged()
@@ -121,6 +122,9 @@ class TagsViewModel(
         from: String,
         to: String,
     ): Boolean = written { repository.renameTag(from, to) }
+
+    /** Makes a tag with no note. False if it could not be written. */
+    suspend fun create(name: String): Boolean = written { repository.createTag(name) }
 
     suspend fun delete(tag: String): Boolean = written { repository.deleteTag(tag) }
 

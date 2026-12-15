@@ -132,17 +132,21 @@ class AppContainer(
         NoteRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher)
     }
 
+    private val notebookCache: NotebookCache by lazy {
+        NotebookCache(
+            notebooks = database.notebookDao(),
+            tags = database.tagDao(),
+            meta = database.noteDao(),
+            transactions = RoomTransactionRunner(database),
+            codec = NotebookCodec(KeystoreNoteCrypto(CACHE_KEY_ALIAS), json),
+            ownerSource = cacheOwnerSource,
+            clock = clock,
+        )
+    }
+
     private val recordSync: RecordSync by lazy {
         RecordSync(
-            NotebookCache(
-                notebooks = database.notebookDao(),
-                tags = database.tagDao(),
-                meta = database.noteDao(),
-                transactions = RoomTransactionRunner(database),
-                codec = NotebookCodec(KeystoreNoteCrypto(CACHE_KEY_ALIAS), json),
-                ownerSource = cacheOwnerSource,
-                clock = clock,
-            ),
+            notebookCache,
             NotebookRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher),
         )
     }
@@ -152,7 +156,7 @@ class AppContainer(
     }
 
     override val noteRepository: NoteRepository by lazy {
-        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync)
+        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync, notebookCache)
     }
 
     val reconnectSync: ReconnectSync by lazy { ReconnectSync(networkMonitor, syncEngine, applicationScope) }

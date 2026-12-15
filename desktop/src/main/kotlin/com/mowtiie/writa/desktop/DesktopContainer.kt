@@ -144,18 +144,22 @@ class DesktopContainer(
         NoteRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher)
     }
 
-    private val recordSync: RecordSync by lazy {
+    private val notebookCache: NotebookCache by lazy {
         val key = DpapiKeyFile(File(dir, CACHE_KEY_FILE), Dpapi(CACHE_KEY_PURPOSE))
+        NotebookCache(
+            notebooks = database.notebookDao(),
+            tags = database.tagDao(),
+            meta = database.noteDao(),
+            transactions = DriverTransactionRunner(database),
+            codec = NotebookCodec(KeyFileNoteCrypto(key), json),
+            ownerSource = cacheOwnerSource,
+            clock = clock,
+        )
+    }
+
+    private val recordSync: RecordSync by lazy {
         RecordSync(
-            NotebookCache(
-                notebooks = database.notebookDao(),
-                tags = database.tagDao(),
-                meta = database.noteDao(),
-                transactions = DriverTransactionRunner(database),
-                codec = NotebookCodec(KeyFileNoteCrypto(key), json),
-                ownerSource = cacheOwnerSource,
-                clock = clock,
-            ),
+            notebookCache,
             NotebookRemoteDataSource(connectionStore, sessionStore, authedClient, json, ioDispatcher),
         )
     }
@@ -165,7 +169,7 @@ class DesktopContainer(
     }
 
     override val noteRepository: NoteRepository by lazy {
-        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync)
+        NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync, notebookCache)
     }
 
     /** Fetches and uploads when the window comes to the front, and every few minutes (the phone's pull-to-refresh). */

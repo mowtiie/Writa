@@ -133,22 +133,18 @@ class TagsTest {
         }
 
     @Test
-    fun newTagStartsANoteWithItBesideTheTagsNotes() =
+    fun newTagMakesATagWithNoNoteInTheList() =
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
 
             onNodeWithContentDescription("New tag").performClick()
-            awaitText("Start a note")
+            awaitText("Create")
             onNode(nameField()).performTextInput("reading")
-            onNodeWithText("Start a note").performClick()
+            onNodeWithText("Create").performClick()
 
-            // The tag's notes, with the new note open beside them carrying the tag.
-            awaitText("#reading")
-            awaitDescription("Title")
-            waitUntil("the note has the tag", UI_TIMEOUT_MS) {
-                onAllNodesWithText("#reading").fetchSemanticsNodes().size == 2 // the view's title and the chip
-            }
+            // It is in the list at once, with no note, and no note was started.
+            awaitText("reading")
             screenshot("tags-new-tag")
         }
 

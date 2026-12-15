@@ -121,6 +121,79 @@ class NoteRepositoryTest {
 
     // ---------------------------- refreshing ----------------------------
 
+    // ---------------------------- tags with no note ----------------------------
+
+    private fun withTagRecords() =
+        NoteRepository(
+            fixture.cache,
+            fixture.backend.remote,
+            fixture.engine,
+            clock,
+            fixture.ownerSource,
+            tagRecords = fixture.notebookCache,
+        )
+
+    @Test
+    fun aNewTagExistsWithNoNoteAndIsOfferedToPick() =
+        runBlocking {
+            val repo = withTagRecords()
+            seedSynced(1, tags = listOf("work"))
+
+            assertTrue(repo.createTag("  Reading  "))
+
+            assertEquals(listOf("work", "Reading"), repo.observeKnownTags().first())
+            assertEquals(listOf("Reading"), repo.observeStandaloneTags().first())
+        }
+
+    @Test
+    fun aTagNamedLikeAnExistingOneIsNotMadeTwice() =
+        runBlocking {
+            val repo = withTagRecords()
+            seedSynced(1, tags = listOf("Work"))
+            repo.createTag("work")
+            repo.createTag("Home")
+            repo.createTag("HOME")
+
+            assertEquals(listOf("Work", "Home"), repo.observeKnownTags().first())
+            assertFalse(repo.createTag("   "))
+        }
+
+    @Test
+    fun renamingATagWithNoNoteRenamesItsRecordAndMergesOnAClash() =
+        runBlocking {
+            val repo = withTagRecords()
+            repo.createTag("draft")
+            repo.createTag("final")
+
+            repo.renameTag("draft", "Ideas")
+            assertEquals(setOf("final", "Ideas"), repo.observeStandaloneTags().first().toSet())
+
+            repo.renameTag("Ideas", "final")
+            assertEquals(listOf("final"), repo.observeStandaloneTags().first())
+        }
+
+    @Test
+    fun deletingATagRemovesItsRecordAndItsNotes() =
+        runBlocking {
+            val repo = withTagRecords()
+            seedSynced(1, tags = listOf("work"))
+            repo.createTag("work")
+            repo.createTag("spare")
+
+            repo.deleteTag("work")
+            repo.deleteTag("spare")
+
+            assertTrue(repo.observeKnownTags().first().isEmpty())
+            assertEquals(
+                emptyList<String>(),
+                cache
+                    .observeActive()
+                    .first()
+                    .single()
+                    .tags,
+            )
+        }
+
     @Test
     fun refreshStoresEveryNoteIncludingArchivedAndTrashedOnes() {
         server.enqueue(list(row(3), row(2, archived = true), row(1, deletedAt = "2026-11-02T00:00:00Z")))

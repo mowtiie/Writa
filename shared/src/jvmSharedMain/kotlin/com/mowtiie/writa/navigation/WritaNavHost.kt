@@ -240,20 +240,6 @@ fun WritaNavHost(
                             notesEntry.savedStateHandle[SHOW_TAG] = tag
                             if (noteId != null) notesEntry.savedStateHandle[OPEN_NOTE] = noteId
                         },
-                        // The phone opens the editor with the tag; the desktop, the tag's notes with the new note
-                        // open beside them (the rail's New note's way in).
-                        onNewTagNote = { tag ->
-                            when (style) {
-                                NavigationStyle.Drawer -> {
-                                    navController.navigate(EditorRoute(tag = tag))
-                                }
-
-                                NavigationStyle.Rail -> {
-                                    navController.navigate(TagRoute(tag))
-                                    navController.currentBackStackEntry?.savedStateHandle?.set(NEW_NOTE, true)
-                                }
-                            }
-                        },
                     ),
                 )
             }

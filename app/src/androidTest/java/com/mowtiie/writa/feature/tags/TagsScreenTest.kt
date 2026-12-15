@@ -90,6 +90,10 @@ class TagsScreenTest {
                                 calls += "delete:$tag"
                                 succeed
                             },
+                            create = { name ->
+                                calls += "create:$name"
+                                succeed
+                            },
                             onSearchOpen = { calls += "searchOpen" },
                             onSearchChange = { calls += "search:$it" },
                             onSearchClose = { calls += "searchClose" },
@@ -99,7 +103,6 @@ class TagsScreenTest {
                         TagsNavigation(
                             onOpenTag = { calls += "open:$it" },
                             onOpenDrawer = { calls += "drawer" },
-                            onNewTagNote = { calls += "newTag:$it" },
                         ),
                 )
             }
@@ -165,14 +168,14 @@ class TagsScreenTest {
     }
 
     @Test
-    fun newTagAsksForANameAndStartsANoteWithIt() {
+    fun newTagAsksForANameAndMakesATagWithNoNote() {
         show()
 
         rule.onNodeWithContentDescription(text(Res.string.tag_new)).performClick()
         rule.onNode(hasSetTextAction()).performTextInput("reading")
         rule.onNodeWithText(text(Res.string.tag_new_create)).performClick()
 
-        assertEquals(listOf("newTag:reading"), calls)
+        assertEquals(listOf("create:reading"), calls)
     }
 
     @Test
@@ -184,7 +187,7 @@ class TagsScreenTest {
         rule.onNodeWithText(text(Res.string.tag_new_exists)).assertIsDisplayed()
         rule.onNodeWithText(text(Res.string.tag_new_create)).performClick()
 
-        assertEquals(listOf("newTag:home"), calls)
+        assertEquals(listOf("create:home"), calls)
     }
 
     @Test

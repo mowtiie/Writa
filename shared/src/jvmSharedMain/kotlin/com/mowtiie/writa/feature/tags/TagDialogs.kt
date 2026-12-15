@@ -43,8 +43,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Names a new tag. A tag lives on notes, so [onCreate] starts a note with it; a name that a tag in [existing] already
- * has (whatever its case) uses that tag's spelling, and the dialog says so.
+ * Names a new tag, which exists with no note until it is put on one. A name that a tag in [existing] already has
+ * (whatever its case) is that tag, and the dialog says so.
  */
 @Composable
 internal fun NewTagDialog(
