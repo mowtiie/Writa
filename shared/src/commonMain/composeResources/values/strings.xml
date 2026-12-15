@@ -49,7 +49,6 @@
     <string name="tags_empty">No tags yet. Add one with New tag, or to a note from its menu.</string>
     <string name="tags_empty_search">No tags match "%1$s"</string>
     <string name="tags_search_hint">Search tags</string>
-    <string name="tags_sort_title">Sort tags by</string>
     <string name="tags_sort_most_used">Most used</string>
     <string name="tags_sort_name_az">Name A–Z</string>
     <string name="tags_sort_name_za">Name Z–A</string>
@@ -100,7 +99,6 @@
     <string name="notes_menu_more">More options</string>
     <string name="notes_menu_sort">Sort</string>
     <string name="notes_add_note">New note</string>
-    <string name="notes_sort_title">Sort by</string>
     <string name="notes_sort_newest">Newest first</string>
     <string name="notes_sort_oldest">Oldest first</string>
     <string name="notes_sort_title_az">Title (A-Z)</string>

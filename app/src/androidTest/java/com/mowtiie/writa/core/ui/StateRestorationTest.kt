@@ -43,7 +43,7 @@ import com.mowtiie.writa.shared.generated.resources.login_show_password
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
-import com.mowtiie.writa.shared.generated.resources.notes_sort_title
+import com.mowtiie.writa.shared.generated.resources.notes_sort_newest
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import com.mowtiie.writa.shared.generated.resources.settings_change_server
 import com.mowtiie.writa.shared.generated.resources.settings_change_server_title
@@ -154,7 +154,7 @@ class StateRestorationTest {
 
         tester.emulateSavedInstanceStateRestore()
 
-        rule.onNodeWithText(text(Res.string.notes_sort_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_sort_newest)).assertIsDisplayed()
     }
 
     @Test

@@ -51,10 +51,11 @@ import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.list.DesktopListHeader
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
-import com.mowtiie.writa.feature.notes.list.SortDialog
+import com.mowtiie.writa.feature.notes.list.sortLabel
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_notes
@@ -128,7 +129,6 @@ internal fun NoteCollection(
     /** "Tags…" in the menus and the selection bar; none when null (the trash's notes are not changed). */
     tagging: NoteTagging? = null,
 ) {
-    var showSort by rememberSaveable { mutableStateOf(false) }
     // The notes (by id) "Tags…" was asked for; null while its dialog is closed.
     var taggingIds by rememberSaveable { mutableStateOf<List<Long>?>(null) }
     val tagsLabel = stringResource(Res.string.notes_action_tags)
@@ -247,7 +247,11 @@ internal fun NoteCollection(
                         onSearchOpen = searchActions.onOpen,
                         onSearchChange = searchActions.onChange,
                         onSearchClose = searchActions.onClose,
-                        onSort = { showSort = true },
+                        sort = {
+                            if (search != null) {
+                                SortMenuButton(Sort.entries, search.sort, ::sortLabel, searchActions.onSortSelected)
+                            }
+                        },
                         actions = topBarActions,
                     )
                 } else if (search != null && search.isSearchOpen) {
@@ -262,10 +266,7 @@ internal fun NoteCollection(
                                 TooltipIconButton(label = searchLabel, onClick = searchActions.onOpen) {
                                     Icon(painterResource(Res.drawable.ic_search), contentDescription = searchLabel)
                                 }
-                                val sortLabel = stringResource(Res.string.notes_menu_sort)
-                                TooltipIconButton(label = sortLabel, onClick = { showSort = true }) {
-                                    Icon(painterResource(Res.drawable.ic_sort), contentDescription = sortLabel)
-                                }
+                                SortMenuButton(Sort.entries, search.sort, ::sortLabel, searchActions.onSortSelected)
                             }
                             topBarActions()
                         },
@@ -368,9 +369,6 @@ internal fun NoteCollection(
         } else {
             TagNotesDialog(taggingNotes, tagging, onDismiss = { taggingIds = null })
         }
-    }
-    if (showSort && search != null) {
-        SortDialog(current = search.sort, onSelected = searchActions.onSortSelected, onDismiss = { showSort = false })
     }
 }
 

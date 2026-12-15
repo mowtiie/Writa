@@ -96,7 +96,6 @@ import com.mowtiie.writa.shared.generated.resources.notes_selected
 import com.mowtiie.writa.shared.generated.resources.notes_selection_close
 import com.mowtiie.writa.shared.generated.resources.notes_sort_newest
 import com.mowtiie.writa.shared.generated.resources.notes_sort_oldest
-import com.mowtiie.writa.shared.generated.resources.notes_sort_title
 import com.mowtiie.writa.shared.generated.resources.notes_sort_title_za
 import com.mowtiie.writa.shared.generated.resources.notes_sync_failed
 import com.mowtiie.writa.shared.generated.resources.notes_sync_pending
@@ -550,19 +549,18 @@ class NotesScreenTest {
     }
 
     @Test
-    fun sortOpensADialogWithTheCurrentChoiceSelectedAndChoosingApplies() {
+    fun sortOpensAMenuWithTheCurrentChoiceSelectedAndChoosingApplies() {
         show(NoteListUiState(isLoaded = true, sort = Sort.OLDEST))
 
         rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).performClick()
 
-        rule.onNodeWithText(text(Res.string.notes_sort_title)).assertIsDisplayed()
         rule.onNodeWithText(text(Res.string.notes_sort_oldest)).assertIsSelected()
         rule.onNodeWithText(text(Res.string.notes_sort_newest)).assert(!isSelected)
 
         rule.onNodeWithText(text(Res.string.notes_sort_title_za)).performClick()
 
         assertEquals(listOf("sort:TITLE_ZA"), calls)
-        rule.onAllNodesWithText(text(Res.string.notes_sort_title)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_sort_newest)).assertCountEquals(0)
     }
 
     // ---------------------------- gestures ----------------------------
