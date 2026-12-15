@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -98,6 +99,7 @@ internal fun AppDrawer(
     wide: Boolean = false,
     syncStatus: SyncStatus? = null,
     onSync: () -> Unit = {},
+    notebooks: NotebookNav = NotebookNav(),
     content: @Composable () -> Unit,
 ) {
     val permanent = wide && selected != null
@@ -105,7 +107,9 @@ internal fun AppDrawer(
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
     Row(Modifier.fillMaxSize()) {
         if (permanent) {
-            PermanentDrawerSheet(Modifier.width(PermanentWidth)) { DrawerItems(selected, onSelect, syncStatus, onSync) }
+            PermanentDrawerSheet(
+                Modifier.width(PermanentWidth),
+            ) { DrawerItems(selected, onSelect, syncStatus, onSync, notebooks) }
         }
         Box(Modifier.weight(1f)) {
             ModalNavigationDrawer(
@@ -115,7 +119,7 @@ internal fun AppDrawer(
                     // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
                     // would rest on screen. Only its items are left out while the permanent sheet shows them.
                     ModalDrawerSheet(drawerState) {
-                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync)
+                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync, notebooks)
                     }
                 },
             ) {
@@ -138,6 +142,7 @@ private fun DrawerItems(
     onSelect: (Place) -> Unit,
     syncStatus: SyncStatus?,
     onSync: () -> Unit,
+    notebooks: NotebookNav,
 ) {
     // As the desktop's rail: the places, then Settings right after them (About is a group in the settings), and the
     // sync card at the foot.
@@ -149,7 +154,19 @@ private fun DrawerItems(
                 fontFamily = LocalSerifFont.current,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
             )
-            for (place in Place.content + Place.Settings) PlaceItem(place, selected, onSelect)
+            // A notebook's view marks its own row, not Notes.
+            val marked = selected.takeIf { notebooks.selectedId == null }
+            for (place in Place.content + Place.Settings) PlaceItem(place, marked, onSelect)
+            HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+            NotebooksHeading(notebooks.onNew)
+            for (node in notebooks.rows) {
+                NotebookDrawerRow(
+                    node = node,
+                    selected = node.id == notebooks.selectedId,
+                    onSelect = { notebooks.onSelect(node.id) },
+                    onToggle = { open -> notebooks.onToggle(node.id, open) },
+                )
+            }
         }
         syncStatus?.let { status ->
             SyncCard(

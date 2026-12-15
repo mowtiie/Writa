@@ -1,0 +1,130 @@
+package com.mowtiie.writa.feature.notebooks
+
+/** One row of the notebook tree: a notebook, how deep it sits, and what it holds. */
+data class NotebookNode(
+    val notebook: Notebook,
+    /** 0 at the top level. */
+    val depth: Int,
+    /** The notebooks directly inside it. */
+    val childCount: Int,
+    /** The notes directly in it (not in the notebooks inside it). */
+    val noteCount: Int,
+    val isOpen: Boolean,
+) {
+    val id: String get() = notebook.id
+    val name: String get() = notebook.name
+    val hasChildren: Boolean get() = childCount > 0
+}
+
+/** The notebooks as a tree, read from the flat list that is stored. Pure, so it is easy to test. */
+object NotebookTree {
+    const val MAX_NAME_LENGTH = 60
+
+    /** A name as stored: whitespace folded and trimmed, and not longer than [MAX_NAME_LENGTH]. */
+    fun clean(raw: String?): String =
+        raw
+            .orEmpty()
+            .replace(WHITESPACE, " ")
+            .trim()
+            .take(MAX_NAME_LENGTH)
+            .trim()
+
+    private val WHITESPACE = Regex("\\s+")
+
+    /** Names compare ignoring case, among the notebooks with the same parent. */
+    fun key(name: String): String = name.lowercase()
+
+    /**
+     * The notebooks directly inside [parentId] (the top level for null), by name. A notebook whose parent is gone
+     * (deleted on another device) counts as top-level, so it is never lost from view.
+     */
+    fun childrenOf(
+        notebooks: List<Notebook>,
+        parentId: String?,
+    ): List<Notebook> {
+        val known = notebooks.mapTo(HashSet()) { it.id }
+        return notebooks
+            .filter { it.deletedAt == null && effectiveParent(it, known) == parentId }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
+
+    /**
+     * The rows to show, depth first: each notebook followed by what is inside it while it is in [open]. [noteCounts]
+     * is the number of notes directly in each notebook id.
+     */
+    fun flatten(
+        notebooks: List<Notebook>,
+        open: Set<String>,
+        noteCounts: Map<String, Int> = emptyMap(),
+    ): List<NotebookNode> {
+        val live = notebooks.filter { it.deletedAt == null }
+        val known = live.mapTo(HashSet()) { it.id }
+        val byParent =
+            live.groupBy { effectiveParent(it, known) }.mapValues { (_, list) ->
+                list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            }
+        val rows = mutableListOf<NotebookNode>()
+        val seen = HashSet<String>()
+
+        fun visit(
+            parentId: String?,
+            depth: Int,
+        ) {
+            for (notebook in byParent[parentId].orEmpty()) {
+                if (!seen.add(notebook.id)) continue
+                val children = byParent[notebook.id].orEmpty().size
+                val isOpen = notebook.id in open
+                rows += NotebookNode(notebook, depth, children, noteCounts[notebook.id] ?: 0, isOpen)
+                if (isOpen) visit(notebook.id, depth + 1)
+            }
+        }
+        visit(null, 0)
+        return rows
+    }
+
+    /** The notebook and everything above it, from the top level down; empty if [id] is not a notebook. */
+    fun path(
+        notebooks: List<Notebook>,
+        id: String?,
+    ): List<Notebook> {
+        val byId = notebooks.filter { it.deletedAt == null }.associateBy { it.id }
+        val path = ArrayDeque<Notebook>()
+        var current = id?.let(byId::get)
+        while (current != null && path.size < MAX_DEPTH && path.none { it.id == current!!.id }) {
+            path.addFirst(current)
+            current = current.parentId?.let(byId::get)
+        }
+        return path.toList()
+    }
+
+    /** Whether a notebook named [name] is already directly inside [parentId], other than [except]. */
+    fun nameTaken(
+        notebooks: List<Notebook>,
+        parentId: String?,
+        name: String,
+        except: String? = null,
+    ): Boolean {
+        val wanted = key(clean(name))
+        return childrenOf(notebooks, parentId).any { it.id != except && key(it.name) == wanted }
+    }
+
+    /** The notes in each notebook, by id; a note filed in a notebook that is gone is not counted. */
+    fun noteCounts(
+        notebooks: List<Notebook>,
+        notebookIdOfNotes: List<String?>,
+    ): Map<String, Int> {
+        val live = notebooks.filter { it.deletedAt == null }.mapTo(HashSet()) { it.id }
+        return notebookIdOfNotes
+            .filterNotNull()
+            .filter { it in live }
+            .groupingBy { it }
+            .eachCount()
+    }
+
+    private fun effectiveParent(
+        notebook: Notebook,
+        known: Set<String>,
+    ): String? = notebook.parentId?.takeIf { it in known && it != notebook.id }
+
+    private const val MAX_DEPTH = 64
+}

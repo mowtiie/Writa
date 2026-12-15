@@ -35,9 +35,15 @@ import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -115,6 +121,7 @@ internal fun AppRail(
     /** The user keeps the rail to icons in a wide window. */
     collapsed: Boolean = false,
     onCollapsedChange: (Boolean) -> Unit = {},
+    notebooks: NotebookNav = NotebookNav(),
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -127,8 +134,15 @@ internal fun AppRail(
         }
         LaunchedEffect(mode) { if (mode == RailMode.Expanded) modalState.snapTo(WideNavigationRailValue.Collapsed) }
         val scope = rememberCoroutineScope()
+        // Where the docked rail and the window end, for the room the notebooks have.
+        var railBottom by remember { mutableFloatStateOf(0f) }
+        var windowBottom by remember { mutableFloatStateOf(0f) }
 
-        Row(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxSize().onGloballyPositioned {
+                windowBottom = it.positionInWindow().y + it.size.height
+            },
+        ) {
             if (docked) {
                 // The places at the top; Settings (and, under it, the sync status) pinned at the bottom.
                 // As wide as the rail itself, so what sits under it can fill that width.
@@ -140,7 +154,10 @@ internal fun AppRail(
                 ) {
                     WideNavigationRail(
                         state = dockedState,
-                        modifier = Modifier.weight(1f),
+                        modifier =
+                            Modifier.weight(1f).onGloballyPositioned {
+                                railBottom = it.positionInWindow().y + it.size.height
+                            },
                         // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
                         colors =
                             WideNavigationRailDefaults.colors(
@@ -175,7 +192,10 @@ internal fun AppRail(
                         },
                     ) {
                         // Settings right after the places, as note apps list it.
-                        RailItems(Place.content + Place.Settings, selected, expanded, onSelect)
+                        // A notebook's view marks its own row, not Notes.
+                        val place = selected.takeIf { notebooks.selectedId == null }
+                        RailItems(Place.content + Place.Settings, place, expanded, onSelect)
+                        NotebookRailItems(notebooks, expanded, { railBottom }, notebooks.onSelect)
                     }
                     // Lined up with the items above: at their start when expanded, centred when not.
                     Column(
@@ -231,9 +251,14 @@ internal fun AppRail(
                     }
                 },
             ) {
-                RailItems(Place.content + Place.Settings, selected, railExpanded = true) { place ->
+                val marked = selected.takeIf { notebooks.selectedId == null }
+                RailItems(Place.content + Place.Settings, marked, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
                     onSelect(place)
+                }
+                NotebookRailItems(notebooks, railExpanded = true, bottom = { windowBottom }) { id ->
+                    scope.launch { modalState.collapse() }
+                    notebooks.onSelect(id)
                 }
             }
         }

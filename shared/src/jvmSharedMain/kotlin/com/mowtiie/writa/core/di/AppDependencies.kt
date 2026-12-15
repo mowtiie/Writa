@@ -6,6 +6,7 @@ import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.security.SessionStore
 import com.mowtiie.writa.feature.auth.AuthRepository
 import com.mowtiie.writa.feature.crash.CrashReportStore
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.settings.StartAtLogin
 import com.mowtiie.writa.feature.settings.backup.BackupService
@@ -39,6 +40,7 @@ interface AppDependencies {
     val setupDefaults: SetupDefaults
 
     val noteRepository: NoteRepository
+    val notebookRepository: NotebookRepository
     val authRepository: AuthRepository
     val backupService: BackupService
     val markdownImportService: MarkdownImportService

@@ -42,4 +42,6 @@ data class AppSettings(
     val listPaneWidth: Int = 0,
     /** The desktop's tray icon: while on, closing the window leaves Writa running there, still syncing. */
     val keepInTray: Boolean = false,
+    /** The ids of the notebooks opened in the navigation tree on this device. */
+    val openNotebooks: Set<String> = emptySet(),
 )

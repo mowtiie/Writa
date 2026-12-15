@@ -9,6 +9,8 @@ import com.mowtiie.writa.core.database.CacheMeta
 import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.datastore.testPreferences
+import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
@@ -98,6 +100,8 @@ class NoteListViewModelTest {
             NoteListViewModel::class,
         ]
 
+    private fun notebookRepository() = NotebookRepository(fixture.notebookCache, repository, fixture.engine)
+
     /** A view model nobody clears: for a test that owns its own store. */
     private fun TestScope.newViewModel(saved: SavedStateHandle = SavedStateHandle()): NoteListViewModel {
         if (!::settings.isInitialized) {
@@ -106,7 +110,7 @@ class NoteListViewModelTest {
                     testPreferences(backgroundScope, File(folder.root, "settings.preferences_pb")),
                 )
         }
-        val viewModel = NoteListViewModel(saved, repository, settings, fixture.scope, dispatcher)
+        val viewModel = NoteListViewModel(saved, repository, settings, fixture.scope, dispatcher, notebookRepository())
         backgroundScope.launch(UnconfinedTestDispatcher(scheduler)) { viewModel.state.collect {} }
         return viewModel
     }
@@ -157,6 +161,40 @@ class NoteListViewModelTest {
     private suspend fun trashed() = repository.observeTrashed().first()
 
     // ---------------------------- what is listed ----------------------------
+
+    @Test
+    fun aNotebooksViewListsItsOwnNotesAndTheNotebooksInside() =
+        runTest {
+            val notebooks = notebookRepository()
+            val work = (notebooks.create("Work", null) as NewNotebook.Created).id
+            val projects = (notebooks.create("Projects", work) as NewNotebook.Created).id
+            seed(note(1).copy(notebookId = work))
+            seed(note(2))
+            seed(note(3).copy(notebookId = projects))
+
+            val state = viewModel(SavedStateHandle(mapOf("notebook" to work))).loaded()
+
+            assertEquals(listOf("t1"), state.items.map { it.note.title })
+            assertEquals("Work", state.notebook?.name)
+            assertNull(state.notebook?.parentId)
+            assertEquals(
+                listOf(FolderRow(projects, "Projects", noteCount = 1, folderCount = 0)),
+                state.notebook?.folders,
+            )
+        }
+
+    @Test
+    fun theNotesListIsNotANotebooksView() =
+        runTest {
+            val work = (notebookRepository().create("Work", null) as NewNotebook.Created).id
+            seed(note(1).copy(notebookId = work))
+            seed(note(2))
+
+            val state = viewModel().loaded()
+
+            assertEquals(2, state.items.size)
+            assertNull(state.notebook)
+        }
 
     @Test
     fun theListIsNotLoadedUntilTheNotesHaveBeenRead() =

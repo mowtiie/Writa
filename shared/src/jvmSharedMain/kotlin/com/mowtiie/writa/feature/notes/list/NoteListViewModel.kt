@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteListQuery
 import com.mowtiie.writa.feature.notes.NoteRepository
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
@@ -36,6 +39,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
+
+/** A notebook inside the one shown, listed above its notes. */
+data class FolderRow(
+    val id: String,
+    val name: String,
+    /** The notes directly in it. */
+    val noteCount: Int,
+    /** The notebooks directly in it. */
+    val folderCount: Int,
+)
+
+/** The notebook a list shows: its name, whether it sits inside another, and the notebooks inside it. */
+data class NotebookView(
+    val id: String,
+    val name: String,
+    val parentId: String?,
+    val folders: List<FolderRow>,
+)
 
 /** Notes that were swiped away or trashed from the selection, waiting out the undo period before the trash. */
 data class PendingDelete(
@@ -72,6 +93,8 @@ data class NoteListUiState(
     val isSyncing: Boolean = false,
     /** Every tag in use, for "Tags…". */
     val knownTags: List<String> = emptyList(),
+    /** The notebook this list shows, with the notebooks inside it; null in Notes and in a tag view. */
+    val notebook: NotebookView? = null,
     /** The tag filter row (none in a tag view, already about one tag). */
     val tagFilter: TagFilterState = TagFilterState(),
     /** The keys ([NoteListItem.key]) of the selected notes, all of them listed. Empty when not selecting. */
@@ -100,11 +123,13 @@ class NoteListViewModel(
     private val settingsStore: SettingsStore,
     private val applicationScope: CoroutineScope,
     private val defaultDispatcher: CoroutineDispatcher,
+    private val notebooks: NotebookRepository? = null,
 ) : ViewModel() {
     private val search = MutableStateFlow(savedState[KEY_SEARCH] ?: "")
     private val searchOpen = MutableStateFlow(savedState[KEY_SEARCH_OPEN] ?: false)
     private val tag: String? = savedState.get<String>(KEY_TAG)
     private val tagKey: String? = tag?.let(Tags::key)
+    private val notebookId: String? = savedState.get<String>(KEY_NOTEBOOK)
     private val pendingDelete = MutableStateFlow<PendingDelete?>(null)
     private val committing = MutableStateFlow<Set<Long>>(emptySet())
     private val message = MutableStateFlow<NoteListMessage?>(null)
@@ -124,7 +149,9 @@ class NoteListViewModel(
             committing,
             ->
             val hidden = committing + pending?.noteIds.orEmpty()
-            Visible(notes.filterNot { it.id in hidden }.map { NoteListItem(keys[it.id] ?: it.id, it) }, pending)
+            // A notebook's view lists only the notes directly in it.
+            val inView = if (notebookId == null) notes else notes.filter { it.notebookId == notebookId }
+            Visible(inView.filterNot { it.id in hidden }.map { NoteListItem(keys[it.id] ?: it.id, it) }, pending)
         }
 
     /** The search text of every note is lowercased once per change of the notes, not once per keystroke. */
@@ -163,13 +190,41 @@ class NoteListViewModel(
             ::Sync,
         )
 
+    /** The notebook in view, and the notebooks inside it; null when this list is not a notebook's. */
+    private val notebookView: Flow<NotebookView?> =
+        if (notebookId == null || notebooks == null) {
+            flowOf(null)
+        } else {
+            combine(notebooks.observeNotebooks(), notebooks.observeNoteCounts()) { all, counts ->
+                val here = all.firstOrNull { it.id == notebookId } ?: return@combine null
+                val inside = NotebookTree.childrenOf(all, notebookId)
+                NotebookView(
+                    id = here.id,
+                    name = here.name,
+                    parentId = here.parentId?.takeIf { parent -> all.any { it.id == parent } },
+                    folders =
+                        inside.map { child ->
+                            FolderRow(
+                                child.id,
+                                child.name,
+                                counts[child.id] ?: 0,
+                                NotebookTree.childrenOf(all, child.id).size,
+                            )
+                        },
+                )
+            }.distinctUntilChanged()
+        }
+
+    private val shown: Flow<Pair<List<String>, NotebookView?>> =
+        combine(repository.observeKnownTags(), notebookView, ::Pair)
+
     val state: StateFlow<NoteListUiState> =
-        combine(listing, chrome, sync, selection, repository.observeKnownTags()) {
+        combine(listing, chrome, sync, selection, shown) {
             listing,
             chrome,
             sync,
             selection,
-            knownTags,
+            (knownTags, notebook),
             ->
             val refresh = sync.refresh
             val pendingChanges = sync.pendingChanges
@@ -200,6 +255,7 @@ class NoteListViewModel(
                 selected = listing.items.mapNotNullTo(LinkedHashSet()) { it.key.takeIf(selection::contains) },
                 tagFilter = listing.tagFilter ?: TagFilterState(),
                 knownTags = knownTags,
+                notebook = notebook,
             )
         }.stateIn(
             viewModelScope,
@@ -508,5 +564,6 @@ class NoteListViewModel(
 
         /** The tag view's tag: the name [com.mowtiie.writa.navigation.TagRoute] gives it in the saved state. */
         const val KEY_TAG = "tag"
+        const val KEY_NOTEBOOK = "notebook"
     }
 }

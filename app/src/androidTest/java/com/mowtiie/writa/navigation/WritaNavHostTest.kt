@@ -91,6 +91,7 @@ class WritaNavHostTest {
         WritaNavHost(
             authState = authState,
             syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
+            notebooks = { NotebookNavState() },
             login = { onBack ->
                 Column {
                     Text("login", Modifier.testTag(LOGIN))
@@ -578,6 +579,7 @@ class WritaNavHostTest {
             inputMode = LocalInputModeManager.current
             WritaNavHost(
                 syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
+                notebooks = { NotebookNavState() },
                 authState = AuthState.SignedIn,
                 notes = { DrawerButton(it.onOpenDrawer) },
             )
@@ -831,6 +833,7 @@ class WritaNavHostTest {
         rule.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(syncStatus, onSync = { syncs++ }) },
+                notebooks = { NotebookNavState() },
                 authState = AuthState.SignedIn,
                 wide = true,
                 notes = { DrawerButton(it.onOpenDrawer) },

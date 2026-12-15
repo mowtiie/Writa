@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +56,7 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -154,16 +157,23 @@ import com.mowtiie.writa.shared.generated.resources.ic_close
 import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit_square
+import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_more_vert
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_offline
 import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
+import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_share
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notebook_folders
+import com.mowtiie.writa.shared.generated.resources.notebook_more
+import com.mowtiie.writa.shared.generated.resources.notebook_new_sub
+import com.mowtiie.writa.shared.generated.resources.notebook_notes
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_discard
@@ -235,6 +245,10 @@ class NotesNavigation(
     /** A tag to show only the notes of (the desktop's Tags page sends it); [onShowTagHandled] once it is shown. */
     val showTag: String? = null,
     val onShowTagHandled: () -> Unit = {},
+    /** Opens a notebook's view, from a notebook listed in another's. */
+    val onOpenNotebook: (String) -> Unit = {},
+    /** Asks for a new notebook inside the notebook with this id. */
+    val onNewNotebookInside: (String) -> Unit = {},
 )
 
 /** What the user can do on the list, apart from going elsewhere. */
@@ -278,6 +292,7 @@ fun NotesDestination(
                 app.settingsStore,
                 app.applicationScope,
                 app.defaultDispatcher,
+                app.notebookRepository,
             )
         },
 ) {
@@ -401,7 +416,7 @@ fun NotesScreen(
                     // The desktop's search is typed in the header's field, not a bar of its own.
                     desktop -> {
                         DesktopNotesHeader(
-                            title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
+                            title = viewTitle(state),
                             search = state.search,
                             searchOpen = state.isSearchOpen,
                             state = state,
@@ -416,7 +431,7 @@ fun NotesScreen(
 
                     else -> {
                         NotesTopBar(
-                            title = state.tag?.let { stringResource(Res.string.notes_tag_title, it) },
+                            title = viewTitle(state),
                             onSearch = actions.onSearchOpen,
                             state = state,
                             actions = actions,
@@ -504,7 +519,7 @@ private fun DesktopNotesHeader(
     DesktopListHeader(
         title = title ?: stringResource(Res.string.notes_title),
         navigationIcon = {
-            if (title != null) {
+            if (hasUp(state)) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
                     Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
@@ -519,7 +534,41 @@ private fun DesktopNotesHeader(
         onSearchChange = actions.onSearchChange,
         onSearchClose = actions.onSearchClose,
         sort = { SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected) },
+        actions = { state.notebook?.let { NotebookMenuButton(it, navigation) } },
     )
+}
+
+/** The title of a tag's or a notebook's view; null in Notes. */
+@Composable
+private fun viewTitle(state: NoteListUiState): String? =
+    state.notebook?.name ?: state.tag?.let { stringResource(Res.string.notes_tag_title, it) }
+
+/** Whether the view leads back (a tag's, or a notebook inside another) rather than opening the drawer. */
+private fun hasUp(state: NoteListUiState): Boolean = state.tag != null || state.notebook?.parentId != null
+
+/** ⋮ in a notebook's bar: what can be done with the notebook itself. */
+@Composable
+private fun NotebookMenuButton(
+    notebook: NotebookView,
+    navigation: NotesNavigation,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        val more = stringResource(Res.string.notebook_more)
+        TooltipIconButton(label = more, onClick = { open = true }) {
+            Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.notebook_new_sub)) },
+                leadingIcon = { Icon(painterResource(Res.drawable.ic_plus), contentDescription = null) },
+                onClick = {
+                    open = false
+                    navigation.onNewNotebookInside(notebook.id)
+                },
+            )
+        }
+    }
 }
 
 /**
@@ -679,7 +728,7 @@ private fun NotesTopBar(
         title = { TopBarTitle(title ?: stringResource(Res.string.notes_title)) },
         // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
         navigationIcon = {
-            if (title != null) {
+            if (hasUp(state)) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
                     Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
@@ -695,6 +744,7 @@ private fun NotesTopBar(
                 Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
             }
             SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected)
+            state.notebook?.let { NotebookMenuButton(it, navigation) }
         },
     )
 }
@@ -961,6 +1011,23 @@ private fun NoteList(
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         modifier = Modifier.fillMaxSize(),
     ) {
+        // A notebook's view starts with the notebooks inside it, then its own notes.
+        state.notebook?.folders?.takeIf { it.isNotEmpty() && !state.isSearchOpen }?.let { folders ->
+            itemsIndexed(folders, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
+                FolderListItem(
+                    folder = folder,
+                    shapes = ListItemDefaults.segmentedShapes(index = index, count = folders.size),
+                    onClick = { navigation.onOpenNotebook(folder.id) },
+                )
+            }
+            if (state.items.isNotEmpty()) {
+                item(
+                    key = "folders_gap",
+                    contentType = "gap",
+                ) { Spacer(Modifier.height(16.dp)) }
+            }
+        }
+
         fun group(notes: List<NoteListItem>) {
             itemsIndexed(notes, key = { _, item -> item.key }) { index, item ->
                 SwipeableNote(
@@ -993,8 +1060,14 @@ private fun NoteList(
         group(unpinned)
     }
     when {
-        !state.isLoaded -> LoadingState()
-        state.emptyReason != null -> EmptyState(state.emptyReason, actions.onRefresh)
+        !state.isLoaded -> {
+            LoadingState()
+        }
+
+        // A notebook with notebooks inside is not empty, even with no notes of its own.
+        state.emptyReason != null && state.notebook?.folders.isNullOrEmpty() -> {
+            EmptyState(state.emptyReason, actions.onRefresh)
+        }
     }
 }
 
@@ -1312,5 +1385,27 @@ private fun SyncFab(
             contentDescription = label,
             modifier = Modifier.rotate(if (syncing) angle else 0f),
         )
+    }
+}
+
+/** A notebook listed in another's view: its folder icon, name, and what is in it. A tap opens it. */
+@Composable
+private fun FolderListItem(
+    folder: FolderRow,
+    shapes: ListItemShapes,
+    onClick: () -> Unit,
+) {
+    val notes = pluralStringResource(Res.plurals.notebook_notes, folder.noteCount, folder.noteCount)
+    val folders = pluralStringResource(Res.plurals.notebook_folders, folder.folderCount, folder.folderCount)
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = shapes,
+        leadingContent = { Icon(painterResource(Res.drawable.ic_folder), contentDescription = null) },
+        supportingContent = {
+            Text(if (folder.folderCount > 0) "$folders · $notes" else notes, maxLines = 1)
+        },
+        modifier = Modifier.semantics { contentDescription = "${folder.name}, $notes" },
+    ) {
+        Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

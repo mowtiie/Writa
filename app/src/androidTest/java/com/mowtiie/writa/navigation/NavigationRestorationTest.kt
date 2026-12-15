@@ -77,6 +77,7 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(null, onSync = {}) },
+                notebooks = { NotebookNavState() },
                 authState = AuthState.SignedIn,
                 notes = { navigation ->
                     Column {
@@ -108,6 +109,7 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(null, onSync = {}) },
+                notebooks = { NotebookNavState() },
                 authState = AuthState.SignedIn,
                 tags = { navigation ->
                     Column {
@@ -147,6 +149,7 @@ class NavigationRestorationTest {
         tester.setContent {
             WritaNavHost(
                 syncCard = { SyncCardState(null, onSync = {}) },
+                notebooks = { NotebookNavState() },
                 authState = AuthState.SignedIn,
                 notes = { navigation ->
                     Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag("drawer")) { Text("drawer") }

@@ -27,6 +27,7 @@ import com.mowtiie.writa.feature.crash.forApp
 import com.mowtiie.writa.feature.notebooks.NotebookCache
 import com.mowtiie.writa.feature.notebooks.NotebookCodec
 import com.mowtiie.writa.feature.notebooks.NotebookRemoteDataSource
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notebooks.RecordSync
 import com.mowtiie.writa.feature.notes.NoteCodec
 import com.mowtiie.writa.feature.notes.NoteRepository
@@ -157,6 +158,10 @@ class AppContainer(
 
     override val noteRepository: NoteRepository by lazy {
         NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync, notebookCache)
+    }
+
+    override val notebookRepository: NotebookRepository by lazy {
+        NotebookRepository(notebookCache, noteRepository, syncEngine)
     }
 
     val reconnectSync: ReconnectSync by lazy { ReconnectSync(networkMonitor, syncEngine, applicationScope) }

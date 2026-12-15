@@ -24,6 +24,7 @@ import com.mowtiie.writa.feature.crash.CrashReportStore
 import com.mowtiie.writa.feature.notebooks.NotebookCache
 import com.mowtiie.writa.feature.notebooks.NotebookCodec
 import com.mowtiie.writa.feature.notebooks.NotebookRemoteDataSource
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notebooks.RecordSync
 import com.mowtiie.writa.feature.notes.NoteCodec
 import com.mowtiie.writa.feature.notes.NoteRepository
@@ -170,6 +171,10 @@ class DesktopContainer(
 
     override val noteRepository: NoteRepository by lazy {
         NoteRepository(noteCache, remote, syncEngine, clock, cacheOwnerSource, recordSync, notebookCache)
+    }
+
+    override val notebookRepository: NotebookRepository by lazy {
+        NotebookRepository(notebookCache, noteRepository, syncEngine)
     }
 
     /** Fetches and uploads when the window comes to the front, and every few minutes (the phone's pull-to-refresh). */

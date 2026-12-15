@@ -42,6 +42,28 @@
     <string name="drawer_trash">Trash</string>
     <string name="drawer_settings">Settings</string>
     <string name="drawer_tags">Tags</string>
+    <string name="notebooks_title">Notebooks</string>
+    <string name="notebook_new">New notebook</string>
+    <string name="notebook_new_sub">New sub-notebook</string>
+    <string name="notebook_new_in">Inside %1$s</string>
+    <string name="notebook_name_label">Name</string>
+    <string name="notebook_create">Create</string>
+    <string name="notebook_exists">There is a notebook with this name here already</string>
+    <string name="notebook_create_failed">Couldn\'t make the notebook</string>
+    <string name="notebook_more">More</string>
+    <string name="notebook_expand">Open %1$s</string>
+    <string name="notebook_collapse">Close %1$s</string>
+    <string name="notebook_state_open">expanded</string>
+    <string name="notebook_state_closed">collapsed</string>
+    <string name="notebook_row_description">notebook, level %1$d</string>
+    <plurals name="notebook_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <plurals name="notebook_folders">
+        <item quantity="one">%1$d notebook</item>
+        <item quantity="other">%1$d notebooks</item>
+    </plurals>
     <string name="notes_title">Notes</string>
     <string name="tags_title">Tags</string>
     <string name="tags_archived">%1$d archived</string>

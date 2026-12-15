@@ -53,3 +53,14 @@ data class TagRoute(
         val TAG_KEY: String = serializer().descriptor.getElementName(0)
     }
 }
+
+/** The notes list showing one notebook: its notebooks as rows first, then the notes directly in it. */
+@Serializable
+data class NotebookRoute(
+    val notebook: String,
+) {
+    companion object {
+        /** The name the notebook's id has in the saved state, where the list's ViewModel reads it. */
+        val NOTEBOOK_KEY: String = serializer().descriptor.getElementName(0)
+    }
+}
