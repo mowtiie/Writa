@@ -40,6 +40,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -54,6 +55,7 @@ import com.mowtiie.writa.feature.notes.ui.TagFilterState
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notebook_move
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_discard
@@ -592,11 +594,12 @@ class NotesScreenTest {
         val label = text(Res.string.notes_add_note)
         rule.onNodeWithContentDescription(label).assertIsDisplayed()
 
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(25)
+        // With the finger, as a user scrolls: a jump to an item is not a scroll in either direction.
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { repeat(3) { swipeUp() } }
         rule.waitForIdle()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isEmpty() }
 
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -906,6 +909,7 @@ class NotesScreenTest {
                 text(Res.string.notes_action_trash),
                 text(Res.string.notes_action_pin),
                 text(Res.string.notes_action_archive),
+                text(Res.string.notebook_move),
             ),
             customActionLabels("Note 1"),
         )
@@ -914,6 +918,7 @@ class NotesScreenTest {
                 text(Res.string.notes_action_trash),
                 text(Res.string.notes_action_pin),
                 text(Res.string.notes_action_archive),
+                text(Res.string.notebook_move),
                 text(Res.string.notes_action_retry),
                 text(Res.string.notes_action_discard),
             ),

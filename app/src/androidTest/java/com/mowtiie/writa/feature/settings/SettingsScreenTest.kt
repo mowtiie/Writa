@@ -304,7 +304,7 @@ class SettingsScreenTest {
         rule.onNodeWithText(text(Res.plurals.markdown_import_skipped_other, 2, 2)).performScrollTo().assertIsDisplayed()
         rule.onAllNodesWithText(text(Res.string.settings_import)).onLast().performClick()
 
-        assertEquals(listOf("options:None:false", "options:FullPath:true", "markdownConfirm"), calls)
+        assertEquals(listOf("options:None:false", "options:Notebooks:true", "markdownConfirm"), calls)
     }
 
     @Test

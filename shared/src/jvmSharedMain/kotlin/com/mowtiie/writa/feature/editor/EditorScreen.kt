@@ -1000,6 +1000,8 @@ private fun TitleField(
                 .tabMovesFocus(focus)
                 .semantics {
                     contentDescription = label
+                    // The editor has no title in its bar: the note's own title is what names the screen.
+                    heading()
                     error?.let { error(it) }
                 },
         decorationBox = { innerTextField ->
