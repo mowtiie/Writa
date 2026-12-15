@@ -123,6 +123,7 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalBottomTabs
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -162,6 +163,9 @@ import com.mowtiie.writa.navigation.LocalNotebookDrag
 import com.mowtiie.writa.navigation.NotebookAction
 import com.mowtiie.writa.navigation.draggableToNotebook
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.drawer_archive
+import com.mowtiie.writa.shared.generated.resources.drawer_settings
+import com.mowtiie.writa.shared.generated.resources.drawer_trash
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_close
@@ -178,6 +182,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_search
+import com.mowtiie.writa.shared.generated.resources.ic_settings
 import com.mowtiie.writa.shared.generated.resources.ic_share
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.ic_sync
@@ -269,6 +274,10 @@ class NotesNavigation(
     val onOpenNotebook: (String) -> Unit = {},
     /** Asks for something to be done with the notebook with this id: a new notebook in it, renaming, moving, deleting. */
     val onNotebookAction: (id: String, action: NotebookAction) -> Unit = { _, _ -> },
+    /** The bottom tabs' ⋮ menu in Notes: Archive, Trash and Settings. None (null) where the navigation has them. */
+    val onOpenArchive: (() -> Unit)? = null,
+    val onOpenTrash: (() -> Unit)? = null,
+    val onOpenSettings: (() -> Unit)? = null,
 )
 
 /** What the user can do on the list, apart from going elsewhere. */
@@ -576,7 +585,7 @@ private fun DesktopNotesHeader(
     DesktopListHeader(
         title = title ?: stringResource(Res.string.notes_title),
         navigationIcon = {
-            if (hasUp(state)) {
+            if (hasUp(state, LocalBottomTabs.current)) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
                     Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
@@ -636,7 +645,10 @@ private fun viewTitle(state: NoteListUiState): String? =
     state.notebook?.name ?: state.tag?.let { stringResource(Res.string.notes_tag_title, it) }
 
 /** Whether the view leads back (a tag's, or a notebook inside another) rather than opening the drawer. */
-private fun hasUp(state: NoteListUiState): Boolean = state.tag != null || state.notebook?.parentId != null
+private fun hasUp(
+    state: NoteListUiState,
+    tabs: Boolean = false,
+): Boolean = state.tag != null || (state.notebook != null && (tabs || state.notebook.parentId != null))
 
 /** ⋮ in a notebook's bar: what can be done with the notebook itself. */
 @Composable
@@ -846,7 +858,7 @@ private fun NotesTopBar(
         },
         // A tag view is opened from the Tags screen, so it leads back there; all notes is a top-level place.
         navigationIcon = {
-            if (hasUp(state)) {
+            if (hasUp(state, LocalBottomTabs.current)) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = navigation.onBack) {
                     Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
@@ -863,8 +875,43 @@ private fun NotesTopBar(
             }
             SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected)
             state.notebook?.let { NotebookMenuButton(it, navigation) }
+            if (state.tag == null && state.notebook == null) PlacesMenuButton(navigation)
         },
     )
+}
+
+/** ⋮ in Notes under the bottom tabs: the places that are not tabs. Nothing where the navigation lists them. */
+@Composable
+private fun PlacesMenuButton(navigation: NotesNavigation) {
+    val archive = navigation.onOpenArchive
+    val trash = navigation.onOpenTrash
+    val settings = navigation.onOpenSettings
+    if (archive == null || trash == null || settings == null) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        val more = stringResource(Res.string.notebook_more)
+        TooltipIconButton(label = more, onClick = { open = true }) {
+            Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val items =
+                listOf(
+                    Triple(Res.string.drawer_archive, Res.drawable.ic_archive, archive),
+                    Triple(Res.string.drawer_trash, Res.drawable.ic_delete, trash),
+                    Triple(Res.string.drawer_settings, Res.drawable.ic_settings, settings),
+                )
+            for ((label, icon, go) in items) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        go()
+                    },
+                )
+            }
+        }
+    }
 }
 
 /**

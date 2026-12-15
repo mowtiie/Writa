@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -362,9 +363,13 @@ internal fun NotebooksHeading(onNew: () -> Unit) {
 
 /** What the tree shows while there is no notebook: a row that makes the first, and what notebooks are for. */
 @Composable
-internal fun NotebooksEmpty(onNew: () -> Unit) {
+internal fun NotebooksEmpty(
+    onNew: () -> Unit,
+    /** Where the row's content starts: under the tree's chevrons in the sidebar, at the page margin on a screen. */
+    inset: Dp = 40.dp,
+) {
     val new = stringResource(Res.string.notebook_new)
-    Column(Modifier.padding(horizontal = 12.dp)) {
+    Column(Modifier.padding(horizontal = if (inset == 40.dp) 12.dp else 0.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -373,7 +378,7 @@ internal fun NotebooksEmpty(onNew: () -> Unit) {
                     .height(RowHeight)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onNew)
-                    .padding(start = 40.dp, end = 16.dp),
+                    .padding(start = inset, end = 16.dp),
         ) {
             Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(24.dp))
             Text(new, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp))
@@ -382,7 +387,7 @@ internal fun NotebooksEmpty(onNew: () -> Unit) {
             text = stringResource(Res.string.notebook_empty_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 28.dp, end = 16.dp, bottom = 8.dp),
+            modifier = Modifier.padding(start = if (inset == 40.dp) 28.dp else inset, end = 16.dp, bottom = 8.dp),
         )
     }
 }
@@ -468,7 +473,7 @@ internal fun NotebookDrawerRow(
 }
 
 @Composable
-private fun actionLabels(pinned: Boolean): Map<NotebookAction, String> =
+internal fun actionLabels(pinned: Boolean): Map<NotebookAction, String> =
     mapOf(
         NotebookAction.NewInside to stringResource(Res.string.notebook_new_sub),
         NotebookAction.TogglePin to stringResource(if (pinned) Res.string.notebook_unpin else Res.string.notebook_pin),
@@ -477,7 +482,7 @@ private fun actionLabels(pinned: Boolean): Map<NotebookAction, String> =
         NotebookAction.Delete to stringResource(Res.string.notebook_delete),
     )
 
-private fun actionIcon(
+internal fun actionIcon(
     action: NotebookAction,
     pinned: Boolean,
 ): DrawableResource =

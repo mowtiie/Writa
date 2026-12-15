@@ -100,9 +100,11 @@ internal fun AppDrawer(
     syncStatus: SyncStatus? = null,
     onSync: () -> Unit = {},
     notebooks: NotebookNav = NotebookNav(),
+    /** The phone's bottom tabs are the navigation: the drawer has no items and never opens. */
+    inert: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val permanent = wide && selected != null
+    val permanent = wide && selected != null && !inert
     LaunchedEffect(permanent) { if (permanent) drawerState.snapTo(DrawerValue.Closed) }
     val showing = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
     Row(Modifier.fillMaxSize()) {
@@ -114,12 +116,12 @@ internal fun AppDrawer(
         Box(Modifier.weight(1f)) {
             ModalNavigationDrawer(
                 drawerState = drawerState,
-                gesturesEnabled = !permanent && selected != null && showing,
+                gesturesEnabled = !permanent && !inert && selected != null && showing,
                 drawerContent = {
                     // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
                     // would rest on screen. Only its items are left out while the permanent sheet shows them.
                     ModalDrawerSheet(drawerState) {
-                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync, notebooks)
+                        if (!permanent && !inert) DrawerItems(selected, onSelect, syncStatus, onSync, notebooks)
                     }
                 },
             ) {

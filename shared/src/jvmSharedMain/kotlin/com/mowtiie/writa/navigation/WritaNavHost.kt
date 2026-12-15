@@ -26,7 +26,10 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.writa.core.ui.LocalBottomTabs
+import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalListPaneWidth
+import com.mowtiie.writa.core.ui.LocalNavigateUp
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.feature.archive.ArchiveDestination
@@ -37,6 +40,8 @@ import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.editor.LocalNoteOpener
 import com.mowtiie.writa.feature.notebooks.Notebook
 import com.mowtiie.writa.feature.notebooks.NotebookTree
+import com.mowtiie.writa.feature.notebooks.NotebooksNavigation
+import com.mowtiie.writa.feature.notebooks.NotebooksScreen
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -84,6 +89,11 @@ fun WritaNavHost(
     wide: Boolean = isWideWindow(),
     /** The phone's drawer, or the desktop's rail (which follows the window's width itself). */
     style: NavigationStyle = NavigationStyle.Drawer,
+    /**
+     * Bottom tabs (Notes, Notebooks, Tags) instead of the drawer: the phone, in a window narrower than Material's
+     * "medium" (600dp). Wider Android windows keep the drawer for now.
+     */
+    phoneTabs: Boolean = style == NavigationStyle.Drawer && isCompactWindow(),
     editor: @Composable (onClose: () -> Unit) -> Unit = { EditorDestination(onClose = it) },
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
@@ -129,6 +139,14 @@ fun WritaNavHost(
         }
     }
 
+    /** Under the bottom tabs, Archive, Trash and Settings open on top of whatever shows, so Back returns to it. */
+    fun phoneOpen(route: Any): (() -> Unit)? =
+        if (phoneTabs) {
+            { navController.navigate(route) { launchSingleTop = true } }
+        } else {
+            null
+        }
+
     /** The list's ways out; in a tag view, [tag], a new note starts with the tag and Back returns to the Tags screen. */
     fun notesNavigation(
         tag: String? = null,
@@ -140,6 +158,9 @@ fun WritaNavHost(
         onBack = { navController.popBackStack() },
         onOpenNotebook = { navController.navigate(NotebookRoute(it)) },
         onNotebookAction = { id, action -> manage(id, action) },
+        onOpenArchive = phoneOpen(ArchiveRoute),
+        onOpenTrash = phoneOpen(TrashRoute),
+        onOpenSettings = phoneOpen(SettingsRoute),
     )
 
     /**
@@ -212,6 +233,13 @@ fun WritaNavHost(
             target != showing || (target == Place.Notes && inNotebook) -> navController.open(target)
         }
     }
+    val onTab: (PhoneTab) -> Unit = { tab ->
+        when (tab) {
+            PhoneTab.Notes -> navController.popBackStack<NotesRoute>(inclusive = false)
+            PhoneTab.Notebooks -> navController.navigate(NotebooksRoute) { popUpTo<NotesRoute>() }
+            PhoneTab.Tags -> navController.open(Place.Tags)
+        }
+    }
     val selectedNotebook =
         current?.takeIf { it.destination.hasRoute(NotebookRoute::class) }?.toRoute<NotebookRoute>()?.notebook
     val notebookNav =
@@ -234,7 +262,18 @@ fun WritaNavHost(
         nav = notebookState,
         onDone = { managing = null },
         // A notebook deleted from its own view leaves that view: back to Notes.
-        onGone = { id -> if (id == selectedNotebook) navController.popBackStack<NotesRoute>(inclusive = false) },
+        onGone = { id ->
+            if (id == selectedNotebook) {
+                // Under the tabs, one level up: the notebook it was in, or the list of notebooks.
+                if (phoneTabs) {
+                    navController.popBackStack()
+                } else {
+                    navController.popBackStack<NotesRoute>(
+                        inclusive = false,
+                    )
+                }
+            }
+        },
     )
     creatingIn?.let { request ->
         val parentName = request.parentId?.let { id -> notebookState.rows.firstOrNull { it.id == id }?.name }
@@ -265,6 +304,21 @@ fun WritaNavHost(
                 val tag = entry.toRoute<TagRoute>().tag
                 notesScreen(notesNavigation(tag), tag, null, entry)
             }
+            composable<NotebooksRoute> {
+                NotebooksScreen(
+                    nav = notebookState,
+                    navigation =
+                        NotebooksNavigation(
+                            onOpenNotebook = { navController.navigate(NotebookRoute(it)) },
+                            onOpenNotes = { navController.popBackStack<NotesRoute>(inclusive = false) },
+                            onOpenArchive = { navController.navigate(ArchiveRoute) { launchSingleTop = true } },
+                            onOpenTrash = { navController.navigate(TrashRoute) { launchSingleTop = true } },
+                            onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                            onNew = { creatingIn = NewNotebookIn(null) },
+                            onAction = manage,
+                        ),
+                )
+            }
             composable<NotebookRoute> { entry ->
                 val notebook = entry.toRoute<NotebookRoute>().notebook
                 notesScreen(notesNavigation(notebook = notebook), null, notebook, entry)
@@ -279,24 +333,26 @@ fun WritaNavHost(
                 }
             }
             composable<ArchiveRoute> {
-                when (style) {
-                    NavigationStyle.Drawer -> {
-                        archive(
-                            ArchiveNavigation(
-                                onOpenNote = { navController.navigate(EditorRoute(it)) },
-                                onOpenDrawer = openDrawer,
-                            ),
-                        )
-                    }
+                UnderTabs(phoneTabs, navController) {
+                    when (style) {
+                        NavigationStyle.Drawer -> {
+                            archive(
+                                ArchiveNavigation(
+                                    onOpenNote = { navController.navigate(EditorRoute(it)) },
+                                    onOpenDrawer = openDrawer,
+                                ),
+                            )
+                        }
 
-                    NavigationStyle.Rail -> {
-                        ListWithEditor(newNoteTag = null) { openers ->
-                            archive(ArchiveNavigation(onOpenNote = openers.onOpenNote, onOpenDrawer = openDrawer))
+                        NavigationStyle.Rail -> {
+                            ListWithEditor(newNoteTag = null) { openers ->
+                                archive(ArchiveNavigation(onOpenNote = openers.onOpenNote, onOpenDrawer = openDrawer))
+                            }
                         }
                     }
                 }
             }
-            composable<TrashRoute> { trash(openDrawer) }
+            composable<TrashRoute> { UnderTabs(phoneTabs, navController) { trash(openDrawer) } }
             composable<TagsRoute> {
                 tags(
                     TagsNavigation(
@@ -314,14 +370,16 @@ fun WritaNavHost(
             }
             composable<SettingsRoute> { entry ->
                 val setupRequested by entry.savedStateHandle.getStateFlow(OPEN_SETUP, false).collectAsState()
-                settings(
-                    SettingsNavigation(
-                        onOpenDrawer = openDrawer,
-                        onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
-                        setupRequested = setupRequested,
-                        onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
-                    ),
-                )
+                UnderTabs(phoneTabs, navController) {
+                    settings(
+                        SettingsNavigation(
+                            onOpenDrawer = openDrawer,
+                            onSignIn = { navController.navigate(LoginRoute) { launchSingleTop = true } },
+                            setupRequested = setupRequested,
+                            onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
+                        ),
+                    )
+                }
             }
         }
     }
@@ -336,7 +394,20 @@ fun WritaNavHost(
                 syncStatus = sync.status,
                 onSync = sync.onSync,
                 notebooks = notebookNav,
-                content = screens,
+                inert = phoneTabs,
+                content = {
+                    CompositionLocalProvider(
+                        LocalBottomTabs provides phoneTabs,
+                        // Under the tabs there is no drawer for ☰ to open.
+                        LocalDrawerAlwaysShown provides (phoneTabs || wide),
+                    ) {
+                        PhoneShell(
+                            selected = current?.destination?.tab()?.takeIf { phoneTabs },
+                            onSelect = onTab,
+                            content = screens,
+                        )
+                    }
+                },
             )
         }
 
@@ -554,4 +625,28 @@ internal fun canDropOnNotebook(
                 }
             }
         }
+    }
+
+/** Provides ← for a screen reached from the bottom tabs' ⋮ menu or the Notebooks tab: Back to where it was opened. */
+@Composable
+private fun UnderTabs(
+    enabled: Boolean,
+    navController: NavController,
+    content: @Composable () -> Unit,
+) {
+    val up: (() -> Unit)? = if (enabled) ({ navController.popBackStack() }) else null
+    CompositionLocalProvider(LocalNavigateUp provides up, content = content)
+}
+
+@Composable
+private fun isCompactWindow(): Boolean =
+    !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+
+/** The bottom tab this screen belongs to (a notebook's view, and a tag's, with the tab they were opened from). */
+private fun NavDestination.tab(): PhoneTab? =
+    when {
+        hasRoute(NotesRoute::class) -> PhoneTab.Notes
+        hasRoute(NotebooksRoute::class) || hasRoute(NotebookRoute::class) -> PhoneTab.Notebooks
+        hasRoute(TagsRoute::class) || hasRoute(TagRoute::class) -> PhoneTab.Tags
+        else -> null
     }

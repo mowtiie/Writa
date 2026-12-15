@@ -17,7 +17,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_menu
+import com.mowtiie.writa.shared.generated.resources.navigate_up
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -26,6 +28,15 @@ val LocalDrawerState = staticCompositionLocalOf<DrawerState?> { null }
 
 /** True while the drawer stays open beside the screen (a wide window): there is nothing for ☰ to open. */
 val LocalDrawerAlwaysShown = compositionLocalOf { false }
+
+/** True while the phone's bottom tabs are the navigation: the drawer is not used, and a notebook's view leads back. */
+val LocalBottomTabs = compositionLocalOf { false }
+
+/**
+ * Where a screen reached from the bottom tabs' ⋮ menu (Archive, Trash, Settings) leads back to; null on the tabs'
+ * own screens and wherever there is a drawer or a sidebar.
+ */
+val LocalNavigateUp = compositionLocalOf<(() -> Unit)?> { null }
 
 /**
  * ☰, the top bar's way into the navigation drawer. When the drawer it opened closes again without leaving the
@@ -37,7 +48,16 @@ fun DrawerButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (LocalDrawerAlwaysShown.current) return
+    if (LocalDrawerAlwaysShown.current) {
+        // Under the bottom tabs there is no drawer; a screen off the tabs has ← instead.
+        LocalNavigateUp.current?.let { up ->
+            val label = stringResource(Res.string.navigate_up)
+            TooltipIconButton(label = label, onClick = up, modifier = modifier) {
+                Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = label)
+            }
+        }
+        return
+    }
     val drawer = LocalDrawerState.current
     val focus = remember { FocusRequester() }
     var opened by remember { mutableStateOf(false) }
