@@ -598,18 +598,17 @@ class NotesScreenTest {
     }
 
     @Test
-    fun newNoteShowsItsLabelAtTheTopAndShrinksToItsIconScrollingDown() {
+    fun newNoteLeavesWhileScrollingDownAndComesBackScrollingUp() {
         show(stateWith(*(1L..30L).map { note(it) }.toTypedArray()))
         val label = text(Res.string.notes_add_note)
-        val button = rule.onNodeWithContentDescription(label)
-        val wide = button.fetchSemanticsNode().boundsInRoot.width
+        rule.onNodeWithContentDescription(label).assertIsDisplayed()
 
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(25)
         rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isEmpty() }
 
-        // Its icon alone: narrower, and still said by name.
-        rule.waitUntil(5_000) { button.fetchSemanticsNode().boundsInRoot.width < wide * 0.6f }
-        button.assertIsDisplayed()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** Drags a note a short way towards its start, slowly, so it stops open instead of going all the way. */
@@ -749,9 +748,10 @@ class NotesScreenTest {
 
         assertEquals(listOf("toggle:2"), calls)
         rule.onNodeWithText(selected(1)).assertIsDisplayed()
+        // One note: Pin and Share in the bar, the rest in ⋮.
         rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(Res.string.notes_action_archive)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_share)).assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
         rule.onAllNodesWithContentDescription(text(Res.string.notes_add_note)).assertCountEquals(0)
         rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_search)).assertCountEquals(0)
         rule.onNodeWithText("Note 2").assertIsOn()
@@ -788,9 +788,9 @@ class NotesScreenTest {
 
         swipeOpen("Note 2")
 
-        // Only the selection bar's Archive, no revealed button. With nothing dragging, the gesture may count as a
+        // No revealed button (Archive is in the selection bar's ⋮). With nothing dragging, the gesture may count as a
         // tap or a long press on the note (selecting it), but never as one of the swipe's actions.
-        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(1)
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
         assertTrue(calls.toString(), calls.all { it.startsWith("toggle:") })
     }
 
@@ -813,8 +813,10 @@ class NotesScreenTest {
         show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L, 2L)) })
 
         rule.onNodeWithContentDescription(text(Res.string.notes_action_pin)).performClick()
-        rule.onNodeWithContentDescription(text(Res.string.notes_action_archive)).performClick()
-        rule.onNodeWithContentDescription(text(Res.string.notes_action_trash)).performClick()
+        openMore()
+        rule.onNodeWithText(text(Res.string.notes_action_archive)).performClick()
+        openMore()
+        rule.onNodeWithText(text(Res.string.notes_action_trash)).performClick()
 
         assertEquals(listOf("pinSelected", "archiveSelected", "trashSelected"), calls)
         rule.onAllNodesWithText(text(Res.string.notes_trash_confirm_title)).assertCountEquals(0)
@@ -834,8 +836,8 @@ class NotesScreenTest {
     @Test
     fun shareAndCopyAreOnlyOfferedForOneNote() {
         show(stateWith(note(1), note(2)) { it.copy(selected = setOf(1L)) })
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_share)).assertIsDisplayed()
         openMore()
-        rule.onNodeWithText(text(Res.string.notes_action_share)).assertIsDisplayed()
         rule.onNodeWithText(text(Res.string.notes_action_copy)).assertIsDisplayed()
         rule.onNodeWithText(text(Res.string.notes_select_all)).performClick()
         assertEquals(listOf("selectAll"), calls)
@@ -843,8 +845,9 @@ class NotesScreenTest {
         rule.runOnUiThread { state = state.copy(selected = setOf(1L, 2L)) }
         rule.waitForIdle()
 
-        // Both selected and none failed: nothing left for the menu, so there is no ⋮.
-        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
+        // Several: no Share in the bar (Tags instead), and no Copy in ⋮.
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_action_share)).assertCountEquals(0)
+        rule.onNodeWithContentDescription(text(Res.string.notes_action_tags)).assertIsDisplayed()
     }
 
     @Test
@@ -867,8 +870,6 @@ class NotesScreenTest {
     fun retryAndDiscardAreOfferedOnlyWhenEverySelectedNoteFailed() {
         val failed = SyncState.Failed
         show(stateWith(note(1, syncState = failed), note(2)) { it.copy(selected = setOf(1L, 2L)) })
-        // Not all of them failed, and both are selected: nothing for ⋮ to offer.
-        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
 
         rule.runOnUiThread {
             state =

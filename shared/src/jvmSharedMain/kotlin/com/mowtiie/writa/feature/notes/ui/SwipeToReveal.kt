@@ -16,19 +16,22 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -55,7 +58,7 @@ internal class RevealAction(
 
 /**
  * A list item that reveals actions when swiped towards its start, the Material 3 swipe-to-reveal pattern: a partial
- * swipe stops with [actions] as round tonal buttons and [primary] as a filled button at the end; a full swipe runs
+ * swipe stops with [actions] as tonal pills as tall as the item and [primary] as a tertiary pill at the end; a full swipe runs
  * [primary]. Only one item should be open at a time: [onOpened] tells the caller this one opened, and [closeRequested]
  * closes it again.
  *
@@ -88,7 +91,11 @@ internal fun SwipeToReveal(
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.animateTo(RevealValue.Closed) } }
     val toStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
-    val revealWidth = SideGap + (ButtonSize + ButtonGap) * actions.size + PrimaryWidth
+    // The buttons are pills as tall as the item, with a width set by PILL_RATIO.
+    var itemHeight by remember { mutableIntStateOf(0) }
+    val buttonWidth =
+        with(LocalDensity.current) { (itemHeight.toDp() * PILL_RATIO).coerceIn(MinButtonWidth, MaxButtonWidth) }
+    val revealWidth = SideGap + (buttonWidth + ButtonGap) * actions.size + buttonWidth
 
     val currentPrimary by rememberUpdatedState(primary.onClick)
     val currentOnOpened by rememberUpdatedState(onOpened)
@@ -128,7 +135,7 @@ internal fun SwipeToReveal(
 
         if (moved) {
             // A full swipe past the open buttons leaves only the primary one, growing with the finger.
-            val pastOpen = abs(offset) > revealPx + with(density) { PrimaryWidth.toPx() } / 2
+            val pastOpen = abs(offset) > revealPx + with(density) { buttonWidth.toPx() } / 2
             Row(
                 horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
@@ -136,12 +143,26 @@ internal fun SwipeToReveal(
             ) {
                 if (!pastOpen) {
                     for (action in actions) {
-                        FilledTonalIconButton(
-                            onClick = {
-                                action.onClick()
-                                close()
-                            },
-                        ) { Icon(painterResource(action.icon), contentDescription = action.label) }
+                        // A pill as tall as the item, in the tonal secondary colour.
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
+                                Modifier
+                                    .fillMaxHeight()
+                                    .width(buttonWidth)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable(role = Role.Button) {
+                                        action.onClick()
+                                        close()
+                                    },
+                        ) {
+                            Icon(
+                                painterResource(action.icon),
+                                contentDescription = action.label,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
                     }
                 }
                 val primaryWidth = with(density) { (abs(offset) - SideGap.toPx()).coerceAtLeast(0f).toDp() }
@@ -150,15 +171,15 @@ internal fun SwipeToReveal(
                     modifier =
                         Modifier
                             .fillMaxHeight()
-                            .width(if (pastOpen) primaryWidth else PrimaryWidth)
-                            .clip(MaterialTheme.shapes.large)
-                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .width(if (pastOpen) primaryWidth else buttonWidth)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.tertiaryContainer)
                             .clickable(role = Role.Button, onClick = primary.onClick),
                 ) {
                     Icon(
                         painterResource(primary.icon),
                         contentDescription = primary.label,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                 }
             }
@@ -172,6 +193,7 @@ internal fun SwipeToReveal(
             }
         Box(
             placed
+                .onSizeChanged { itemHeight = it.height }
                 .anchoredDraggable(
                     state = state,
                     orientation = Orientation.Horizontal,
@@ -185,10 +207,10 @@ internal fun SwipeToReveal(
 /** The space between the moved item and the first button. */
 private val SideGap = 8.dp
 
-/** A round tonal icon button, with its touch area. */
-private val ButtonSize = 48.dp
+/** A button's width over its height. */
+private const val PILL_RATIO = 0.56f
+
+private val MinButtonWidth = 35.dp
+private val MaxButtonWidth = 88.dp
 
 private val ButtonGap = 4.dp
-
-/** The filled button at the end, for the action a full swipe runs. */
-private val PrimaryWidth = 72.dp

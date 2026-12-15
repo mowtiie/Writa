@@ -89,8 +89,6 @@ import com.mowtiie.writa.shared.generated.resources.editor_tags_create
 import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
 import com.mowtiie.writa.shared.generated.resources.editor_tags_search
 import com.mowtiie.writa.shared.generated.resources.editor_tags_title
-import com.mowtiie.writa.shared.generated.resources.editor_title_edit
-import com.mowtiie.writa.shared.generated.resources.editor_title_new
 import com.mowtiie.writa.shared.generated.resources.editor_unavailable
 import com.mowtiie.writa.shared.generated.resources.editor_undo
 import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
@@ -231,7 +229,6 @@ class EditorScreenTest {
     fun aNewNoteHasNoDeleteOrArchive() {
         show()
 
-        rule.onNodeWithText(text(Res.string.editor_title_new)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).assertIsDisplayed()
         // The menu is there for Pin and Tags, without Archive or Move to trash.
         openMenu()
@@ -245,7 +242,6 @@ class EditorScreenTest {
     fun anExistingNoteCanBeDeletedAndArchivedFromTheMenu() {
         show(existing)
 
-        rule.onNodeWithText(text(Res.string.editor_title_edit)).assertIsDisplayed()
         openMenu()
         menuItem(Res.string.editor_menu_delete).assertIsDisplayed()
         menuItem(Res.string.editor_menu_archive).performClick()
@@ -268,15 +264,6 @@ class EditorScreenTest {
 
         titleField().assert(hasText("Seven", substring = true))
         contentField().assert(hasText("body", substring = true))
-    }
-
-    @Test
-    fun theTitleIsMarkedAsAHeading() {
-        show()
-
-        rule
-            .onNodeWithText(text(Res.string.editor_title_new))
-            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     // ---------------------------- preview ----------------------------
@@ -874,7 +861,7 @@ class EditorScreenTest {
         rule.onNodeWithContentDescription(text(Res.string.navigate_up)).performClick()
 
         assertTrue(calls.contains("pickerClosed"))
-        rule.onNodeWithText(text(Res.string.editor_title_new)).assertIsDisplayed()
+        rule.onNodeWithContentDescription(text(Res.string.editor_menu_save)).assertIsDisplayed()
         // Leaving the tags page doesn't leave the note.
         assertTrue("close" !in calls)
     }

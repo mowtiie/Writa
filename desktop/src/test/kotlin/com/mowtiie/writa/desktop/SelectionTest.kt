@@ -38,26 +38,26 @@ class SelectionTest {
         app {
             withKey(Key.CtrlLeft) { clickNote("Beta") }
 
-            awaitText("1 selected")
+            awaitSelected("1 selected")
             onNodeWithText("Select a note to read or edit it").assertIsDisplayed()
 
             withKey(Key.CtrlLeft) { clickNote("Beta") }
             waitUntil(
                 timeoutMillis = UI_TIMEOUT_MS,
-            ) { onAllNodesWithText("1 selected").fetchSemanticsNodes().isEmpty() }
+            ) { onAllNodesWithContentDescription("1 selected").fetchSemanticsNodes().isEmpty() }
         }
 
     @Test
     fun escClearsTheSelection() =
         app {
             withKey(Key.CtrlLeft) { clickNote("Beta") }
-            awaitText("1 selected")
+            awaitSelected("1 selected")
             onNodeWithContentDescription("Clear selection").requestFocus()
 
             window().performKeyInput { pressKey(Key.Escape) }
 
             waitUntil("the selection ends", UI_TIMEOUT_MS) {
-                onAllNodesWithText("1 selected").fetchSemanticsNodes().isEmpty()
+                onAllNodesWithContentDescription("1 selected").fetchSemanticsNodes().isEmpty()
             }
         }
 
@@ -67,7 +67,7 @@ class SelectionTest {
             withKey(Key.CtrlLeft) { clickNote("Alpha") }
             withKey(Key.ShiftLeft) { clickNote("Gamma") }
 
-            awaitText("3 selected")
+            awaitSelected("3 selected")
             screenshot("selection-range")
         }
 
@@ -78,7 +78,7 @@ class SelectionTest {
             onNodeWithContentDescription("Sort").requestFocus()
 
             window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.A) } }
-            awaitText("3 selected")
+            awaitSelected("3 selected")
             // The selection bar replaced the focused Sort button. In the app the window takes keys when nothing has
             // focus; offscreen there is no window, so focus the bar, as tabbing would.
             onNodeWithContentDescription("Clear selection").requestFocus()
@@ -97,7 +97,7 @@ class SelectionTest {
             window().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.A) } }
             waitForIdle()
 
-            assertEquals(0, onAllNodesWithText("3 selected").fetchSemanticsNodes().size)
+            assertEquals(0, onAllNodesWithContentDescription("3 selected").fetchSemanticsNodes().size)
         }
 
     @Test
@@ -106,7 +106,7 @@ class SelectionTest {
             onNodeWithText("Archive").performClick()
             awaitText("Alpha")
             withKey(Key.CtrlLeft) { clickNote("Alpha") }
-            awaitText("1 selected")
+            awaitSelected("1 selected")
 
             window().performKeyInput { pressKey(Key.Delete) }
 
@@ -130,6 +130,11 @@ class SelectionTest {
         onNodeWithText(title).performMouseInput { click() }
         waitForIdle()
     }
+
+    private fun ComposeUiTest.awaitSelected(description: String) =
+        waitUntil("\"$description\" shows", UI_TIMEOUT_MS) {
+            onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        }
 
     private fun ComposeUiTest.awaitText(text: String) =
         waitUntil("\"$text\" shows", UI_TIMEOUT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }

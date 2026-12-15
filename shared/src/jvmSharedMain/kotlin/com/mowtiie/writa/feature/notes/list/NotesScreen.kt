@@ -1,10 +1,15 @@
 package com.mowtiie.writa.feature.notes.list
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,9 +44,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -154,6 +159,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_offline
 import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_search
+import com.mowtiie.writa.shared.generated.resources.ic_share
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
@@ -360,7 +366,8 @@ fun NotesScreen(
     // The desktop's keyboard and mouse (nothing changes on the phone).
     val desktop = LocalShortcuts.current != null
     val listState = rememberLazyListState()
-    val fabExpanded by remember(listState) {
+    // The new-note button leaves while the list scrolls down, and is back on the way up or at the top.
+    val fabVisible by remember(listState) {
         derivedStateOf { !listState.canScrollBackward || listState.lastScrolledBackward }
     }
     val syncFab = !desktop && state.isSyncing
@@ -427,20 +434,18 @@ fun NotesScreen(
         },
         floatingActionButton = {
             // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
-            if (!state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current)) {
+            AnimatedVisibility(
+                visible = !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) && fabVisible,
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut(),
+            ) {
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // Sync, above New note, while there is an account to sync with (the desktop's is in the rail).
                     if (syncFab) SyncFab(syncing = state.isRefreshing, onClick = actions.onRefresh)
                     val label = stringResource(Res.string.notes_add_note)
-                    ExtendedFloatingActionButton(
-                        text = { Text(label) },
-                        icon = { Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = null) },
-                        // Its icon alone while the list scrolls down, the label back on the way up or at the top.
-                        expanded = fabExpanded,
-                        onClick = navigation.onCreateNote,
-                        // The label is said even while only the icon shows.
-                        modifier = Modifier.semantics { contentDescription = label },
-                    )
+                    FloatingActionButton(onClick = navigation.onCreateNote) {
+                        Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
+                    }
                 }
             }
         },
@@ -703,8 +708,9 @@ private fun NotesTopBar(
 }
 
 /**
- * What the selection bar offers: Pin (Unpin when every selected note is pinned), Archive and Move to trash for all of
- * them; in ⋮, Share and Copy text for one note, Select all, and Retry and Discard when every selected note failed.
+ * What the selection bar offers: Pin (Unpin when every selected note is pinned) and, as buttons, Share for one note
+ * or Tags for several; in ⋮, the rest: Tags for one note, Archive, Move to trash, Copy text for one note, Select all,
+ * and Retry and Discard when every selected note failed.
  * Every action but Select all and Discard (which asks first) ends the selection.
  */
 @Composable
@@ -729,20 +735,20 @@ private fun selectionActions(
                 run = actions.onPinSelected,
             ),
         )
-        val archive = stringResource(Res.string.notes_action_archive)
-        add(NoteAction(archive, Res.drawable.ic_archive, run = actions.onArchiveSelected))
-        val trash = stringResource(Res.string.notes_action_trash)
-        add(NoteAction(trash, Res.drawable.ic_delete, run = actions.onTrashSelected))
-        add(NoteAction(stringResource(Res.string.notes_action_tags), Res.drawable.ic_label, run = onTags))
+        // Beside Pin, a note has Share and notes have Tags; the rest are in the ⋮ menu.
+        if (single != null && onShare != null) {
+            add(
+                NoteAction(stringResource(Res.string.notes_action_share), Res.drawable.ic_share) {
+                    actions.onClearSelection()
+                    onShare(single)
+                },
+            )
+        }
+        val tags = stringResource(Res.string.notes_action_tags)
+        add(NoteAction(tags, Res.drawable.ic_label.takeIf { single == null }, run = onTags))
+        add(NoteAction(stringResource(Res.string.notes_action_archive), run = actions.onArchiveSelected))
+        add(NoteAction(stringResource(Res.string.notes_action_trash), run = actions.onTrashSelected))
         if (single != null) {
-            if (onShare != null) {
-                add(
-                    NoteAction(stringResource(Res.string.notes_action_share)) {
-                        actions.onClearSelection()
-                        onShare(single)
-                    },
-                )
-            }
             add(
                 NoteAction(stringResource(Res.string.notes_action_copy)) {
                     actions.onClearSelection()

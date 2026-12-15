@@ -126,7 +126,6 @@ import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TextFieldMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
-import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LinkQuery
@@ -574,10 +573,8 @@ private fun EditorTopBar(
 ) {
     val editable = state.load == EditorLoad.Ready
     TopAppBar(
-        title = {
-            val title = if (state.isNew) Res.string.editor_title_new else Res.string.editor_title_edit
-            TopBarTitle(stringResource(title))
-        },
+        // No title: the note is the page.
+        title = {},
         navigationIcon = {
             val up = stringResource(Res.string.navigate_up)
             TooltipIconButton(label = up, onClick = onNavigateUp) {
@@ -586,8 +583,12 @@ private fun EditorTopBar(
         },
         actions = {
             if (!editable) return@TopAppBar
-            // Write ⇄ Preview and Save sit in the bar, so the title has room; everything else is in ⋮. The toggle
-            // shows where it goes: a pencil to write while reading, an eye to read while writing.
+            // Save and Write ⇄ Preview sit in the bar; everything else is in ⋮. The toggle shows where it goes: a
+            // pencil to write while reading, an eye to read while writing.
+            val save = stringResource(Res.string.editor_menu_save)
+            TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
+                Icon(painterResource(Res.drawable.ic_save), contentDescription = save)
+            }
             if (onModeSelect != null) {
                 val previewing = state.mode == EditorMode.Preview
                 val label =
@@ -601,10 +602,6 @@ private fun EditorTopBar(
                         contentDescription = label,
                     )
                 }
-            }
-            val save = stringResource(Res.string.editor_menu_save)
-            TooltipIconButton(label = save, onClick = actions.onSave, enabled = !state.isSaving) {
-                Icon(painterResource(Res.drawable.ic_save), contentDescription = save)
             }
             EditorMoreMenu(state, actions, onTrash, onOpenTags)
         },

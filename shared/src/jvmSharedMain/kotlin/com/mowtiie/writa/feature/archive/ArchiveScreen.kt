@@ -17,6 +17,7 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.archive_empty
 import com.mowtiie.writa.shared.generated.resources.archive_title
 import com.mowtiie.writa.shared.generated.resources.archive_unarchive
+import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_unarchive
 import com.mowtiie.writa.shared.generated.resources.notes_action_trash
@@ -64,6 +65,7 @@ fun ArchiveScreen(
 ) {
     NoteCollection(
         title = stringResource(Res.string.archive_title),
+        emptyIcon = Res.drawable.ic_archive,
         emptyText =
             emptyText(state.search.search, state.total, Res.string.archive_empty, filtering = state.tagFilter.isActive),
         search = state.search,
