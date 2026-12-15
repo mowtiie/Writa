@@ -29,6 +29,8 @@ data class Note(
     val updatedAt: String?,
     val deletedAt: String?,
     val syncState: SyncState = SyncState.Synced,
+    /** The notebook the note is filed in; null for none, or when that notebook is gone. */
+    val notebookId: String? = null,
 ) {
     /** Notes created offline get a temporary id until the server assigns one. */
     val isLocalOnly: Boolean get() = id <= NoteIds.FIRST_LOCAL

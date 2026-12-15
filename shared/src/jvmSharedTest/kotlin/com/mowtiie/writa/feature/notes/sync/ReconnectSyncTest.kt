@@ -46,7 +46,7 @@ class ReconnectSyncTest {
         MockResponse().setBody(
             """[{"id":$id,"title":"t","content":null,"tags":[],"pinned":false,"archived":false,""" +
                 """"created_at":"2026-11-01T10:00:00+00:00","updated_at":"2026-11-01T10:00:00+00:00",""" +
-                """"deleted_at":null,"client_id":null}]""",
+                """"deleted_at":null,"client_id":null,"notebook_id":null}]""",
         )
 
     private fun createOffline() = runBlocking { fixture.cache.createLocal("t", null, emptyList(), false) }

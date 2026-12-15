@@ -27,6 +27,7 @@ class NoteCodec(
             deletedAt = note.deletedAt,
             pinned = note.pinned,
             archived = note.archived,
+            notebookId = note.notebookId,
             payload = crypto.encrypt(note.id, payload),
         )
     }
@@ -51,6 +52,7 @@ class NoteCodec(
             updatedAt = entity.updatedAt,
             deletedAt = entity.deletedAt,
             syncState = syncStateOf(entity),
+            notebookId = entity.notebookId,
         )
     }
 

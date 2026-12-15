@@ -78,7 +78,7 @@ class SyncEngineTest {
         deletedAt: String? = null,
     ) = """{"id":$id,"title":"$title","content":"$content","tags":[],"pinned":false,"archived":false,""" +
         """"created_at":"$T0","updated_at":"$updatedAt","deleted_at":${deletedAt?.let { "\"$it\"" } ?: "null"},""" +
-        """"client_id":null}"""
+        """"client_id":null,"notebook_id":null}"""
 
     private fun ok(vararg rows: String) =
         MockResponse().setResponseCode(200).setBody(rows.joinToString(prefix = "[", postfix = "]"))

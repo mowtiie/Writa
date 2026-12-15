@@ -34,6 +34,7 @@ dependencies {
     implementation(libs.jna.platform)
 
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(kotlin("test"))
     testImplementation(compose.desktop.uiTestJUnit4)

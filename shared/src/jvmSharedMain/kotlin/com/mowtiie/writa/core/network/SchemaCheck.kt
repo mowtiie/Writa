@@ -3,7 +3,7 @@ package com.mowtiie.writa.core.network
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 
-/** The user's database lacks part of the v1.0 `schema.sql`; they have to run it again. */
+/** The user's database lacks part of the v1.1 `schema.sql`; they have to run it again. */
 class SchemaOutdatedException(
     val missingColumns: List<String>,
 ) : IOException("Database schema is outdated")
@@ -21,6 +21,7 @@ object SchemaCheck {
             "updated_at",
             "deleted_at",
             "client_id",
+            "notebook_id",
         )
 
     /** Postgres undefined column/table, and PostgREST column/table not found in its schema cache. */

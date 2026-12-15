@@ -28,6 +28,16 @@ class KeyFileNoteCrypto(
         stored: String,
     ): String? = sealer.unseal(entryName(rowId), stored)
 
+    override fun encrypt(
+        rowKey: String,
+        plain: String,
+    ): String = sealer.seal(rowKey, plain)
+
+    override fun decrypt(
+        rowKey: String,
+        stored: String,
+    ): String? = sealer.unseal(rowKey, stored)
+
     private fun entryName(rowId: Long) = "note:$rowId"
 }
 

@@ -93,7 +93,7 @@ class BackupServiceTest {
     private fun row(id: Long) =
         """{"id":$id,"title":"imported $id","content":"c","tags":[],"pinned":false,"archived":false,""" +
             """"created_at":"2026-11-01T10:00:00+00:00","updated_at":"2026-11-01T10:00:00+00:00",""" +
-            """"deleted_at":null,"client_id":null}"""
+            """"deleted_at":null,"client_id":null,"notebook_id":null}"""
 
     private fun seed(
         id: Long,

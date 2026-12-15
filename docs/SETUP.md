@@ -10,7 +10,7 @@ Writa works on its own, with your notes kept on the device. To sync them between
 ## Steps
 
 1. Create a project at [supabase.com](https://supabase.com), or run your own.
-2. In the **SQL Editor**, run [`schema.sql`](../schema.sql). It creates the `notes` table, its Row Level Security policies and the edit-time trigger. The script is safe to run again.
+2. In the **SQL Editor**, run [`schema.sql`](../schema.sql). It creates the `notes`, `notebooks` and `tags` tables, their Row Level Security policies and the edit-time triggers. The script is safe to run again.
 3. Under **Authentication → Sign In / Providers**, enable **Email**. For the easiest setup, turn off **Confirm email**. Otherwise new users must confirm by email first, which needs working email delivery.
 4. Copy your **Project URL** and **publishable key** from the project's **Connect** dialog (or **Settings → API Keys**). Legacy `anon` keys still work but Supabase is phasing them out, so prefer the publishable key (`sb_publishable_...`).
 5. In Writa, go to **Settings → Connect a server**, enter the URL and key, and create an account. Notes you wrote before connecting are added to your account.

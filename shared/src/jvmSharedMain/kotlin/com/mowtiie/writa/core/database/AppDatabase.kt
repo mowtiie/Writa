@@ -11,16 +11,23 @@ import androidx.room.RoomDatabaseConstructor
  * `Migration` and a migration test, and a destructive fallback is never acceptable.
  */
 @Database(
-    entities = [NoteEntity::class, IdAlias::class, CacheMeta::class],
-    version = 1,
+    entities = [NoteEntity::class, IdAlias::class, CacheMeta::class, NotebookEntity::class, TagEntity::class],
+    version = 2,
     exportSchema = true,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
 
+    abstract fun notebookDao(): NotebookDao
+
+    abstract fun tagDao(): TagDao
+
     companion object {
         const val FILE_NAME = "writa.db"
+
+        /** Every migration, for each platform'"'"'s builder to add. */
+        val MIGRATIONS = arrayOf(MIGRATION_1_2)
     }
 }
 

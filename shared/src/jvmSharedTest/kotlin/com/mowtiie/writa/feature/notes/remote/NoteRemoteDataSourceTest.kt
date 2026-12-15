@@ -67,7 +67,7 @@ class NoteRemoteDataSourceTest {
         extra: String = "",
         title: String = "t$id",
     ) = """{"id":$id,"title":"$title","content":"c","tags":[],"pinned":false,"archived":false,""" +
-        """"created_at":"2026-01-01T00:00:00+00:00","updated_at":null,"deleted_at":null,"client_id":null$extra}"""
+        """"created_at":"2026-01-01T00:00:00+00:00","updated_at":null,"deleted_at":null,"client_id":null,"notebook_id":null$extra}"""
 
     private fun rows(vararg ids: Long) = ids.joinToString(prefix = "[", postfix = "]") { row(it) }
 
@@ -149,7 +149,7 @@ class NoteRemoteDataSourceTest {
             val text =
                 """[{"id":$big,"title":"T","content":null,"tags":null,"pinned":null,"archived":null,""" +
                     """"created_at":null,"updated_at":null,"deleted_at":"2026-02-02T00:00:00+00:00",""" +
-                    """"client_id":"abc","future_column":{"a":1}}]"""
+                    """"client_id":"abc","notebook_id":null,"future_column":{"a":1}}]"""
             server.enqueue(ok(text))
 
             val note = dataSource.fetchPage(0).single()
@@ -179,7 +179,10 @@ class NoteRemoteDataSourceTest {
 
             val error = failureOf { dataSource.fetchPage(0) } as SchemaOutdatedException
 
-            assertEquals(listOf("archived", "updated_at", "deleted_at", "client_id"), error.missingColumns)
+            assertEquals(
+                listOf("archived", "updated_at", "deleted_at", "client_id", "notebook_id"),
+                error.missingColumns,
+            )
         }
 
     @Test

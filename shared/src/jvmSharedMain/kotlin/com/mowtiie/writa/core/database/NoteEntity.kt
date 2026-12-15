@@ -31,6 +31,8 @@ data class NoteEntity(
     @ColumnInfo(name = "client_id") val clientId: String? = null,
     /** Goes up on every local change, so the sync engine can tell whether the note changed while uploading. */
     @ColumnInfo(defaultValue = "0") val version: Long = 0,
+    /** The notebook the note is filed in, or null for none. Not a foreign key: an unknown id reads as no notebook. */
+    @ColumnInfo(name = "notebook_id") val notebookId: String? = null,
 ) {
     val isLocalOnly: Boolean get() = id <= NoteIds.FIRST_LOCAL
 
@@ -59,5 +61,8 @@ object DirtyMask {
 
     /** Moved to the trash, or restored from it. */
     const val TRASH = 1 shl 4
-    const val ALL = TEXT or TAGS or PINNED or ARCHIVED or TRASH
+
+    /** Filed in another notebook, or taken out of one. */
+    const val NOTEBOOK = 1 shl 5
+    const val ALL = TEXT or TAGS or PINNED or ARCHIVED or TRASH or NOTEBOOK
 }

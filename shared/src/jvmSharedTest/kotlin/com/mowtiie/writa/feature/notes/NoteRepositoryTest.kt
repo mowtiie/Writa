@@ -72,7 +72,7 @@ class NoteRepositoryTest {
     ) = """{"id":$id,"title":"$title","content":"c$id","tags":$tags,"pinned":$pinned,"archived":$archived,""" +
         """"created_at":"$T0","updated_at":"$updatedAt","deleted_at":${deletedAt?.let {
             "\"$it\""
-        }},"client_id":null}"""
+        }},"client_id":null,"notebook_id":null}"""
 
     private fun list(vararg rows: String) =
         MockResponse().setResponseCode(200).setBody(rows.joinToString(prefix = "[", postfix = "]"))

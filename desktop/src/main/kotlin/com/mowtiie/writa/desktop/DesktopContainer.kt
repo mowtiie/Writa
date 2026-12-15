@@ -85,6 +85,7 @@ class DesktopContainer(
             Room
                 .databaseBuilder<AppDatabase>(name = File(dir, AppDatabase.FILE_NAME).absolutePath)
                 .setDriver(BundledSQLiteDriver())
+                .addMigrations(*AppDatabase.MIGRATIONS)
                 .setQueryCoroutineContext(ioDispatcher)
                 .build()
         }

@@ -18,4 +18,17 @@ class FakeNoteCrypto : NoteCrypto {
         rowId: Long,
         stored: String,
     ): String? = stored.removePrefix("enc:$rowId:").takeIf { stored.startsWith("enc:$rowId:") }
+
+    override fun encrypt(
+        rowKey: String,
+        plain: String,
+    ): String {
+        if (failToEncrypt) throw GeneralSecurityException("no key")
+        return "enc:$rowKey:$plain"
+    }
+
+    override fun decrypt(
+        rowKey: String,
+        stored: String,
+    ): String? = stored.removePrefix("enc:$rowKey:").takeIf { stored.startsWith("enc:$rowKey:") }
 }

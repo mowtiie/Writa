@@ -79,7 +79,10 @@ class AppContainer(
     }
 
     private val database: AppDatabase by lazy {
-        Room.databaseBuilder(context, AppDatabase::class.java, AppDatabase.FILE_NAME).build()
+        Room
+            .databaseBuilder(context, AppDatabase::class.java, AppDatabase.FILE_NAME)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .build()
     }
 
     override val assets: AssetReader by lazy { AndroidAssetReader(context, ioDispatcher) }

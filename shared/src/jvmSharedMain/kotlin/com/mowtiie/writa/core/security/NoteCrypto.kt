@@ -18,4 +18,16 @@ interface NoteCrypto {
         rowId: Long,
         stored: String,
     ): String?
+
+    /** The same for a row with a text id, such as a notebook or a tag; [rowKey] names the table too, as `tag:<id>`. */
+    @Throws(GeneralSecurityException::class)
+    fun encrypt(
+        rowKey: String,
+        plain: String,
+    ): String
+
+    fun decrypt(
+        rowKey: String,
+        stored: String,
+    ): String?
 }
