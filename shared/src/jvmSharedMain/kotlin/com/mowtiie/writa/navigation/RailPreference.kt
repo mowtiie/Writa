@@ -41,6 +41,16 @@ class RailPreferenceViewModel(
             .map { it.listPaneWidth }
             .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
+    /** The sidebar's width in dp, or 0 for the standard one. */
+    val sidebarWidth: StateFlow<Int> =
+        settingsStore.settings
+            .map { it.sidebarWidth }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    fun setSidebarWidth(width: Dp?) {
+        viewModelScope.launch { settingsStore.setSidebarWidth(width?.value?.roundToInt() ?: 0) }
+    }
+
     fun setListPaneWidth(width: Dp?) {
         viewModelScope.launch { settingsStore.setListPaneWidth(width?.value?.roundToInt() ?: 0) }
     }
@@ -51,6 +61,9 @@ class RailPreference(
     val collapsed: Boolean,
     val onCollapsedChange: (Boolean) -> Unit,
     val listPaneWidth: ListPaneWidth,
+    /** The sidebar's width as the user set it, or null for the standard one. */
+    val sidebarWidth: Dp? = null,
+    val onSidebarWidthChange: (Dp?) -> Unit = {},
 )
 
 @Composable
@@ -63,5 +76,12 @@ fun collectRailPreference(
         remember(width, viewModel) {
             ListPaneWidth(width = width.takeIf { it > 0 }?.dp, onChange = viewModel::setListPaneWidth)
         }
-    return RailPreference(collapsed ?: false, viewModel::setCollapsed, listPaneWidth)
+    val sidebar by viewModel.sidebarWidth.collectAsStateWithLifecycle()
+    return RailPreference(
+        collapsed ?: false,
+        viewModel::setCollapsed,
+        listPaneWidth,
+        sidebar.takeIf { it > 0 }?.dp,
+        viewModel::setSidebarWidth,
+    )
 }

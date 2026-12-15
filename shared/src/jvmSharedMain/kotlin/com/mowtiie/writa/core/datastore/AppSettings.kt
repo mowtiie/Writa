@@ -40,6 +40,8 @@ data class AppSettings(
     val railCollapsed: Boolean = false,
     /** The desktop's list pane width beside a note, in dp; 0 for the standard width. */
     val listPaneWidth: Int = 0,
+    /** The desktop's sidebar width beside the screens, in dp; 0 for the standard width. */
+    val sidebarWidth: Int = 0,
     /** The desktop's tray icon: while on, closing the window leaves Writa running there, still syncing. */
     val keepInTray: Boolean = false,
     /** The ids of the notebooks opened in the navigation tree on this device. */

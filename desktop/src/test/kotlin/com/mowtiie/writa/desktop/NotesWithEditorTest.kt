@@ -163,9 +163,9 @@ class NotesWithEditorTest {
         }
 
     @Test
-    fun theIconOnlyRailHasNewNoteToo() =
+    fun theSidebarOfAMediumWindowHasNewNoteToo() =
         app(width = 1000) {
-            onNodeWithContentDescription("New note").performClick()
+            onNodeWithText("New note").performClick()
             awaitDescription("Title")
         }
 

@@ -84,9 +84,6 @@ internal class NotebookDragState {
     private val rows = mutableStateMapOf<String, Rect>()
     private var strip by mutableStateOf<Rect?>(null)
 
-    /** Places that open on a drag held over them, rather than take a drop: the icon-only rail's notebooks item. */
-    private val springs = mutableStateMapOf<String, Rect>()
-
     var canDrop: (DragItem, DropTarget) -> Boolean = { _, _ -> true }
     var onDrop: (DragItem, DropTarget) -> Unit = { _, _ -> }
 
@@ -101,19 +98,8 @@ internal class NotebookDragState {
         rows.remove(id)
     }
 
-    fun registerSpring(
-        id: String,
-        bounds: Rect,
-    ) {
-        springs[id] = bounds
-    }
-
-    fun unregisterSpring(id: String) {
-        springs.remove(id)
-    }
-
-    /** Whether the pointer is over the row or the spring place with this id, whatever can be dropped there. */
-    fun isOver(id: String): Boolean = (rows[id] ?: springs[id])?.contains(pointer) == true
+    /** Whether the pointer is over the row with this id, whatever can be dropped there. */
+    fun isOver(id: String): Boolean = rows[id]?.contains(pointer) == true
 
     fun registerStrip(bounds: Rect?) {
         strip = bounds

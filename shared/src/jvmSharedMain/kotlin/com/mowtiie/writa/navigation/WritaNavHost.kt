@@ -225,7 +225,9 @@ fun WritaNavHost(
             onToggle = notebookState.onToggle,
             onNew = { creatingIn = NewNotebookIn(null) },
             onAction = manage,
-            pinned = notebookState.pinned.toSet(),
+            pinned = notebookState.pinned,
+            recent = notebookState.recent,
+            all = notebookState.all,
         )
     NotebookManagement(
         request = managing,
@@ -345,6 +347,19 @@ fun WritaNavHost(
             OnShortcut(Shortcut.GoToTrash) { onSelect(Place.Trash) }
             OnShortcut(Shortcut.GoToTags) { onSelect(Place.Tags) }
             OnShortcut(Shortcut.GoToSettings) { onSelect(Place.Settings) }
+            // Ctrl+P: a search over the notebooks, to open one.
+            var goingTo by rememberSaveable { mutableStateOf(false) }
+            OnShortcut(Shortcut.GoToNotebook) { goingTo = true }
+            if (goingTo) {
+                GoToNotebookDialog(
+                    nav = notebookState,
+                    onPick = { id ->
+                        notebookState.onVisit(id)
+                        notebookNav.onSelect(id)
+                    },
+                    onDismiss = { goingTo = false },
+                )
+            }
             // Ctrl+N anywhere does what the rail's New note does; the notes list answers it itself while it shows.
             OnShortcut(Shortcut.NewNote) { onNewNote() }
             // The desktop's editor: its own bar, Split, floating formatting, and Save that keeps the note open.
@@ -380,6 +395,8 @@ fun WritaNavHost(
                     onNewNote = onNewNote,
                     collapsed = rail.collapsed,
                     onCollapsedChange = rail.onCollapsedChange,
+                    sidebarWidth = rail.sidebarWidth,
+                    onSidebarWidthChange = rail.onSidebarWidthChange,
                     notebooks = notebookNav,
                     content = screens,
                 )
