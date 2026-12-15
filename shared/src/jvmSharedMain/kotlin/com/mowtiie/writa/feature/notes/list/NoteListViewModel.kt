@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.Notebook
 import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Note
@@ -39,6 +41,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.security.GeneralSecurityException
+
+/** What the list state takes from the tags and notebooks, which change apart from the notes. */
+private data class Shown(
+    val knownTags: List<String>,
+    val notebook: NotebookView?,
+    val notebooks: List<Notebook>,
+)
 
 /** A notebook inside the one shown, listed above its notes. */
 data class FolderRow(
@@ -93,6 +102,8 @@ data class NoteListUiState(
     val isSyncing: Boolean = false,
     /** Every tag in use, for "Tags…". */
     val knownTags: List<String> = emptyList(),
+    /** Every notebook, for the cards' paths and the "Move to notebook" picker. */
+    val notebooks: List<Notebook> = emptyList(),
     /** The notebook this list shows, with the notebooks inside it; null in Notes and in a tag view. */
     val notebook: NotebookView? = null,
     /** The tag filter row (none in a tag view, already about one tag). */
@@ -215,8 +226,9 @@ class NoteListViewModel(
             }.distinctUntilChanged()
         }
 
-    private val shown: Flow<Pair<List<String>, NotebookView?>> =
-        combine(repository.observeKnownTags(), notebookView, ::Pair)
+    private val notebookList: Flow<List<Notebook>> = notebooks?.observeNotebooks() ?: flowOf(emptyList())
+
+    private val shown: Flow<Shown> = combine(repository.observeKnownTags(), notebookView, notebookList, ::Shown)
 
     val state: StateFlow<NoteListUiState> =
         combine(listing, chrome, sync, selection, shown) {
@@ -224,7 +236,7 @@ class NoteListViewModel(
             chrome,
             sync,
             selection,
-            (knownTags, notebook),
+            (knownTags, notebook, allNotebooks),
             ->
             val refresh = sync.refresh
             val pendingChanges = sync.pendingChanges
@@ -256,6 +268,7 @@ class NoteListViewModel(
                 tagFilter = listing.tagFilter ?: TagFilterState(),
                 knownTags = knownTags,
                 notebook = notebook,
+                notebooks = allNotebooks,
             )
         }.stateIn(
             viewModelScope,
@@ -324,6 +337,32 @@ class NoteListViewModel(
     ) {
         viewModelScope.launch { repository.setTag(ids, tag, add) }
     }
+
+    /** Files the notes [ids] in a notebook, or in none (null). */
+    fun moveToNotebook(
+        ids: Collection<Long>,
+        notebookId: String?,
+    ) {
+        viewModelScope.launch {
+            try {
+                repository.moveToNotebook(ids, notebookId)
+            } catch (_: IOException) {
+                message.value = NoteListMessage.ActionFailed
+            } catch (_: GeneralSecurityException) {
+                message.value = NoteListMessage.ActionFailed
+            }
+        }
+    }
+
+    /** Makes a notebook at the top level, for the picker's "New notebook…". */
+    suspend fun createNotebook(name: String): NewNotebook =
+        try {
+            notebooks?.create(name, null) ?: NewNotebook.Invalid
+        } catch (_: IOException) {
+            NewNotebook.Invalid
+        } catch (_: GeneralSecurityException) {
+            NewNotebook.Invalid
+        }
 
     fun onSortSelected(sort: Sort) {
         viewModelScope.launch { settingsStore.setSort(sort) }

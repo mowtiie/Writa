@@ -118,52 +118,56 @@ fun WritaNavHost(
     var creatingIn by rememberSaveable(stateSaver = NewNotebookIn.Saver) { mutableStateOf<NewNotebookIn?>(null) }
 
     /** The list's ways out; in a tag view, [tag], a new note starts with the tag and Back returns to the Tags screen. */
-    fun notesNavigation(tag: String? = null) =
-        NotesNavigation(
-            onOpenNote = { navController.navigate(EditorRoute(it)) },
-            onCreateNote = { navController.navigate(EditorRoute(tag = tag)) },
-            onOpenDrawer = openDrawer,
-            onBack = { navController.popBackStack() },
-            onOpenNotebook = { navController.navigate(NotebookRoute(it)) },
-            onNewNotebookInside = { creatingIn = NewNotebookIn(it) },
-        )
+    fun notesNavigation(
+        tag: String? = null,
+        notebook: String? = null,
+    ) = NotesNavigation(
+        onOpenNote = { navController.navigate(EditorRoute(it)) },
+        onCreateNote = { navController.navigate(EditorRoute(tag = tag, notebook = notebook)) },
+        onOpenDrawer = openDrawer,
+        onBack = { navController.popBackStack() },
+        onOpenNotebook = { navController.navigate(NotebookRoute(it)) },
+        onNewNotebookInside = { creatingIn = NewNotebookIn(it) },
+    )
 
     /**
      * The notes list: on its own (the phone), or with the editor in a pane beside it (the desktop's rail), where the
      * rail's New note asks it, through [entry], for a new note.
      */
-    val notesScreen: @Composable (NotesNavigation, String?, NavBackStackEntry) -> Unit = { navigation, tag, entry ->
-        when (style) {
-            NavigationStyle.Drawer -> {
-                notes(navigation)
-            }
+    val notesScreen: @Composable (NotesNavigation, String?, String?, NavBackStackEntry) -> Unit =
+        { navigation, tag, notebook, entry ->
+            when (style) {
+                NavigationStyle.Drawer -> {
+                    notes(navigation)
+                }
 
-            NavigationStyle.Rail -> {
-                val newNoteRequested by entry.savedStateHandle.getStateFlow(NEW_NOTE, false).collectAsState()
-                val showTag by entry.savedStateHandle.getStateFlow<String?>(SHOW_TAG, null).collectAsState()
-                val openNote by entry.savedStateHandle.getStateFlow<Long?>(OPEN_NOTE, null).collectAsState()
-                NotesWithEditor(
-                    navigation =
-                        NotesNavigation(
-                            onOpenNote = navigation.onOpenNote,
-                            onCreateNote = navigation.onCreateNote,
-                            onOpenDrawer = navigation.onOpenDrawer,
-                            onBack = navigation.onBack,
-                            showTag = showTag,
-                            onShowTagHandled = { entry.savedStateHandle[SHOW_TAG] = null },
-                            onOpenNotebook = navigation.onOpenNotebook,
-                            onNewNotebookInside = navigation.onNewNotebookInside,
-                        ),
-                    tag = tag,
-                    notes = notes,
-                    newNoteRequested = newNoteRequested,
-                    onNewNoteHandled = { entry.savedStateHandle[NEW_NOTE] = false },
-                    openNoteRequested = openNote,
-                    onOpenNoteHandled = { entry.savedStateHandle[OPEN_NOTE] = null },
-                )
+                NavigationStyle.Rail -> {
+                    val newNoteRequested by entry.savedStateHandle.getStateFlow(NEW_NOTE, false).collectAsState()
+                    val showTag by entry.savedStateHandle.getStateFlow<String?>(SHOW_TAG, null).collectAsState()
+                    val openNote by entry.savedStateHandle.getStateFlow<Long?>(OPEN_NOTE, null).collectAsState()
+                    NotesWithEditor(
+                        navigation =
+                            NotesNavigation(
+                                onOpenNote = navigation.onOpenNote,
+                                onCreateNote = navigation.onCreateNote,
+                                onOpenDrawer = navigation.onOpenDrawer,
+                                onBack = navigation.onBack,
+                                showTag = showTag,
+                                onShowTagHandled = { entry.savedStateHandle[SHOW_TAG] = null },
+                                onOpenNotebook = navigation.onOpenNotebook,
+                                onNewNotebookInside = navigation.onNewNotebookInside,
+                            ),
+                        tag = tag,
+                        notebook = notebook,
+                        notes = notes,
+                        newNoteRequested = newNoteRequested,
+                        onNewNoteHandled = { entry.savedStateHandle[NEW_NOTE] = false },
+                        openNoteRequested = openNote,
+                        onOpenNoteHandled = { entry.savedStateHandle[OPEN_NOTE] = null },
+                    )
+                }
             }
         }
-    }
 
     /**
      * The rail's New note: in the notes list or a tag view, a note there (with the tag); anywhere else, in Notes, the
@@ -234,13 +238,14 @@ fun WritaNavHost(
                     ) { LoginDialogContent(onBack = { navController.popBackStack() }) }
                 }
             }
-            composable<NotesRoute> { entry -> notesScreen(notesNavigation(), null, entry) }
+            composable<NotesRoute> { entry -> notesScreen(notesNavigation(), null, null, entry) }
             composable<TagRoute> { entry ->
                 val tag = entry.toRoute<TagRoute>().tag
-                notesScreen(notesNavigation(tag), tag, entry)
+                notesScreen(notesNavigation(tag), tag, null, entry)
             }
             composable<NotebookRoute> { entry ->
-                notesScreen(notesNavigation(), null, entry)
+                val notebook = entry.toRoute<NotebookRoute>().notebook
+                notesScreen(notesNavigation(notebook = notebook), null, notebook, entry)
             }
             composable<EditorRoute> {
                 // A linked note opens over this one; Back comes back here.

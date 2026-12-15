@@ -152,6 +152,9 @@ import com.mowtiie.writa.core.ui.plainTextClipEntry
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
+import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_backlinks
@@ -206,6 +209,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
+import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_format_bold
 import com.mowtiie.writa.shared.generated.resources.ic_format_checklist
 import com.mowtiie.writa.shared.generated.resources.ic_format_code
@@ -235,6 +239,10 @@ import com.mowtiie.writa.shared.generated.resources.ic_table
 import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.ic_visibility
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notebook_choose
+import com.mowtiie.writa.shared.generated.resources.notebook_none
+import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
+import com.mowtiie.writa.shared.generated.resources.notebook_pick_title
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message
@@ -283,7 +291,14 @@ class EditorActions(
     /** Opens another note (one a link led to): over this one on the phone, in its place on the desktop. */
     val onOpenNote: (Long, String?) -> Unit = { _, _ -> },
     val onJumped: () -> Unit = {},
+    /** Files the note in a notebook, or in none (null). */
+    val onNotebookPicked: (String?) -> Unit = {},
+    /** Makes a notebook at the top level, from the picker. */
+    val onCreateNotebook: suspend (String) -> NewNotebook = { NewNotebook.Invalid },
 )
+
+/** Opens the notebook picker for the note in the editor; the line above the title calls it. */
+internal val LocalOpenNotebook = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** How the editor opens another note a link leads to; provided by whatever hosts the editor. */
 val LocalNoteOpener = staticCompositionLocalOf<(Long, String?) -> Unit> { { _, _ -> } }
@@ -294,7 +309,12 @@ fun EditorDestination(
     viewModel: EditorViewModel =
         LocalDesktopEditor.current.let { desktop ->
             appViewModel { app ->
-                EditorViewModel(createSavedStateHandle(), app.noteRepository, keepOpenOnSave = desktop)
+                EditorViewModel(
+                    createSavedStateHandle(),
+                    app.noteRepository,
+                    keepOpenOnSave = desktop,
+                    notebookRepository = app.notebookRepository,
+                )
             }
         },
     closeRequests: Int = 0,
@@ -309,6 +329,8 @@ fun EditorDestination(
                 onContentChange = viewModel::onContentChange,
                 onContentSelectionChange = viewModel::onContentSelectionChange,
                 onModeChange = viewModel::onModeChange,
+                onNotebookPicked = viewModel::onNotebookPicked,
+                onCreateNotebook = viewModel::createNotebook,
                 onPinToggle = viewModel::onPinToggle,
                 onTagInputChange = viewModel::onTagInputChange,
                 onTagCommit = viewModel::onTagCommit,
@@ -366,6 +388,7 @@ fun EditorScreen(
     var showDiscard by rememberSaveable { mutableStateOf(false) }
     var showTrash by rememberSaveable { mutableStateOf(false) }
     var tagsOpen by rememberSaveable { mutableStateOf(false) }
+    var notebookOpen by rememberSaveable { mutableStateOf(false) }
     val requestClose = { if (state.hasUnsavedChanges) showDiscard = true else actions.onClose() }
     BackHandler(enabled = !tagsOpen, onBack = requestClose)
     val currentRequestClose by rememberUpdatedState(requestClose)
@@ -421,11 +444,22 @@ fun EditorScreen(
             LocalTableEdit provides editTable,
             LocalTableInsert provides insertTable,
             LocalTableCopy provides copyTableAt,
+            LocalOpenNotebook provides { notebookOpen = true },
         ) {
             EditorScaffold(state, actions, content, snackbarHost, requestClose, { showTrash = true }, openTags)
         }
     }
 
+    if (notebookOpen && ready) {
+        NotebookPickerDialog(
+            title = stringResource(Res.string.notebook_pick_title),
+            notebooks = state.notebooks,
+            selectedId = state.draft.notebookId,
+            onPick = actions.onNotebookPicked,
+            onDismiss = { notebookOpen = false },
+            onCreate = actions.onCreateNotebook,
+        )
+    }
     if (pickingTable && content != null) {
         TableSizeDialog(
             onPick = { columns, rows ->
@@ -772,6 +806,7 @@ internal fun WritePage(
             ) {
                 val emptyTitle = stringResource(Res.string.editor_error_empty_title)
                 val titleError = if (state.titleMissing) emptyTitle else null
+                NotebookLine(state, Modifier.padding(bottom = 4.dp))
                 TitleField(
                     title = state.draft.title,
                     onTitleChange = actions.onTitleChange,
@@ -812,6 +847,7 @@ internal fun WritePage(
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
+            NotebookLine(state)
             TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
             if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
             // The one line on the page: it parts the note's title and tags from its text.
@@ -1209,6 +1245,45 @@ private fun Placeholder(
     )
 }
 
+/**
+ * Where the note is filed, as a quiet line above the title: the folder icon and the notebook's path (`Work › Projects`),
+ * or "No notebook". A tap opens the picker. Not shown until there is a notebook to choose, or the note is in one.
+ */
+@Composable
+private fun NotebookLine(
+    state: EditorUiState,
+    modifier: Modifier = Modifier,
+) {
+    val filed = NotebookTree.path(state.notebooks, state.draft.notebookId).map { it.name }
+    if (state.notebooks.isEmpty() && filed.isEmpty()) return
+    val separator = stringResource(Res.string.notebook_path_separator)
+    val text = if (filed.isEmpty()) stringResource(Res.string.notebook_none) else filed.joinToString(separator)
+    val open = LocalOpenNotebook.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // A 48dp touch target, which also spaces the line from the title.
+        modifier =
+            modifier
+                .minimumInteractiveComponentSize()
+                .clickable(onClickLabel = stringResource(Res.string.notebook_choose), onClick = open),
+    ) {
+        Icon(
+            painterResource(Res.drawable.ic_folder),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** The note's tags as a quiet line under the title, as Preview shows them. A tap opens the tags page. */
 @Composable
 private fun TagLine(
@@ -1493,6 +1568,27 @@ internal fun NotePreview(
         jumpTo = state.jumpTo,
         onJumped = onJumped,
     ) {
+        val filedIn = NotebookTree.path(state.notebooks, draft.notebookId).map { it.name }
+        if (filedIn.isNotEmpty()) {
+            item(contentType = "notebook") {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        painterResource(Res.drawable.ic_folder),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = filedIn.joinToString(stringResource(Res.string.notebook_path_separator)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         if (draft.title.isNotBlank()) {
             item(contentType = "title") {
                 Text(

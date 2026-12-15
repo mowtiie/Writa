@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.ui.markdown.NoteLinks
+import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.Tags
@@ -22,6 +24,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.security.GeneralSecurityException
 import java.time.Clock
 import java.util.Locale
 
@@ -40,6 +44,7 @@ class EditorViewModel(
     private val keepOpenOnSave: Boolean = false,
     /** For the title a note without one gets: the date and time it is saved, in the device's time zone. */
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val notebookRepository: NotebookRepository? = null,
 ) : ViewModel() {
     private var noteId = savedState.get<Long>(EditorRoute.NOTE_ID_KEY) ?: EditorRoute.NEW_NOTE
     private val hasDraft = savedState.get<Boolean>(KEY_EDITED) == true
@@ -59,6 +64,7 @@ class EditorViewModel(
                         },
                     ),
                 ),
+            notebookId = savedState.get<String>(EditorRoute.NOTEBOOK_KEY).takeIf { noteId == EditorRoute.NEW_NOTE },
         )
 
     private val _state =
@@ -88,6 +94,11 @@ class EditorViewModel(
         if (!_state.value.isNew) viewModelScope.launch { load() }
         viewModelScope.launch {
             repository.observeKnownTags().collect { tags -> _state.update { it.copy(knownTags = tags) } }
+        }
+        notebookRepository?.let { notebooks ->
+            viewModelScope.launch {
+                notebooks.observeNotebooks().collect { all -> _state.update { it.copy(notebooks = all) } }
+            }
         }
         // What a `[[` link can point at (notes in Notes and the Archive, but not this one), and which of them link
         // here, by the title as saved: the links follow it once it is.
@@ -223,6 +234,19 @@ class EditorViewModel(
             )
         }
 
+    /** Files the note in [notebookId], or in none when null. */
+    fun onNotebookPicked(notebookId: String?) = edit { it.copy(draft = it.draft.copy(notebookId = notebookId)) }
+
+    /** Makes a notebook at the top level, for the picker's "New notebook…". */
+    suspend fun createNotebook(name: String): NewNotebook =
+        try {
+            notebookRepository?.create(name, null) ?: NewNotebook.Invalid
+        } catch (_: IOException) {
+            NewNotebook.Invalid
+        } catch (_: GeneralSecurityException) {
+            NewNotebook.Invalid
+        }
+
     /** The picker is closed: what was typed in its search is a search, not a tag, so it is dropped. */
     fun onTagPickerClosed() = edit { it.copy(tagInput = "", pickerTags = emptyList()) }
 
@@ -316,7 +340,13 @@ class EditorViewModel(
 
     private suspend fun create(draft: NoteDraft): Boolean {
         val created =
-            repository.create(draft.title.trim(), draft.content.trim().ifEmpty { null }, draft.tags, draft.pinned)
+            repository.create(
+                draft.title.trim(),
+                draft.content.trim().ifEmpty { null },
+                draft.tags,
+                draft.pinned,
+                draft.notebookId,
+            )
         // Later saves of a note kept open update the note just made.
         noteId = created.id
         lastSaved = created
@@ -335,6 +365,7 @@ class EditorViewModel(
                 content = draft.content.trim().ifEmpty { null },
                 tags = draft.tags,
                 pinned = draft.pinned,
+                notebookId = draft.notebookId,
                 archived = archived,
             )
         lastSaved = repository.save(edited)
@@ -368,6 +399,7 @@ class EditorViewModel(
         savedState[KEY_CONTENT] = state.draft.content
         savedState[KEY_TAGS] = ArrayList(state.draft.tags)
         savedState[KEY_PINNED] = state.draft.pinned
+        savedState[KEY_NOTEBOOK] = state.draft.notebookId
         savedState[KEY_TAG_INPUT] = state.tagInput
         savedState[KEY_PICKER_TAGS] = ArrayList(state.pickerTags)
         savedState[KEY_ARCHIVED] = state.archived
@@ -379,6 +411,7 @@ class EditorViewModel(
             content = savedState[KEY_CONTENT] ?: "",
             tags = savedState.get<ArrayList<String>>(KEY_TAGS).orEmpty(),
             pinned = savedState[KEY_PINNED] ?: false,
+            notebookId = savedState[KEY_NOTEBOOK],
         )
 
     /** The note as the last save stored it, for when it was edited. */
@@ -387,7 +420,7 @@ class EditorViewModel(
     /** When the note was last edited; a note not uploaded yet has only its creation time. */
     private fun Note.editedAt(): String? = updatedAt ?: createdAt
 
-    private fun Note.toDraft() = NoteDraft(title, content.orEmpty(), tags, pinned)
+    private fun Note.toDraft() = NoteDraft(title, content.orEmpty(), tags, pinned, notebookId)
 
     private companion object {
         const val KEY_EDITED = "edited"
@@ -395,6 +428,7 @@ class EditorViewModel(
         const val KEY_CONTENT = "content"
         const val KEY_TAGS = "tags"
         const val KEY_PINNED = "pinned"
+        const val KEY_NOTEBOOK = "notebook_id"
         const val KEY_TAG_INPUT = "tag_input"
         const val KEY_PICKER_TAGS = "picker_tags"
         const val KEY_ARCHIVED = "archived"

@@ -27,6 +27,8 @@ data class EditorRoute(
     val tag: String? = null,
     /** A heading to show, when a link to the note named one. */
     val heading: String? = null,
+    /** For a new note, the notebook it is filed in: the notebook view it was made from. Ignored for an existing note. */
+    val notebook: String? = null,
 ) {
     companion object {
         /** The editor's "no note yet": a new note. Real ids are never -1. */
@@ -40,6 +42,9 @@ data class EditorRoute(
 
         /** The name the heading has in the saved state. */
         val HEADING_KEY: String = serializer().descriptor.getElementName(2)
+
+        /** The name the starting notebook has in the saved state. */
+        val NOTEBOOK_KEY: String = serializer().descriptor.getElementName(3)
     }
 }
 

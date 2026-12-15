@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -180,6 +181,26 @@ class NoteListViewModelTest {
             assertEquals(
                 listOf(FolderRow(projects, "Projects", noteCount = 1, folderCount = 0)),
                 state.notebook?.folders,
+            )
+        }
+
+    @Test
+    fun movingNotesToANotebookFilesThemAndTheListKnowsTheNotebooks() =
+        runTest {
+            val work = (notebookRepository().create("Work", null) as NewNotebook.Created).id
+            seed(note(1))
+            seed(note(2))
+            val viewModel = viewModel()
+            viewModel.loaded()
+
+            viewModel.moveToNotebook(listOf(1L, 2L), work)
+            advanceUntilIdle()
+
+            assertEquals(listOf(work, work), viewModel.loaded().items.map { it.note.notebookId })
+            assertEquals(
+                listOf("Work"),
+                viewModel.state.value.notebooks
+                    .map { it.name },
             )
         }
 

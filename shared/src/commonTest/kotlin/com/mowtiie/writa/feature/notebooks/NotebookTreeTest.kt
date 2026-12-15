@@ -89,4 +89,22 @@ class NotebookTreeTest {
         assertEquals(NotebookTree.MAX_NAME_LENGTH, NotebookTree.clean("x".repeat(100)).length)
         assertEquals("", NotebookTree.clean(null))
     }
+
+    @Test
+    fun aPathReadsAsOneLine() {
+        assertEquals("work › projects › writa", NotebookTree.pathText(all, "writa"))
+        assertEquals("work", NotebookTree.pathText(all, "work", separator = "/"))
+        assertEquals(null, NotebookTree.pathText(all, null))
+        assertEquals(null, NotebookTree.pathText(all, "gone"))
+    }
+
+    @Test
+    fun aLongPathIsCutFromTheStartAtAName() {
+        val names = listOf("Work", "Projects", "Writa", "Notebooks")
+        assertEquals("Work", NotebookTree.shortened(listOf("Work")))
+        assertEquals("Work › Projects", NotebookTree.shortened(listOf("Work", "Projects")))
+        assertEquals("…/Writa/Notebooks", NotebookTree.shortened(names, separator = "/", maxLength = 18))
+        // A last name that alone is too long is still shown whole, never in part.
+        assertEquals("…/Notebooks", NotebookTree.shortened(names, separator = "/", maxLength = 3))
+    }
 }

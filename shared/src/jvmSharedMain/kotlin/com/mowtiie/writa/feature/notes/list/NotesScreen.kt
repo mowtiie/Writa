@@ -132,6 +132,9 @@ import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.feature.notebooks.NewNotebook
+import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.Sort
@@ -172,8 +175,11 @@ import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notebook_folders
 import com.mowtiie.writa.shared.generated.resources.notebook_more
+import com.mowtiie.writa.shared.generated.resources.notebook_move
+import com.mowtiie.writa.shared.generated.resources.notebook_move_title
 import com.mowtiie.writa.shared.generated.resources.notebook_new_sub
 import com.mowtiie.writa.shared.generated.resources.notebook_notes
+import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
 import com.mowtiie.writa.shared.generated.resources.notes_action_archive
 import com.mowtiie.writa.shared.generated.resources.notes_action_copy
 import com.mowtiie.writa.shared.generated.resources.notes_action_discard
@@ -279,6 +285,10 @@ class NotesActions(
     val tagFilter: TagFilterActions = TagFilterActions(),
     /** "Tags…": puts a tag on notes (by id) or takes it off them. */
     val onSetTag: (ids: Collection<Long>, tag: String, add: Boolean) -> Unit = { _, _, _ -> },
+    /** "Move to notebook…": files notes (by id) in a notebook, or in none (null). */
+    val onMoveToNotebook: (ids: Collection<Long>, notebookId: String?) -> Unit = { _, _ -> },
+    /** Makes a notebook at the top level, from the picker's "New notebook…". */
+    val onCreateNotebook: suspend (name: String) -> NewNotebook = { NewNotebook.Invalid },
 )
 
 @Composable
@@ -330,6 +340,8 @@ fun NotesDestination(
                 onDiscardSelected = viewModel::discardSelected,
                 tagFilter = viewModel.tagFilterActions,
                 onSetTag = viewModel::setTag,
+                onMoveToNotebook = viewModel::moveToNotebook,
+                onCreateNotebook = viewModel::createNotebook,
             )
         }
     if (state.schemaOutdated) {
@@ -373,6 +385,16 @@ fun NotesScreen(
             actions.onClearSelection()
         }
     }
+    // The notes (by id) "Move to notebook…" was asked for; null while its picker is closed.
+    var moving by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    val openMove: (Long?) -> Unit = { id ->
+        if (id != null) {
+            moving = listOf(id)
+        } else {
+            moving = state.selectedNotes.map { it.id }
+            actions.onClearSelection()
+        }
+    }
     val noteText = rememberNoteTextActions()
     val scope = rememberCoroutineScope()
     val copied = stringResource(Res.string.notes_copied)
@@ -406,6 +428,7 @@ fun NotesScreen(
                                         openTagging(state.selectedNotes.map { it.id })
                                         actions.onClearSelection()
                                     },
+                                    onMove = { openMove(null) },
                                 ),
                             onAction = { it.run() },
                             onClose = actions.onClearSelection,
@@ -469,7 +492,7 @@ fun NotesScreen(
     ) { padding ->
         // Syncing is the sync button's (pulling the list down no longer syncs).
         Box(Modifier.fillMaxSize().padding(padding)) {
-            CompositionLocalProvider(LocalOpenTags provides openTags) {
+            CompositionLocalProvider(LocalOpenTags provides openTags, LocalOpenMove provides openMove) {
                 NoteList(state, actions, navigation, listState, bottomSpace = if (syncFab) 144.dp else 88.dp)
             }
             if (desktop && state.isSelecting) SelectionHint()
@@ -483,6 +506,23 @@ fun NotesScreen(
             tagging = null
         } else {
             TagNotesDialog(notes, NoteTagging(state.knownTags, actions.onSetTag), onDismiss = { tagging = null })
+        }
+    }
+    // "Move to notebook…" for the notes it was asked for (by id), as long as they are listed.
+    moving?.let { ids ->
+        val notes = state.items.map { it.note }.filter { it.id in ids }
+        if (notes.isEmpty()) {
+            moving = null
+        } else {
+            NotebookPickerDialog(
+                title = stringResource(Res.string.notebook_move_title),
+                notebooks = state.notebooks,
+                // Where they all are, when they are in the same place.
+                selectedId = notes.map { it.notebookId }.distinct().singleOrNull(),
+                onPick = { notebookId -> actions.onMoveToNotebook(ids, notebookId) },
+                onDismiss = { moving = null },
+                onCreate = actions.onCreateNotebook,
+            )
         }
     }
     if (confirmDiscard && state.isSelecting) {
@@ -504,6 +544,9 @@ fun NotesScreen(
 
 /** Opens "Tags…" for a note (its id), or for the selection (null). */
 internal val LocalOpenTags = staticCompositionLocalOf<(Long?) -> Unit> { {} }
+
+/** Opens "Move to notebook…" for a note (its id), or for the selection (null). */
+internal val LocalOpenMove = staticCompositionLocalOf<(Long?) -> Unit> { {} }
 
 /** The desktop's header over the notes list, or a tag view's (with ← back to the Tags screen). */
 @Composable
@@ -763,6 +806,7 @@ private fun selectionActions(
     onCopy: (Note) -> Unit,
     onDiscard: () -> Unit,
     onTags: () -> Unit,
+    onMove: () -> Unit,
 ): List<NoteAction> {
     val notes = state.selectedNotes
     val single = notes.singleOrNull()
@@ -788,6 +832,7 @@ private fun selectionActions(
         }
         val tags = stringResource(Res.string.notes_action_tags)
         add(NoteAction(tags, Res.drawable.ic_label.takeIf { single == null }, run = onTags))
+        add(NoteAction(stringResource(Res.string.notebook_move), run = onMove))
         add(NoteAction(stringResource(Res.string.notes_action_archive), run = actions.onArchiveSelected))
         add(NoteAction(stringResource(Res.string.notes_action_trash), run = actions.onTrashSelected))
         if (single != null) {
@@ -1001,6 +1046,22 @@ private fun NoteList(
 
     // Pinned notes come first in the listing; with any pinned, the list splits there into two headed groups. With none,
     // it stays one group without headers.
+    // Each notebook's path as a card shows it; none in a notebook's own view, where every note is in it.
+    val separator = stringResource(Res.string.notebook_path_separator)
+    val paths =
+        remember(state.notebooks, state.notebook == null, separator) {
+            if (state.notebook != null) {
+                emptyMap()
+            } else {
+                state.notebooks.associate { notebook ->
+                    notebook.id to
+                        NotebookTree.shortened(
+                            NotebookTree.path(state.notebooks, notebook.id).map { it.name },
+                            separator,
+                        )
+                }
+            }
+        }
     val pinned = remember(state.items) { state.items.filter { it.note.pinned } }
     val unpinned = remember(state.items) { state.items.filterNot { it.note.pinned } }
 
@@ -1041,6 +1102,7 @@ private fun NoteList(
                     selectionSize = state.selected.size,
                     closeRequested = state.isSelecting || openNote != item.note.id,
                     onOpened = { openNote = item.note.id },
+                    notebook = paths[item.note.notebookId],
                 )
             }
         }
@@ -1190,6 +1252,7 @@ private fun SwipeableNote(
     selectionSize: Int,
     closeRequested: Boolean,
     onOpened: () -> Unit,
+    notebook: String? = null,
 ) {
     val note = item.note
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -1206,6 +1269,8 @@ private fun SwipeableNote(
     val tagsLabel = stringResource(Res.string.notes_action_tags)
     // "Tags…" for this note, or (null) for the selection.
     val openTags = LocalOpenTags.current
+    val moveLabel = stringResource(Res.string.notebook_move)
+    val openMove = LocalOpenMove.current
     val pinIcon = if (note.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline
     val pinItem = RightClickItem(pin, pinIcon) { actions.onSetPinned(note.id, !note.pinned) }
     val archiveItem = RightClickItem(archive, Res.drawable.ic_archive) { actions.onArchive(note.id) }
@@ -1226,6 +1291,7 @@ private fun SwipeableNote(
                     Res.drawable.ic_archive,
                 ) { actions.onArchiveSelected() },
                 RightClickItem(tagsLabel, Res.drawable.ic_label) { openTags(null) },
+                RightClickItem(moveLabel, Res.drawable.ic_folder) { openMove(null) },
                 RightClickItem(
                     stringResource(Res.string.notes_menu_copy_one_only),
                     Res.drawable.ic_copy,
@@ -1251,6 +1317,7 @@ private fun SwipeableNote(
                 add(pinItem)
                 add(archiveItem)
                 add(RightClickItem(tagsLabel, Res.drawable.ic_label) { openTags(note.id) })
+                add(RightClickItem(moveLabel, Res.drawable.ic_folder) { openMove(note.id) })
                 add(
                     RightClickItem(
                         stringResource(Res.string.notes_action_copy),
@@ -1301,6 +1368,7 @@ private fun SwipeableNote(
                 onLongClick = { actions.onToggleSelected(item.key) },
                 onLongClickLabel = stringResource(Res.string.notes_select),
                 selected = selected,
+                notebook = notebook,
                 // The Pinned heading already says it.
                 showPinned = false,
                 modifier =
@@ -1324,6 +1392,12 @@ private fun SwipeableNote(
                                     add(
                                         CustomAccessibilityAction(archive) {
                                             actions.onArchive(note.id)
+                                            true
+                                        },
+                                    )
+                                    add(
+                                        CustomAccessibilityAction(moveLabel) {
+                                            openMove(note.id)
                                             true
                                         },
                                     )

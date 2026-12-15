@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.editor
 
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
+import com.mowtiie.writa.core.database.DirtyMask
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.NotesFixture
@@ -333,6 +334,67 @@ class EditorViewModelTest {
             assertEquals("milk", saved.content)
             assertEquals(listOf("Home", "shop"), saved.tags)
             assertTrue(saved.pinned)
+        }
+
+    // ---------------------------- filing a note in a notebook ----------------------------
+
+    private fun inNotebook(notebook: String) =
+        SavedStateHandle(mapOf(EditorRoute.NOTE_ID_KEY to EditorRoute.NEW_NOTE, EditorRoute.NOTEBOOK_KEY to notebook))
+
+    @Test
+    fun aNewNoteFromANotebooksViewStartsFiledThereAndIsSavedThere() =
+        runTest {
+            val viewModel = newNote(inNotebook("work"))
+            assertEquals("work", viewModel.state.value.draft.notebookId)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+
+            viewModel.onTitleChange("Plan")
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.closed())
+            assertEquals(
+                "work",
+                repository
+                    .observeActive()
+                    .first()
+                    .single()
+                    .notebookId,
+            )
+        }
+
+    @Test
+    fun pickingANotebookIsAnUnsavedChangeAndTakingTheNoteOutOfItIsToo() =
+        runTest {
+            seed(note(1).copy(notebookId = "work"))
+            val viewModel = open(1)
+            assertEquals("work", viewModel.state.value.draft.notebookId)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+
+            viewModel.onNotebookPicked("home")
+            assertTrue(viewModel.state.value.hasUnsavedChanges)
+            viewModel.onNotebookPicked("work")
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+
+            viewModel.onNotebookPicked(null)
+            viewModel.onSave()
+            advanceUntilIdle()
+
+            assertNull(repository.get(1)?.notebookId)
+            assertEquals(DirtyMask.NOTEBOOK, fixture.dao.get(1)!!.dirtyMask)
+        }
+
+    @Test
+    fun theNotebookPickedSurvivesTheProcessBeingKilled() =
+        runTest {
+            val saved = route(EditorRoute.NEW_NOTE)
+            newNote(saved).onNotebookPicked("work")
+
+            assertEquals(
+                "work",
+                newNote(saved)
+                    .state.value.draft.notebookId,
+            )
         }
 
     // ---------------------------- the desktop: Save keeps the note open ----------------------------

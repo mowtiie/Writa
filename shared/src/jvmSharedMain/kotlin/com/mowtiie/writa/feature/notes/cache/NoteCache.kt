@@ -154,6 +154,7 @@ class NoteCache(
         content: String?,
         tags: List<String>,
         pinned: Boolean,
+        notebookId: String? = null,
     ): Note =
         locked {
             val lowestUsedId = dao.lowestUsedId()
@@ -175,6 +176,7 @@ class NoteCache(
                     createdAt = clock.instant().toString(),
                     updatedAt = null,
                     deletedAt = null,
+                    notebookId = notebookId,
                 )
             val row = codec.encode(note, position).copy(version = 1, clientId = clientIds.next())
             dao.insert(row)

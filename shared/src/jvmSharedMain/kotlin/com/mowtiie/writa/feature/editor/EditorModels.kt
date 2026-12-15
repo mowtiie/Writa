@@ -1,6 +1,7 @@
 package com.mowtiie.writa.feature.editor
 
 import androidx.compose.ui.text.TextRange
+import com.mowtiie.writa.feature.notebooks.Notebook
 import com.mowtiie.writa.feature.notes.Tags
 
 /** The text, tags and pin of a note as the user has them in the editor. */
@@ -9,12 +10,15 @@ data class NoteDraft(
     val content: String = "",
     val tags: List<String> = emptyList(),
     val pinned: Boolean = false,
+    /** The notebook the note is filed in; null for none. */
+    val notebookId: String? = null,
 ) {
     /** The same note, ignoring spaces around the text and the case and order of the tags. */
     fun sameAs(other: NoteDraft): Boolean =
         title.trim() == other.title.trim() &&
             content.trim() == other.content.trim() &&
             pinned == other.pinned &&
+            notebookId == other.notebookId &&
             Tags.sameTags(tags, other.tags)
 }
 
@@ -105,6 +109,8 @@ data class EditorUiState(
     val pickerTags: List<String> = emptyList(),
     val archived: Boolean = false,
     val knownTags: List<String> = emptyList(),
+    /** Every notebook, for the picker that files the note. */
+    val notebooks: List<Notebook> = emptyList(),
     val titleMissing: Boolean = false,
     val isSaving: Boolean = false,
     val message: EditorMessage? = null,

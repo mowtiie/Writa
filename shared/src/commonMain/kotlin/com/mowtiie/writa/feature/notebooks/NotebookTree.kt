@@ -97,6 +97,36 @@ object NotebookTree {
         return path.toList()
     }
 
+    /**
+     * The path of [id] as one line, such as `Work › Projects`, with [separator] between the names; null when [id] is
+     * not a notebook (none, or gone), which reads as no notebook.
+     */
+    fun pathText(
+        notebooks: List<Notebook>,
+        id: String?,
+        separator: String = " › ",
+    ): String? = path(notebooks, id).takeIf { it.isNotEmpty() }?.joinToString(separator) { it.name }
+
+    /**
+     * The path as shown on a note card: the whole path when it is at most [maxLength] characters, otherwise its end
+     * with the start cut off, such as `…/Projects/Writa`. Cut at a name, so no name is shown in part.
+     */
+    fun shortened(
+        names: List<String>,
+        separator: String = " › ",
+        maxLength: Int = 28,
+    ): String {
+        val full = names.joinToString(separator)
+        if (full.length <= maxLength || names.size <= 1) return full
+        var kept = names.takeLast(1)
+        for (count in 2..names.size) {
+            val candidate = names.takeLast(count)
+            if (("…$separator" + candidate.joinToString(separator)).length > maxLength) break
+            kept = candidate
+        }
+        return "…$separator" + kept.joinToString(separator)
+    }
+
     /** Whether a notebook named [name] is already directly inside [parentId], other than [except]. */
     fun nameTaken(
         notebooks: List<Notebook>,

@@ -58,13 +58,14 @@ internal class PaneOpeners(
 internal fun NotesWithEditor(
     navigation: NotesNavigation,
     tag: String?,
+    notebook: String?,
     notes: @Composable (NotesNavigation) -> Unit,
     newNoteRequested: Boolean = false,
     onNewNoteHandled: () -> Unit = {},
     /** A note to open in the pane (the desktop's Tags page sends it); [onOpenNoteHandled] once it is open. */
     openNoteRequested: Long? = null,
     onOpenNoteHandled: () -> Unit = {},
-) = ListWithEditor(newNoteTag = tag) { openers ->
+) = ListWithEditor(newNoteTag = tag, newNoteNotebook = notebook) { openers ->
     LaunchedEffect(openNoteRequested, openers) {
         openNoteRequested?.let { id ->
             openers.onOpenNote(id)
@@ -106,17 +107,22 @@ internal fun NotesWithEditor(
 @Composable
 internal fun ListWithEditor(
     newNoteTag: String?,
+    /** The notebook a new note is filed in (a notebook's view). */
+    newNoteNotebook: String? = null,
     list: @Composable (PaneOpeners) -> Unit,
 ) {
     val tag = newNoteTag
+    val notebook = newNoteNotebook
     // The open note (or EditorRoute.NEW_NOTE), and a count that gives each opening an editor of its own.
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openTag by rememberSaveable { mutableStateOf<String?>(null) }
+    var openNotebook by rememberSaveable { mutableStateOf<String?>(null) }
     var openHeading by rememberSaveable { mutableStateOf<String?>(null) }
     var session by rememberSaveable { mutableIntStateOf(0) }
     // A note waiting for the open editor to close, and how many times it has been asked to.
     var pendingId by remember { mutableStateOf<Long?>(null) }
     var pendingTag by remember { mutableStateOf<String?>(null) }
+    var pendingNotebook by remember { mutableStateOf<String?>(null) }
     var pendingHeading by remember { mutableStateOf<String?>(null) }
     var closeRequests by remember { mutableIntStateOf(0) }
 
@@ -124,9 +130,11 @@ internal fun ListWithEditor(
         id: Long,
         withTag: String?,
         atHeading: String?,
+        inNotebook: String? = null,
     ) {
         openId = id
         openTag = withTag
+        openNotebook = inNotebook
         openHeading = atHeading
         session++
         closeRequests = 0
@@ -136,11 +144,12 @@ internal fun ListWithEditor(
         id: Long,
         withTag: String?,
         atHeading: String? = null,
+        inNotebook: String? = null,
     ) {
         val current = openId
         when {
             current == null -> {
-                open(id, withTag, atHeading)
+                open(id, withTag, atHeading, inNotebook)
             }
 
             current == id && id != EditorRoute.NEW_NOTE -> {
@@ -150,6 +159,7 @@ internal fun ListWithEditor(
             else -> {
                 pendingId = id
                 pendingTag = withTag
+                pendingNotebook = inNotebook
                 pendingHeading = atHeading
                 closeRequests++
             }
@@ -157,10 +167,10 @@ internal fun ListWithEditor(
     }
 
     val openers =
-        remember(tag) {
+        remember(tag, notebook) {
             PaneOpeners(
                 onOpenNote = { show(it, null) },
-                onCreateNote = { show(EditorRoute.NEW_NOTE, tag) },
+                onCreateNote = { show(EditorRoute.NEW_NOTE, tag, inNotebook = notebook) },
             )
         }
 
@@ -174,6 +184,7 @@ internal fun ListWithEditor(
                     onOpenNote = { id, heading -> show(id, null, heading) },
                     noteId = noteId,
                     tag = openTag,
+                    notebook = openNotebook,
                     heading = openHeading,
                     session = session,
                     closeRequests = closeRequests,
@@ -181,7 +192,7 @@ internal fun ListWithEditor(
                         val next = pendingId
                         if (next != null) {
                             pendingId = null
-                            open(next, pendingTag, pendingHeading)
+                            open(next, pendingTag, pendingHeading, pendingNotebook)
                         } else {
                             openId = null
                         }
@@ -201,6 +212,7 @@ private fun EditorPane(
     onOpenNote: (Long, String?) -> Unit,
     noteId: Long,
     tag: String?,
+    notebook: String?,
     heading: String?,
     session: Int,
     closeRequests: Int,
@@ -210,6 +222,7 @@ private fun EditorPane(
     val owner = remember(session) { PaneOwner() }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
     val repository = LocalAppContainer.current.noteRepository
+    val notebookRepository = LocalAppContainer.current.notebookRepository
     CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
         val viewModel =
             viewModel(viewModelStoreOwner = owner) {
@@ -218,8 +231,14 @@ private fun EditorPane(
                         EditorRoute.NOTE_ID_KEY to noteId,
                         EditorRoute.TAG_KEY to tag,
                         EditorRoute.HEADING_KEY to heading,
+                        EditorRoute.NOTEBOOK_KEY to notebook,
                     )
-                EditorViewModel(SavedStateHandle(args), repository, keepOpenOnSave = true)
+                EditorViewModel(
+                    SavedStateHandle(args),
+                    repository,
+                    keepOpenOnSave = true,
+                    notebookRepository = notebookRepository,
+                )
             }
         CompositionLocalProvider(LocalNoteOpener provides onOpenNote) {
             // A new composition for each opening: what the editor remembers (the text field above all) must not

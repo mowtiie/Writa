@@ -84,12 +84,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -164,6 +167,8 @@ fun NoteListItem(
     showPinned: Boolean = true,
     selected: Boolean? = null,
     onLongClickLabel: String = stringResource(Res.string.notes_actions),
+    /** The notebook the note is filed in, already shortened for the card; null for none (or in that notebook's view). */
+    notebook: String? = null,
 ) {
     val renderMarkdown = LocalRenderMarkdown.current
     val snippet =
@@ -172,11 +177,22 @@ fun NoteListItem(
             if (renderMarkdown) MarkdownPlain.snippet(content) else content
         }
     val overline: (@Composable () -> Unit)? =
-        if (note.tags.isNotEmpty()) {
+        if (note.tags.isNotEmpty() || notebook != null) {
             {
+                // The notebook, quieter, then the tags in the accent colour.
+                val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                val accent = MaterialTheme.colorScheme.primary
                 Text(
-                    text = tagsLine(note.tags),
-                    color = MaterialTheme.colorScheme.primary,
+                    text =
+                        buildAnnotatedString {
+                            if (notebook != null) withStyle(SpanStyle(color = quiet)) { append(notebook) }
+                            if (notebook != null && note.tags.isNotEmpty()) append("   ")
+                            if (note.tags.isNotEmpty()) {
+                                withStyle(
+                                    SpanStyle(color = accent),
+                                ) { append(tagsLine(note.tags)) }
+                            }
+                        },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -42,6 +42,15 @@
     <string name="drawer_trash">Trash</string>
     <string name="drawer_settings">Settings</string>
     <string name="drawer_tags">Tags</string>
+    <string name="notebook_none">No notebook</string>
+    <string name="notebook_pick_title">Notebook</string>
+    <string name="notebook_move_title">Move to notebook</string>
+    <string name="notebook_move">Move to notebook…</string>
+    <string name="notebook_new_ellipsis">New notebook…</string>
+    <string name="notebook_choose">Choose a notebook</string>
+    <string name="notebook_line_description">Notebook: %1$s. Tap to change.</string>
+    <string name="notebook_moved_message">Moved to %1$s</string>
+    <string name="notebook_path_separator"> › </string>
     <string name="notebooks_title">Notebooks</string>
     <string name="notebook_new">New notebook</string>
     <string name="notebook_new_sub">New sub-notebook</string>

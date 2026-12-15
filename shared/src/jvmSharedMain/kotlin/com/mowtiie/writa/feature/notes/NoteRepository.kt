@@ -152,8 +152,9 @@ class NoteRepository(
         content: String?,
         tags: List<String>,
         pinned: Boolean,
+        notebookId: String? = null,
     ): Note {
-        val note = cache.createLocal(title, content, tags, pinned)
+        val note = cache.createLocal(title, content, tags, pinned, notebookId)
         syncEngine.trigger()
         return note
     }
@@ -221,6 +222,12 @@ class NoteRepository(
             val tags = if (add) Tags.add(note.tags, tag) else note.tags.filterNot { Tags.key(it) == Tags.key(tag) }
             note.copy(tags = tags)
         }
+
+    /** Files the notes [ids] in the notebook [notebookId], or in none when null. Returns how many notes moved. */
+    suspend fun moveToNotebook(
+        ids: Collection<Long>,
+        notebookId: String?,
+    ): Int = changeAll(ids) { it.copy(notebookId = notebookId) }
 
     /** Deletes [ids] for good, as [deletePermanently] does each. Returns how many were deleted. */
     suspend fun deletePermanently(ids: Collection<Long>): Int {

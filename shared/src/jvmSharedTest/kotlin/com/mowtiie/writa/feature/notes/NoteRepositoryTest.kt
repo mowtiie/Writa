@@ -121,6 +121,33 @@ class NoteRepositoryTest {
 
     // ---------------------------- refreshing ----------------------------
 
+    // ---------------------------- filing notes in notebooks ----------------------------
+
+    @Test
+    fun movingNotesToANotebookMarksThemForUploadAndTakingThemOutClearsIt() =
+        runBlocking {
+            seedSynced(1)
+            seedSynced(2)
+
+            assertEquals(2, repository.moveToNotebook(listOf(1, 2), "work"))
+
+            assertEquals("work", repository.get(1)?.notebookId)
+            assertEquals(DirtyMask.NOTEBOOK, raw(1)!!.dirtyMask)
+            // Already there: nothing changes.
+            assertEquals(0, repository.moveToNotebook(listOf(1), "work"))
+            assertEquals(1, repository.moveToNotebook(listOf(1), null))
+            assertNull(repository.get(1)?.notebookId)
+        }
+
+    @Test
+    fun aNewNoteCanBeFiledInANotebookFromTheStart() =
+        runBlocking {
+            val note = repository.create("Plan", "body", emptyList(), pinned = false, notebookId = "work")
+
+            assertEquals("work", note.notebookId)
+            assertEquals("work", repository.get(note.id)?.notebookId)
+        }
+
     // ---------------------------- tags with no note ----------------------------
 
     private fun withTagRecords() =
