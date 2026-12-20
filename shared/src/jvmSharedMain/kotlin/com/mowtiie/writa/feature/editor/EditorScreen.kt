@@ -815,12 +815,8 @@ internal fun WritePage(
                     error = titleError,
                     modifier = Modifier.focusRequester(titleFocus),
                 )
-                val tagField = LocalInlineTagField.current
-                if (tagField != null) {
-                    InlineTags(state, actions, tagField, Modifier.padding(top = 8.dp, bottom = 16.dp))
-                } else {
-                    TagChips(state.draft.tags, onOpenTags, Modifier.padding(top = 8.dp, bottom = 16.dp))
-                }
+                // The tags are in the footer, as Joplin has them.
+                Spacer(Modifier.height(16.dp))
                 // The right-click menu: the platform's text actions, then (for Markdown) the formatting.
                 TextFieldMenu(items = { if (markdown) formattingMenuItems(content) else emptyList() }) {
                     ContentField(

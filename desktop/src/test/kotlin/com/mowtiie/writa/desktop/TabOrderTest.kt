@@ -37,14 +37,14 @@ class TabOrderTest {
     fun onWindows() = assumeTrue(System.getProperty("os.name").startsWith("Windows"))
 
     @Test
-    fun tabLeavesTheTitleForTheTagsWithoutTypingATab() =
+    fun tabLeavesTheTitleForTheTextWithoutTypingATab() =
         app {
             openNote("Groceries")
             title().requestFocus()
 
             tab()
 
-            onNodeWithContentDescription("Remove #home").assertIsFocused() // the tag's ×, its one stop
+            text().assertIsFocused() // the tags are in the footer now, after the text
             title().assertTextEquals("Groceries")
         }
 
@@ -70,6 +70,8 @@ class TabOrderTest {
 
             text().assertIsNotFocused()
             text().assertTextEquals("Milk, eggs")
+            // On to the footer, where the tags are: the tag's ×, its one stop.
+            onNodeWithContentDescription("Remove #home").assertIsFocused()
         }
 
     @Test

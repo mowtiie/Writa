@@ -1,8 +1,10 @@
 package com.mowtiie.writa.desktop
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -160,9 +162,10 @@ class FramesTest {
             // On the chip, on the note in the list beside it, and in the list's tag filter.
             assertEquals(3, onAllNodesWithText("#home").fetchSemanticsNodes().size)
             onNodeWithText("Tag").assertIsDisplayed()
-            // When it was edited, then its words and characters; no fixed labels or tips.
-            onNodeWithText("Edited just now").assertIsDisplayed()
+            // The words and characters; when it was edited is their tooltip and what a screen reader hears as their state.
             onNodeWithText("2 words · 10 characters").assertIsDisplayed()
+            onNode(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Edited just now"))
+                .assertIsDisplayed()
             assertEquals(0, onAllNodesWithText("Markdown").fetchSemanticsNodes().size)
             assertEquals(0, onAllNodesWithText("Ctrl+/ shows all shortcuts").fetchSemanticsNodes().size)
             screenshot("frames-editor")
@@ -177,7 +180,7 @@ class FramesTest {
             onNodeWithText("Close").performClick()
 
             onNodeWithText("Tag").performClick()
-            awaitDescription("Add a tag") // the field, in place under the title
+            awaitDescription("Add a tag") // the field, in the footer after the chips
         }
 
     // ---------------------------- helpers ----------------------------

@@ -144,59 +144,12 @@ import java.time.Instant
 internal val WritingWidth = 720.dp
 
 /**
- * The note's tags as chips under the title, then "+ Tag" (frames 01, 05b, 06). Any of them opens the tags page.
+ * The line under the desktop's editor, in the editor's colour with a line above it: the note's tags at the start (chips,
+ * then "+ Tag"; see [FooterTags]), then at the end its words and characters ("12 of 340 words" while text is selected),
+ * which say when the note was last edited ("Edited 5 minutes ago", kept up to date) when pointed at, and a button for
+ * the keyboard shortcuts (Ctrl+/).
  */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun TagChips(
-    tags: List<String>,
-    onOpenTags: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tagsLabel = stringResource(Res.string.editor_menu_tags)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier,
-    ) {
-        for (tag in tags) {
-            Surface(
-                onClick = onOpenTags,
-                shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.semantics { onClick(label = tagsLabel, action = null) },
-            ) {
-                Text(
-                    "#$tag",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
-        }
-        Surface(
-            onClick = onOpenTags,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            ) {
-                Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(Res.string.editor_add_tag), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-}
-
-/**
- * The line under the desktop's editor, in the editor's colour with a line above it: when the note was last edited
- * ("Edited 5 minutes ago", kept up to date), then at the end its words and characters ("12 of 340 words" while text is
- * selected) and a button for the keyboard shortcuts (Ctrl+/).
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EditorStatusLine(
     state: EditorUiState,
@@ -267,20 +220,32 @@ internal fun EditorStatusLine(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(start = 16.dp, end = 8.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(start = 16.dp, end = 8.dp),
             ) {
-                // "+ Tag" first, at the bottom left: the tags themselves are under the title.
-                LocalInlineTagField.current?.let { field ->
-                    AddTagButton(
-                        onClick = {
-                            actions.onTagPickerOpened()
-                            field.isOpen = true
-                        },
-                        modifier = Modifier.padding(end = 16.dp),
-                    )
+                val tagField = LocalInlineTagField.current
+                if (tagField != null) {
+                    FooterTags(state, actions, tagField, Modifier.weight(1f))
+                } else {
+                    Spacer(Modifier.weight(1f))
                 }
-                Text(edited.orEmpty(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                Text("$words · $characters", style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.width(16.dp))
+                val counts = "$words · $characters"
+                if (edited != null) {
+                    // When it was edited is for whoever asks: pointed at, and to a screen reader as the state.
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                        tooltip = { PlainTooltip { Text(edited) } },
+                        state = rememberTooltipState(),
+                    ) {
+                        Text(
+                            counts,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.semantics { stateDescription = edited },
+                        )
+                    }
+                } else {
+                    Text(counts, style = MaterialTheme.typography.labelMedium)
+                }
                 if (shortcuts != null) {
                     val label = stringResource(Res.string.editor_status_shortcuts_button)
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {

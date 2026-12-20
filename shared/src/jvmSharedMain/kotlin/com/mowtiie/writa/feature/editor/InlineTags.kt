@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.editor
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -77,31 +79,39 @@ private class TagSuggestion(
 private const val SUGGESTIONS_SHOWN = 8
 
 /**
- * The desktop's note tags, under the title, edited in place (as Evernote and Bear do): each tag a chip with × to take
- * it off; "+ Tag" is in the footer and opens a field after them. Typing suggests the tags in use, the one that matches first, then
- * "Create #name"; ↑ ↓ pick, Enter or a comma adds and the field stays for another, Backspace in the empty field takes
- * the last tag off, Esc or leaving the field closes it. The tags are part of the note's draft, saved with it.
+ * The desktop's note tags, in the footer at the bottom left (as Joplin has them), edited in place: each tag a chip
+ * with × to take it off, then "+ Tag", which becomes a field. Typing suggests the tags in use, the one that matches
+ * first, then "Create #name"; ↑ ↓ pick, Enter or a comma adds and the field stays for another, Backspace in the empty
+ * field takes the last tag off, Esc or leaving the field closes it. The tags are part of the note's draft, saved with
+ * it. A row that outgrows the room scrolls sideways, to the newest tag.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun InlineTags(
+internal fun FooterTags(
     state: EditorUiState,
     actions: EditorActions,
     field: InlineTagField,
     modifier: Modifier = Modifier,
 ) {
-    // Nothing to show until a tag is added: "+ Tag" is in the footer, and opens the field here.
-    if (state.draft.tags.isEmpty() && !field.isOpen) return
-    FlowRow(
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.draft.tags.size, field.isOpen) { scroll.animateScrollTo(scroll.maxValue) }
+    Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.horizontalScroll(scroll),
     ) {
         for (tag in state.draft.tags) {
             TagChip(tag, onRemove = { actions.onTagToggle(tag) })
         }
-        if (field.isOpen) TagInput(state, actions, field)
+        if (field.isOpen) {
+            TagInput(state, actions, field)
+        } else {
+            AddTagButton(
+                onClick = {
+                    actions.onTagPickerOpened()
+                    field.isOpen = true
+                },
+            )
+        }
     }
 }
 
@@ -130,7 +140,7 @@ private fun TagChip(
     }
 }
 
-/** "+ Tag": the desktop's editor shows it in its footer; it opens the field under the title. */
+/** "+ Tag", after the tags in the footer: it becomes the field. */
 @Composable
 internal fun AddTagButton(
     onClick: () -> Unit,
