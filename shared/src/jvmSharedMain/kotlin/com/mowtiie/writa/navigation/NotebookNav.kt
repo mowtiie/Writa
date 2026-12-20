@@ -332,9 +332,9 @@ class NotebookTreeState(
 // ---------------------------- rows ----------------------------
 
 /**
- * A notebook on the Notebooks screen: a chevron that opens and closes what is inside it (room for one without
- * notebooks inside, so the names line up), its notebook icon in the notebook colour, its name, then a small pin
- * when it is pinned and, at the end, how many notes it holds, the ones in the notebooks inside it too. A tap opens its notes; a
+ * A notebook on the Notebooks screen: its notebook icon in the notebook colour, its name, then a small pin when it
+ * is pinned, how many notes it holds (the ones in the notebooks inside it too) and, at the end, a chevron that opens
+ * and closes what is inside it (room for one without notebooks inside, so the counts line up). A tap opens its notes; a
  * right-click, a long press or a screen reader's custom actions offer pinning, renaming, moving and deleting.
  * Screen readers get "Work, notebook, level 1, collapsed, 3 notes".
  */
@@ -450,8 +450,8 @@ private fun Modifier.onLongPress(onLongPress: () -> Unit): Modifier =
     }
 
 /**
- * One row of the tree: the notebook's chevron, its notebook icon, name, pin and count. Only the content is indented, and a
- * faint line at each level above shows how deep the row sits.
+ * One row of the tree: the notebook icon, name, pin, count and, at the end, the chevron. Only the content is indented,
+ * and a faint line at each level above shows how deep the row sits.
  */
 @Composable
 private fun NotebookRow(
@@ -479,10 +479,9 @@ private fun NotebookRow(
                 }.clickable(role = Role.Button, onClick = onOpen)
                 // The name is read from its text; this adds the rest: "notebook, level 1, collapsed, 3 notes".
                 .semantics { stateDescription = description }
-                .padding(end = 16.dp),
+                .padding(end = 8.dp),
     ) {
-        Spacer(Modifier.width(IndentStep * node.depth))
-        Chevron(node, onToggle)
+        Spacer(Modifier.width(RowStart + IndentStep * node.depth))
         Icon(
             painterResource(Res.drawable.ic_notebook),
             contentDescription = null,
@@ -516,6 +515,7 @@ private fun NotebookRow(
             color = colors.onSurfaceVariant,
             modifier = Modifier.padding(start = 8.dp),
         )
+        Chevron(node, onToggle)
     }
 }
 
@@ -525,13 +525,20 @@ private const val SPRING_DELAY_MS = 700L
 private val RowHeight = 56.dp
 private val IndentStep = 24.dp
 
-/**
- * Where a level's line runs: under the middle of the chevron of the notebook it belongs to (the one a level up), so it
- * stays clear of the chevron of the row it is drawn in.
- */
-private val GuideOffset = 20.dp
+/** Where a top-level row's folder starts, from the row's edge. */
+private val RowStart = 16.dp
 
-/** The chevron of a notebook with notebooks inside, or room the width of one so the icons line up. */
+/**
+ * Where a level's line runs: under the middle of the folder of the notebook it belongs to (the one a level up), so it
+ * stays clear of the folder of the row it is drawn in.
+ */
+private val GuideOffset = RowStart + 12.dp
+
+/**
+ * The chevron of a notebook with notebooks inside, at the row's end where the names have the room it would take at the
+ * start: down while it is closed, up while it is open. A notebook without any has room the width of one, so the counts
+ * line up.
+ */
 @Composable
 private fun Chevron(
     node: NotebookNode,
@@ -547,7 +554,7 @@ private fun Chevron(
         Icon(
             painterResource(Res.drawable.ic_chevron_right),
             contentDescription = label,
-            modifier = Modifier.size(20.dp).rotate(if (node.isOpen) 90f else 0f),
+            modifier = Modifier.size(20.dp).rotate(if (node.isOpen) -90f else 90f),
         )
     }
 }

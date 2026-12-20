@@ -202,11 +202,16 @@ fun NotebookPickerDialog(
                             )
                         }
                     } else {
-                        ChoiceRow(
-                            label = noneLabel,
-                            selected = notebooks.none { it.id == selectedId && it.deletedAt == null },
-                            onClick = { pick(null) },
-                        )
+                        // As wide as the notebooks' rows, which end with a chevron's room.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ChoiceRow(
+                                label = noneLabel,
+                                selected = notebooks.none { it.id == selectedId && it.deletedAt == null },
+                                onClick = { pick(null) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(40.dp))
+                        }
                         if (recentRows.isNotEmpty()) {
                             Text(
                                 stringResource(Res.string.notebook_recent),
@@ -228,15 +233,15 @@ fun NotebookPickerDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(start = (16 * node.depth).dp),
                             ) {
-                                PickerChevron(node) { opened ->
-                                    open = if (opened) open + node.id else open - node.id
-                                }
                                 ChoiceRow(
                                     label = node.name,
                                     selected = node.id == selectedId,
                                     onClick = { pick(node.id) },
                                     modifier = Modifier.weight(1f),
                                 )
+                                PickerChevron(node) { opened ->
+                                    open = if (opened) open + node.id else open - node.id
+                                }
                             }
                         }
                     }
@@ -339,30 +344,30 @@ private fun PickerSheetContent(
                 .selectableGroup()
                 .padding(horizontal = 16.dp),
         ) {
-            // As far in as the notebooks' rows, which have a chevron's room first: the radio buttons line up.
+            // As wide as the notebooks' rows, which end with a chevron's room.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(40.dp))
                 ChoiceRow(
                     label = stringResource(Res.string.notebook_none),
                     selected = notebooks.none { it.id == selectedId && it.deletedAt == null },
                     onClick = { onPick(null) },
                     modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(40.dp))
             }
             for (node in rows) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(start = (16 * node.depth).dp),
                 ) {
-                    PickerChevron(node) { opened ->
-                        open = if (opened) open + node.id else open - node.id
-                    }
                     ChoiceRow(
                         label = node.name,
                         selected = node.id == selectedId,
                         onClick = { onPick(node.id) },
                         modifier = Modifier.weight(1f),
                     )
+                    PickerChevron(node) { opened ->
+                        open = if (opened) open + node.id else open - node.id
+                    }
                 }
             }
         }
@@ -426,6 +431,7 @@ private fun SideSheet(
     }
 }
 
+/** The chevron at the end of a picker row: down while the notebook is closed, up while it is open. */
 @Composable
 private fun PickerChevron(
     node: NotebookNode,
@@ -442,7 +448,7 @@ private fun PickerChevron(
             Icon(
                 painterResource(Res.drawable.ic_chevron_right),
                 contentDescription = label,
-                modifier = Modifier.rotate(if (node.isOpen) 90f else 0f),
+                modifier = Modifier.rotate(if (node.isOpen) -90f else 90f),
             )
         }
     }
