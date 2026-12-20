@@ -381,6 +381,17 @@
     <string name="settings_render_markdown_summary">Format headings, lists, checkboxes and bold text. Turn off to keep notes as plain text.</string>
     <string name="settings_security">Security &amp; privacy</string>
     <string name="settings_desktop">Desktop</string>
+    <string name="settings_status_appearance">%1$s · %2$s contrast</string>
+    <string name="settings_status_markdown_on">Shown formatted</string>
+    <string name="settings_status_markdown_off">Plain text</string>
+    <string name="settings_status_privacy_on">Screenshots blocked</string>
+    <string name="settings_status_privacy_off">Screenshots allowed</string>
+    <string name="settings_status_tray_on">Keeps running in the tray</string>
+    <string name="settings_status_tray_off">Closes with the window</string>
+    <string name="settings_status_backup">Import or export your notes</string>
+    <string name="settings_status_about">License, source code, version</string>
+    <string name="settings_status_sync_off">Not connected</string>
+    <string name="settings_status_sync_signed_out">Signed out</string>
     <string name="settings_keep_in_tray">Keep running in the tray</string>
     <string name="settings_keep_in_tray_summary">Closing the window leaves Writa in the notification area, still syncing</string>
     <string name="settings_start_with_windows">Start with Windows</string>

@@ -47,6 +47,7 @@ class SettingsAndAccountTest {
             assertEquals(0, onAllNodesWithText("About").fetchSemanticsNodes().size)
 
             openSettings()
+            choose("About")
 
             onNodeWithText("Source code").performScrollTo().assertIsDisplayed()
             onNodeWithText("3.0.0").performScrollTo().assertIsDisplayed() // the version
@@ -79,6 +80,7 @@ class SettingsAndAccountTest {
     fun turningMarkdownOffShowsNotesAsPlainText() =
         app {
             openSettings()
+            choose("Notes")
             onNodeWithText("Render Markdown").performScrollTo().performClick()
             waitForIdle()
 
@@ -94,6 +96,7 @@ class SettingsAndAccountTest {
     fun theServerSetupChecksWhatIsTyped() =
         app {
             openSettings()
+            choose("Sync")
             onNodeWithText("Connect a server").performScrollTo().performClick()
             // A centred dialog on the desktop (frame 04), not the phone's sheet.
             awaitText("Find both in your Supabase dashboard: Project Settings › API keys.")
@@ -118,6 +121,7 @@ class SettingsAndAccountTest {
     fun signInIsADialogOverTheSettingsThatChecksTheEmail() =
         app(connected = true) {
             openSettings()
+            choose("Sync")
             onAllNodesWithText("Sign in").onFirst().performScrollTo().performClick()
             awaitText("Email")
 
@@ -143,6 +147,7 @@ class SettingsAndAccountTest {
     fun escClosesTheSignInDialog() =
         app(connected = true) {
             openSettings()
+            choose("Sync")
             onAllNodesWithText("Sign in").onFirst().performScrollTo().performClick()
             awaitText("Email")
 
@@ -158,7 +163,9 @@ class SettingsAndAccountTest {
     fun theTrayIsTurnedOnInTheDesktopGroup() =
         runAppWith(folder.root, width = 1400) { container ->
             openSettings()
-            onNodeWithText("Desktop").performScrollTo().assertIsDisplayed()
+            choose("Desktop")
+            // The category's row in the list, and its name as the page's title.
+            assertEquals(2, onAllNodesWithText("Desktop").fetchSemanticsNodes().size)
             onNodeWithText("Keep running in the tray").performScrollTo().assertIsOff()
 
             onNodeWithText("Keep running in the tray").performClick()
@@ -181,6 +188,12 @@ class SettingsAndAccountTest {
     private fun ComposeUiTest.openSettings() {
         onNodeWithText("Settings").performClick()
         awaitText("Appearance")
+    }
+
+    /** Opens a category of the settings: its row in the list beside the page (the last of that name; Notes is in the rail too). */
+    private fun ComposeUiTest.choose(category: String) {
+        onAllNodesWithText(category).onLast().performClick()
+        waitForIdle()
     }
 
     private fun ComposeUiTest.awaitText(text: String) =

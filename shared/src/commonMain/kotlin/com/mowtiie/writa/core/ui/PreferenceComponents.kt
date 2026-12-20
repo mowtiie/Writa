@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -73,6 +74,12 @@ sealed interface Preference {
 }
 
 /**
+ * Whether a group shows its title. A page that is already named for what it holds (a category in the desktop's
+ * settings) says [false], so the name is not said twice.
+ */
+val LocalShowGroupTitles = staticCompositionLocalOf { true }
+
+/**
  * A titled group of settings, drawn as Material segmented list items: one filled container per row, separated by small
  * gaps, with the group's outer corners rounded. Rows left out by the caller (for example a setting this device does not
  * have) simply are not in [items], so the corners always fit the rows that are shown.
@@ -85,7 +92,7 @@ fun PreferenceGroup(
 ) {
     if (items.isEmpty()) return
     Column(modifier.fillMaxWidth().padding(horizontal = GroupMargin)) {
-        title?.let { PreferenceHeader(it) }
+        if (LocalShowGroupTitles.current) title?.let { PreferenceHeader(it) }
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             items.forEachIndexed { index, item ->
                 val shapes = ListItemDefaults.segmentedShapes(index = index, count = items.size)

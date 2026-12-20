@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,7 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -26,12 +30,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.datastore.Theme
@@ -53,13 +60,18 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.ListDetailPanes
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.LocalShowGroupTitles
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.ReadableColumn
+import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.TwoPaneMinWidth
 import com.mowtiie.writa.core.ui.batterySaverAvailable
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
+import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
 import com.mowtiie.writa.core.ui.rememberMarkdownPickers
 import com.mowtiie.writa.core.ui.theme.Contrast
@@ -71,6 +83,8 @@ import com.mowtiie.writa.feature.setup.SetupSheet
 import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
 import com.mowtiie.writa.shared.generated.resources.Res
+import com.mowtiie.writa.shared.generated.resources.about_title
+import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_auto_awesome
 import com.mowtiie.writa.shared.generated.resources.ic_cloud_upload
 import com.mowtiie.writa.shared.generated.resources.ic_contrast
@@ -78,9 +92,12 @@ import com.mowtiie.writa.shared.generated.resources.ic_database
 import com.mowtiie.writa.shared.generated.resources.ic_file_download
 import com.mowtiie.writa.shared.generated.resources.ic_file_upload
 import com.mowtiie.writa.shared.generated.resources.ic_format_heading
+import com.mowtiie.writa.shared.generated.resources.ic_info
+import com.mowtiie.writa.shared.generated.resources.ic_lock
 import com.mowtiie.writa.shared.generated.resources.ic_login
 import com.mowtiie.writa.shared.generated.resources.ic_logout
 import com.mowtiie.writa.shared.generated.resources.ic_mail
+import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_palette
 import com.mowtiie.writa.shared.generated.resources.ic_power
 import com.mowtiie.writa.shared.generated.resources.ic_sync
@@ -90,6 +107,7 @@ import com.mowtiie.writa.shared.generated.resources.markdown_import_failed
 import com.mowtiie.writa.shared.generated.resources.markdown_import_nothing
 import com.mowtiie.writa.shared.generated.resources.markdown_import_reading
 import com.mowtiie.writa.shared.generated.resources.markdown_import_too_large
+import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
 import com.mowtiie.writa.shared.generated.resources.settings_account_summary
 import com.mowtiie.writa.shared.generated.resources.settings_appearance
@@ -153,6 +171,17 @@ import com.mowtiie.writa.shared.generated.resources.settings_start_installed_onl
 import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows
 import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows_minimized
 import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows_tray
+import com.mowtiie.writa.shared.generated.resources.settings_status_about
+import com.mowtiie.writa.shared.generated.resources.settings_status_appearance
+import com.mowtiie.writa.shared.generated.resources.settings_status_backup
+import com.mowtiie.writa.shared.generated.resources.settings_status_markdown_off
+import com.mowtiie.writa.shared.generated.resources.settings_status_markdown_on
+import com.mowtiie.writa.shared.generated.resources.settings_status_privacy_off
+import com.mowtiie.writa.shared.generated.resources.settings_status_privacy_on
+import com.mowtiie.writa.shared.generated.resources.settings_status_sync_off
+import com.mowtiie.writa.shared.generated.resources.settings_status_sync_signed_out
+import com.mowtiie.writa.shared.generated.resources.settings_status_tray_off
+import com.mowtiie.writa.shared.generated.resources.settings_status_tray_on
 import com.mowtiie.writa.shared.generated.resources.settings_sync
 import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_offline
 import com.mowtiie.writa.shared.generated.resources.settings_sync_failed_other
@@ -322,140 +351,28 @@ fun SettingsScreen(
     // "Battery saver" only where there is one to follow.
     val themes = Theme.entries.filter { it != Theme.Battery || batterySaverAvailable }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    ReadableColumn {
-        Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            topBar = {
-                TopAppBar(
-                    title = { TopBarTitle(stringResource(Res.string.settings_title)) },
-                    navigationIcon = { DrawerButton(onOpenDrawer) },
-                    scrollBehavior = scrollBehavior,
-                    // On the desktop the bar stays the page's colour when scrolled: in the readable column, a tint
-                    // would be a box floating over the page.
-                    colors =
-                        if (LocalShortcuts.current != null) {
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.background,
-                                scrolledContainerColor = MaterialTheme.colorScheme.background,
-                            )
-                        } else {
-                            TopAppBarDefaults.topAppBarColors()
-                        },
-                )
-            },
-            snackbarHost = { SnackbarHost(snackbarHost) },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) { padding ->
-            Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-                PreferenceGroup(
-                    Res.string.settings_appearance,
-                    listOfNotNull(
-                        Preference.Choice(
-                            title = stringResource(Res.string.settings_theme),
-                            options = themes.map { stringResource(themeLabel(it)) },
-                            selected = themes.indexOf(state.settings.theme),
-                            onSelect = { actions.onThemeChange(themes[it]) },
-                            icon = Res.drawable.ic_palette,
-                        ),
-                        Preference.Choice(
-                            title = stringResource(Res.string.settings_contrast),
-                            options = Contrast.entries.map { stringResource(contrastLabel(it)) },
-                            selected = state.settings.contrast.ordinal,
-                            onSelect = { actions.onContrastChange(Contrast.entries[it]) },
-                            icon = Res.drawable.ic_contrast,
-                        ),
-                        if (dynamicColorAvailable) {
-                            Preference.Toggle(
-                                title = stringResource(Res.string.settings_dynamic_color),
-                                summary = stringResource(Res.string.settings_dynamic_color_summary),
-                                checked = state.settings.dynamicColor,
-                                onCheckedChange = actions.onDynamicColorChange,
-                                icon = Res.drawable.ic_auto_awesome,
-                            )
-                        } else {
-                            null
-                        },
-                    ),
-                )
-                PreferenceGroup(
-                    Res.string.settings_notes,
-                    listOf(
-                        Preference.Toggle(
-                            title = stringResource(Res.string.settings_render_markdown),
-                            summary = stringResource(Res.string.settings_render_markdown_summary),
-                            checked = state.settings.renderMarkdown,
-                            onCheckedChange = actions.onRenderMarkdownChange,
-                            icon = Res.drawable.ic_format_heading,
-                        ),
-                    ),
-                )
-                PreferenceGroup(
-                    Res.string.settings_security,
-                    listOf(
-                        Preference.Toggle(
-                            title = stringResource(Res.string.settings_screen_privacy),
-                            summary = stringResource(Res.string.settings_screen_privacy_summary),
-                            checked = state.settings.screenPrivacy,
-                            onCheckedChange = actions.onScreenPrivacyChange,
-                            icon = Res.drawable.ic_visibility_off,
-                        ),
-                    ),
-                )
-                // The desktop's own: how Writa sits in Windows.
-                if (LocalShortcuts.current != null) {
-                    PreferenceGroup(
-                        Res.string.settings_desktop,
-                        listOf(
-                            Preference.Toggle(
-                                title = stringResource(Res.string.settings_keep_in_tray),
-                                summary = stringResource(Res.string.settings_keep_in_tray_summary),
-                                checked = state.settings.keepInTray,
-                                onCheckedChange = actions.onKeepInTrayChange,
-                                icon = Res.drawable.ic_tray,
-                            ),
-                            Preference.Toggle(
-                                title = stringResource(Res.string.settings_start_with_windows),
-                                summary =
-                                    stringResource(
-                                        when {
-                                            !state.startAtLoginAvailable -> Res.string.settings_start_installed_only
-                                            state.settings.keepInTray -> Res.string.settings_start_with_windows_tray
-                                            else -> Res.string.settings_start_with_windows_minimized
-                                        },
-                                    ),
-                                checked = state.startAtLogin,
-                                onCheckedChange = actions.onStartAtLoginChange,
-                                icon = Res.drawable.ic_power,
-                                enabled = state.startAtLoginAvailable,
-                            ),
-                        ),
+    val desktop = LocalShortcuts.current != null
+    val onDialog: (SettingsDialog) -> Unit = { dialog = it }
+    if (desktop) {
+        SettingsPanes(state, actions, dynamicColorAvailable, themes, snackbarHost, onOpenDrawer, onDialog, about)
+    } else {
+        ReadableColumn {
+            Scaffold(
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                topBar = {
+                    TopAppBar(
+                        title = { TopBarTitle(stringResource(Res.string.settings_title)) },
+                        navigationIcon = { DrawerButton(onOpenDrawer) },
+                        scrollBehavior = scrollBehavior,
                     )
+                },
+                snackbarHost = { SnackbarHost(snackbarHost) },
+                containerColor = MaterialTheme.colorScheme.background,
+            ) { padding ->
+                Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+                    SettingsGroups(null, state, actions, dynamicColorAvailable, themes, snackbarHost, onDialog, about)
+                    Spacer(Modifier.height(BottomSpace))
                 }
-                PreferenceGroup(
-                    Res.string.settings_backup,
-                    listOf(
-                        Preference.Action(
-                            title = stringResource(Res.string.settings_import),
-                            summary = stringResource(Res.string.settings_import_summary),
-                            onClick = { dialog = SettingsDialog.Import },
-                            icon = Res.drawable.ic_file_download,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.settings_export),
-                            summary = stringResource(Res.string.settings_export_summary),
-                            onClick = { dialog = SettingsDialog.Export },
-                            icon = Res.drawable.ic_file_upload,
-                        ),
-                    ),
-                )
-                SyncSection(
-                    state = state,
-                    actions = actions,
-                    onSignOut = { dialog = SettingsDialog.SignOut },
-                    onChangeServer = { dialog = SettingsDialog.ChangeServer },
-                )
-                about(snackbarHost)
-                Spacer(Modifier.height(BottomSpace))
             }
         }
     }
@@ -549,6 +466,363 @@ fun SettingsScreen(
     state.markdownImport?.let { MarkdownImportDialog(it, actions) }
     state.busy?.let { ProgressDialog(it) }
 }
+
+/** What the desktop's settings are sorted into: a list of these beside the page of the one chosen. */
+private enum class SettingsSection(
+    val title: StringResource,
+    val icon: DrawableResource,
+) {
+    Appearance(Res.string.settings_appearance, Res.drawable.ic_palette),
+    Notes(Res.string.settings_notes, Res.drawable.ic_notes),
+    Security(Res.string.settings_security, Res.drawable.ic_lock),
+    Desktop(Res.string.settings_desktop, Res.drawable.ic_power),
+    Backup(Res.string.settings_backup, Res.drawable.ic_file_upload),
+    Sync(Res.string.settings_sync, Res.drawable.ic_sync),
+    About(Res.string.about_title, Res.drawable.ic_info),
+}
+
+/**
+ * The groups of [section] (every section's, in order, when it is null: the phone's one page). The desktop's groups
+ * come under the page's own title, so they hold their own out of the way ([LocalShowGroupTitles]).
+ */
+@Composable
+private fun SettingsGroups(
+    section: SettingsSection?,
+    state: SettingsUiState,
+    actions: SettingsActions,
+    dynamicColorAvailable: Boolean,
+    themes: List<Theme>,
+    snackbarHost: SnackbarHostState,
+    onDialog: (SettingsDialog) -> Unit,
+    about: @Composable (SnackbarHostState) -> Unit,
+) {
+    if (section == null || section == SettingsSection.Appearance) {
+        PreferenceGroup(
+            Res.string.settings_appearance,
+            listOfNotNull(
+                Preference.Choice(
+                    title = stringResource(Res.string.settings_theme),
+                    options = themes.map { stringResource(themeLabel(it)) },
+                    selected = themes.indexOf(state.settings.theme),
+                    onSelect = { actions.onThemeChange(themes[it]) },
+                    icon = Res.drawable.ic_palette,
+                ),
+                Preference.Choice(
+                    title = stringResource(Res.string.settings_contrast),
+                    options = Contrast.entries.map { stringResource(contrastLabel(it)) },
+                    selected = state.settings.contrast.ordinal,
+                    onSelect = { actions.onContrastChange(Contrast.entries[it]) },
+                    icon = Res.drawable.ic_contrast,
+                ),
+                if (dynamicColorAvailable) {
+                    Preference.Toggle(
+                        title = stringResource(Res.string.settings_dynamic_color),
+                        summary = stringResource(Res.string.settings_dynamic_color_summary),
+                        checked = state.settings.dynamicColor,
+                        onCheckedChange = actions.onDynamicColorChange,
+                        icon = Res.drawable.ic_auto_awesome,
+                    )
+                } else {
+                    null
+                },
+            ),
+        )
+    }
+    if (section == null || section == SettingsSection.Notes) {
+        PreferenceGroup(
+            Res.string.settings_notes,
+            listOf(
+                Preference.Toggle(
+                    title = stringResource(Res.string.settings_render_markdown),
+                    summary = stringResource(Res.string.settings_render_markdown_summary),
+                    checked = state.settings.renderMarkdown,
+                    onCheckedChange = actions.onRenderMarkdownChange,
+                    icon = Res.drawable.ic_format_heading,
+                ),
+            ),
+        )
+    }
+    if (section == null || section == SettingsSection.Security) {
+        PreferenceGroup(
+            Res.string.settings_security,
+            listOf(
+                Preference.Toggle(
+                    title = stringResource(Res.string.settings_screen_privacy),
+                    summary = stringResource(Res.string.settings_screen_privacy_summary),
+                    checked = state.settings.screenPrivacy,
+                    onCheckedChange = actions.onScreenPrivacyChange,
+                    icon = Res.drawable.ic_visibility_off,
+                ),
+            ),
+        )
+    }
+    if (section == null || section == SettingsSection.Desktop) {
+        // The desktop's own: how Writa sits in Windows.
+        if (LocalShortcuts.current != null) {
+            PreferenceGroup(
+                Res.string.settings_desktop,
+                listOf(
+                    Preference.Toggle(
+                        title = stringResource(Res.string.settings_keep_in_tray),
+                        summary = stringResource(Res.string.settings_keep_in_tray_summary),
+                        checked = state.settings.keepInTray,
+                        onCheckedChange = actions.onKeepInTrayChange,
+                        icon = Res.drawable.ic_tray,
+                    ),
+                    Preference.Toggle(
+                        title = stringResource(Res.string.settings_start_with_windows),
+                        summary =
+                            stringResource(
+                                when {
+                                    !state.startAtLoginAvailable -> Res.string.settings_start_installed_only
+                                    state.settings.keepInTray -> Res.string.settings_start_with_windows_tray
+                                    else -> Res.string.settings_start_with_windows_minimized
+                                },
+                            ),
+                        checked = state.startAtLogin,
+                        onCheckedChange = actions.onStartAtLoginChange,
+                        icon = Res.drawable.ic_power,
+                        enabled = state.startAtLoginAvailable,
+                    ),
+                ),
+            )
+        }
+    }
+    if (section == null || section == SettingsSection.Backup) {
+        PreferenceGroup(
+            Res.string.settings_backup,
+            listOf(
+                Preference.Action(
+                    title = stringResource(Res.string.settings_import),
+                    summary = stringResource(Res.string.settings_import_summary),
+                    onClick = { onDialog(SettingsDialog.Import) },
+                    icon = Res.drawable.ic_file_download,
+                ),
+                Preference.Action(
+                    title = stringResource(Res.string.settings_export),
+                    summary = stringResource(Res.string.settings_export_summary),
+                    onClick = { onDialog(SettingsDialog.Export) },
+                    icon = Res.drawable.ic_file_upload,
+                ),
+            ),
+        )
+    }
+    if (section == null || section == SettingsSection.Sync) {
+        SyncSection(
+            state = state,
+            actions = actions,
+            onSignOut = { onDialog(SettingsDialog.SignOut) },
+            onChangeServer = { onDialog(SettingsDialog.ChangeServer) },
+        )
+    }
+    if (section == null || section == SettingsSection.About) about(snackbarHost)
+}
+
+/**
+ * The desktop's settings: the categories in the list pane, each with its state as a second line, and the page of the
+ * chosen one beside them, as Notes and Trash have their list and detail. Side by side, a page is always open (the
+ * first, until another is chosen); in a window too narrow for two panes the list shows until a category is chosen,
+ * and its page has a back arrow.
+ */
+@Composable
+private fun SettingsPanes(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    dynamicColorAvailable: Boolean,
+    themes: List<Theme>,
+    snackbarHost: SnackbarHostState,
+    onOpenDrawer: () -> Unit,
+    onDialog: (SettingsDialog) -> Unit,
+    about: @Composable (SnackbarHostState) -> Unit,
+) {
+    var chosen by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val twoPane = maxWidth >= TwoPaneMinWidth
+        val shown = chosen ?: if (twoPane) SettingsSection.Appearance else null
+        ListDetailPanes(
+            detailOpen = shown != null,
+            list = { SettingsList(shown, state, onChoose = { chosen = it }, onOpenDrawer = onOpenDrawer) },
+            detail = {
+                if (shown != null) {
+                    SettingsPage(
+                        section = shown,
+                        twoPane = twoPane,
+                        onBack = { chosen = null },
+                        state = state,
+                        actions = actions,
+                        dynamicColorAvailable = dynamicColorAvailable,
+                        themes = themes,
+                        snackbarHost = snackbarHost,
+                        onDialog = onDialog,
+                        about = about,
+                    )
+                }
+            },
+            empty = {},
+        )
+    }
+}
+
+/** The list pane: the title, then a row for each category with what it is set to. */
+@Composable
+private fun SettingsList(
+    selected: SettingsSection?,
+    state: SettingsUiState,
+    onChoose: (SettingsSection) -> Unit,
+    onOpenDrawer: () -> Unit,
+) {
+    Surface(
+        color = paneColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+            ) {
+                DrawerButton(onOpenDrawer)
+                TopBarTitle(stringResource(Res.string.settings_title), Modifier.padding(start = 12.dp))
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            ) {
+                for (section in SettingsSection.entries) {
+                    SettingsCategoryRow(
+                        section = section,
+                        selected = section == selected,
+                        status = sectionStatus(section, state),
+                        onClick = { onChoose(section) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCategoryRow(
+    section: SettingsSection,
+    selected: Boolean,
+    status: String,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        selected = selected,
+        onClick = onClick,
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { Icon(painterResource(section.icon), contentDescription = null) },
+        supportingContent = { Text(status, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    ) { Text(stringResource(section.title)) }
+}
+
+/** The second line of a category's row: what it is set to now, in a few words. */
+@Composable
+private fun sectionStatus(
+    section: SettingsSection,
+    state: SettingsUiState,
+): String =
+    when (section) {
+        SettingsSection.Appearance -> {
+            stringResource(
+                Res.string.settings_status_appearance,
+                stringResource(themeLabel(state.settings.theme)),
+                stringResource(contrastLabel(state.settings.contrast)),
+            )
+        }
+
+        SettingsSection.Notes -> {
+            val on = state.settings.renderMarkdown
+            stringResource(if (on) Res.string.settings_status_markdown_on else Res.string.settings_status_markdown_off)
+        }
+
+        SettingsSection.Security -> {
+            val on = state.settings.screenPrivacy
+            stringResource(if (on) Res.string.settings_status_privacy_on else Res.string.settings_status_privacy_off)
+        }
+
+        SettingsSection.Desktop -> {
+            val on = state.settings.keepInTray
+            stringResource(if (on) Res.string.settings_status_tray_on else Res.string.settings_status_tray_off)
+        }
+
+        SettingsSection.Backup -> {
+            stringResource(Res.string.settings_status_backup)
+        }
+
+        SettingsSection.Sync -> {
+            when (state.account) {
+                AuthState.NotConfigured -> stringResource(Res.string.settings_status_sync_off)
+                AuthState.SignedOut -> stringResource(Res.string.settings_status_sync_signed_out)
+                else -> syncSummary(state)
+            }
+        }
+
+        SettingsSection.About -> {
+            stringResource(Res.string.settings_status_about)
+        }
+    }
+
+/** The page beside the list: the category's name as its title, then its groups in a column that stays readable. */
+@Composable
+private fun SettingsPage(
+    section: SettingsSection,
+    twoPane: Boolean,
+    onBack: () -> Unit,
+    state: SettingsUiState,
+    actions: SettingsActions,
+    dynamicColorAvailable: Boolean,
+    themes: List<Theme>,
+    snackbarHost: SnackbarHostState,
+    onDialog: (SettingsDialog) -> Unit,
+    about: @Composable (SnackbarHostState) -> Unit,
+) {
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+            ) {
+                if (twoPane) {
+                    // In line with the text of the rows below.
+                    Spacer(Modifier.width(28.dp))
+                } else {
+                    val up = stringResource(Res.string.navigate_up)
+                    TooltipIconButton(label = up, onClick = onBack) {
+                        Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                TopBarTitle(stringResource(section.title))
+            }
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.widthIn(max = PageWidth)) {
+                CompositionLocalProvider(LocalShowGroupTitles provides false) {
+                    Spacer(Modifier.height(8.dp))
+                    SettingsGroups(
+                        section,
+                        state,
+                        actions,
+                        dynamicColorAvailable,
+                        themes,
+                        snackbarHost,
+                        onDialog,
+                        about,
+                    )
+                }
+                Spacer(Modifier.height(BottomSpace))
+            }
+        }
+    }
+}
+
+/** The widest a category's page grows: its rows stay readable in a wide window. */
+private val PageWidth = 680.dp
 
 private enum class SettingsDialog { SignOut, ChangeServer, Import, Export }
 
