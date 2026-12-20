@@ -20,6 +20,10 @@ data object TrashRoute
 @Serializable
 data object TagsRoute
 
+/** The notebooks as a tree, each with its note count; one picked shows its notes ([NotebookRoute]). */
+@Serializable
+data object NotebooksRoute
+
 @Serializable
 data class EditorRoute(
     val noteId: Long = NEW_NOTE,
@@ -59,7 +63,7 @@ data class TagRoute(
     }
 }
 
-/** The notes list showing one notebook: its notebooks as rows first, then the notes directly in it. */
+/** The notes list showing one notebook: the notes directly in it. */
 @Serializable
 data class NotebookRoute(
     val notebook: String,

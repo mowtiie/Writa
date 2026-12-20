@@ -121,7 +121,6 @@ internal fun AppRail(
     /** The user keeps the rail to icons in a wide window. */
     collapsed: Boolean = false,
     onCollapsedChange: (Boolean) -> Unit = {},
-    notebooks: NotebookNav = NotebookNav(),
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -134,15 +133,8 @@ internal fun AppRail(
         }
         LaunchedEffect(mode) { if (mode == RailMode.Expanded) modalState.snapTo(WideNavigationRailValue.Collapsed) }
         val scope = rememberCoroutineScope()
-        // Where the docked rail and the window end, for the room the notebooks have.
-        var railBottom by remember { mutableFloatStateOf(0f) }
-        var windowBottom by remember { mutableFloatStateOf(0f) }
 
-        Row(
-            Modifier.fillMaxSize().onGloballyPositioned {
-                windowBottom = it.positionInWindow().y + it.size.height
-            },
-        ) {
+        Row(Modifier.fillMaxSize()) {
             if (docked) {
                 // The places at the top; Settings (and, under it, the sync status) pinned at the bottom.
                 // As wide as the rail itself, so what sits under it can fill that width.
@@ -154,10 +146,9 @@ internal fun AppRail(
                 ) {
                     WideNavigationRail(
                         state = dockedState,
-                        modifier =
-                            Modifier.weight(1f).onGloballyPositioned {
-                                railBottom = it.positionInWindow().y + it.size.height
-                            },
+                        modifier = Modifier.weight(1f),
+                        // The places in the middle of the rail, New note among them; ≡ stays at the top.
+                        arrangement = Arrangement.Center,
                         // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
                         colors =
                             WideNavigationRailDefaults.colors(
@@ -165,37 +156,32 @@ internal fun AppRail(
                             ),
                         // ≡ alone at the top (the window's title names the app): in a wide window it switches the
                         // rail between labels and icons; narrower, it opens the expanded rail over the screen.
-                        // Under it, New note: the rail's one action, there whatever the screen.
                         header = {
-                            Column {
-                                when {
-                                    mode != RailMode.Expanded -> {
-                                        RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
-                                            scope.launch { modalState.expand() }
-                                        }
-                                    }
-
-                                    expanded -> {
-                                        RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
-                                            onCollapsedChange(true)
-                                        }
-                                    }
-
-                                    else -> {
-                                        RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
-                                            onCollapsedChange(false)
-                                        }
+                            when {
+                                mode != RailMode.Expanded -> {
+                                    RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
+                                        scope.launch { modalState.expand() }
                                     }
                                 }
-                                onNewNote?.let { NewNoteButton(expanded, it) }
+
+                                expanded -> {
+                                    RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
+                                        onCollapsedChange(true)
+                                    }
+                                }
+
+                                else -> {
+                                    RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
+                                        onCollapsedChange(false)
+                                    }
+                                }
                             }
                         },
                     ) {
+                        // New note: the rail's one action, there whatever the screen, above the places.
+                        onNewNote?.let { NewNoteButton(expanded, it) }
                         // Settings right after the places, as note apps list it.
-                        // A notebook's view marks its own row, not Notes.
-                        val place = selected.takeIf { notebooks.selectedId == null }
-                        RailItems(Place.content + Place.Settings, place, expanded, onSelect)
-                        NotebookRailItems(notebooks, expanded, { railBottom }, notebooks.onSelect)
+                        RailItems(Place.content + Place.Settings, selected, expanded, onSelect)
                     }
                     // Lined up with the items above: at their start when expanded, centred when not.
                     Column(
@@ -251,14 +237,9 @@ internal fun AppRail(
                     }
                 },
             ) {
-                val marked = selected.takeIf { notebooks.selectedId == null }
-                RailItems(Place.content + Place.Settings, marked, railExpanded = true) { place ->
+                RailItems(Place.content + Place.Settings, selected, railExpanded = true) { place ->
                     scope.launch { modalState.collapse() }
                     onSelect(place)
-                }
-                NotebookRailItems(notebooks, railExpanded = true, bottom = { windowBottom }) { id ->
-                    scope.launch { modalState.collapse() }
-                    notebooks.onSelect(id)
                 }
             }
         }

@@ -184,7 +184,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notebook_delete
-import com.mowtiie.writa.shared.generated.resources.notebook_folders
+import com.mowtiie.writa.shared.generated.resources.notebook_empty_inside
 import com.mowtiie.writa.shared.generated.resources.notebook_more
 import com.mowtiie.writa.shared.generated.resources.notebook_move
 import com.mowtiie.writa.shared.generated.resources.notebook_move_notebook
@@ -654,7 +654,7 @@ private fun viewTitle(state: NoteListUiState): String? =
     state.notebook?.name ?: state.tag?.let { stringResource(Res.string.notes_tag_title, it) }
 
 /** Whether the view leads back (a tag's, or a notebook inside another) rather than opening the drawer. */
-private fun hasUp(state: NoteListUiState): Boolean = state.tag != null || state.notebook?.parentId != null
+private fun hasUp(state: NoteListUiState): Boolean = state.tag != null || state.notebook != null
 
 /** ⋮ in a notebook's bar: what can be done with the notebook itself. */
 @Composable
@@ -1177,23 +1177,6 @@ private fun NoteList(
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         modifier = Modifier.fillMaxSize(),
     ) {
-        // A notebook's view starts with the notebooks inside it, then its own notes.
-        state.notebook?.folders?.takeIf { it.isNotEmpty() && !state.isSearchOpen }?.let { folders ->
-            itemsIndexed(folders, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
-                FolderListItem(
-                    folder = folder,
-                    shapes = ListItemDefaults.segmentedShapes(index = index, count = folders.size),
-                    onClick = { navigation.onOpenNotebook(folder.id) },
-                )
-            }
-            if (state.items.isNotEmpty()) {
-                item(
-                    key = "folders_gap",
-                    contentType = "gap",
-                ) { Spacer(Modifier.height(16.dp)) }
-            }
-        }
-
         fun group(notes: List<NoteListItem>) {
             itemsIndexed(notes, key = { _, item -> item.key }) { index, item ->
                 SwipeableNote(
@@ -1239,9 +1222,8 @@ private fun NoteList(
             LoadingState()
         }
 
-        // A notebook with notebooks inside is not empty, even with no notes of its own.
-        state.emptyReason != null && state.notebook?.folders.isNullOrEmpty() -> {
-            EmptyState(state.emptyReason, actions.onRefresh)
+        state.emptyReason != null -> {
+            EmptyState(state.emptyReason, actions.onRefresh, state.notebook?.notebooksInside ?: 0)
         }
     }
 }
@@ -1287,18 +1269,18 @@ private fun LoadingState() {
 private fun EmptyState(
     reason: EmptyReason,
     onRetry: () -> Unit,
+    /** The notebooks inside the notebook shown: its notes may be in them. */
+    notebooksInside: Int = 0,
 ) {
     val text =
         when (reason) {
             // The desktop has no + to tap: it says where its New note is.
             EmptyReason.NoNotes -> {
                 stringResource(
-                    if (LocalShortcuts.current !=
-                        null
-                    ) {
-                        Res.string.notes_empty_desktop
-                    } else {
-                        Res.string.notes_empty
+                    when {
+                        notebooksInside > 0 -> Res.string.notebook_empty_inside
+                        LocalShortcuts.current != null -> Res.string.notes_empty_desktop
+                        else -> Res.string.notes_empty
                     },
                 )
             }
@@ -1578,27 +1560,5 @@ private fun SyncFab(
             contentDescription = label,
             modifier = Modifier.rotate(if (syncing) angle else 0f),
         )
-    }
-}
-
-/** A notebook listed in another's view: its folder icon, name, and what is in it. A tap opens it. */
-@Composable
-private fun FolderListItem(
-    folder: FolderRow,
-    shapes: ListItemShapes,
-    onClick: () -> Unit,
-) {
-    val notes = pluralStringResource(Res.plurals.notebook_notes, folder.noteCount, folder.noteCount)
-    val folders = pluralStringResource(Res.plurals.notebook_folders, folder.folderCount, folder.folderCount)
-    SegmentedListItem(
-        onClick = onClick,
-        shapes = shapes,
-        leadingContent = { Icon(painterResource(Res.drawable.ic_folder), contentDescription = null) },
-        supportingContent = {
-            Text(if (folder.folderCount > 0) "$folders · $notes" else notes, maxLines = 1)
-        },
-        modifier = Modifier.semantics { contentDescription = "${folder.name}, $notes" },
-    ) {
-        Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

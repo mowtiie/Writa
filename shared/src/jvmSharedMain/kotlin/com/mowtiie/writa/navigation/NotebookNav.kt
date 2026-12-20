@@ -78,6 +78,7 @@ import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.core.ui.theme.notebookColor
 import com.mowtiie.writa.feature.notebooks.DeleteMode
 import com.mowtiie.writa.feature.notebooks.DeleteNotebookDialog
@@ -88,6 +89,7 @@ import com.mowtiie.writa.feature.notebooks.NotebookEdit
 import com.mowtiie.writa.feature.notebooks.NotebookNode
 import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
 import com.mowtiie.writa.feature.notebooks.NotebookRepository
+import com.mowtiie.writa.feature.notebooks.NotebookSort
 import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notebooks.RenameNotebookDialog
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -168,21 +170,8 @@ class NotebookNavState(
     val pinned: List<String> = emptyList(),
     val recent: List<String> = emptyList(),
     val onPin: (id: String, pinned: Boolean) -> Unit = { _, _ -> },
-)
-
-/** What the drawer and the rail show of the notebooks. */
-internal class NotebookNav(
-    val rows: List<NotebookNode> = emptyList(),
-    /** The notebook whose view is showing, marked instead of its place. */
-    val selectedId: String? = null,
-    val onSelect: (String) -> Unit = {},
-    val onToggle: (id: String, open: Boolean) -> Unit = { _, _ -> },
-    /** Asks for a new top-level notebook (the + beside the heading). */
-    val onNew: () -> Unit = {},
-    /** Something to do with the notebook of a row: its menu (right-click, or a long press on the phone). */
-    val onAction: (id: String, action: NotebookAction) -> Unit = { _, _ -> },
-    /** The ids of the pinned notebooks: their menus say Unpin. */
-    val pinned: Set<String> = emptySet(),
+    val sort: NotebookSort = NotebookSort.NAME,
+    val onSort: (NotebookSort) -> Unit = {},
 )
 
 class NotebookNavViewModel(
@@ -197,11 +186,18 @@ class NotebookNavViewModel(
             settingsStore.settings,
         ) { all, counts, settings ->
             NotebookTreeState(
-                NotebookTree.flatten(all, settings.openNotebooks, counts),
+                NotebookTree.flatten(
+                    all,
+                    settings.openNotebooks,
+                    counts,
+                    settings.pinnedNotebooks.toSet(),
+                    settings.notebookSort,
+                ),
                 all,
                 counts,
                 settings.pinnedNotebooks,
                 settings.recentNotebooks,
+                settings.notebookSort,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotebookTreeState())
 
@@ -259,6 +255,10 @@ class NotebookNavViewModel(
         viewModelScope.launch { settingsStore.setNotebookPinned(id, pinned) }
     }
 
+    fun onSort(sort: NotebookSort) {
+        viewModelScope.launch { settingsStore.setNotebookSort(sort) }
+    }
+
     fun onToggle(
         id: String,
         open: Boolean,
@@ -308,6 +308,8 @@ fun rememberNotebookNavState(): NotebookNavState {
             pinned = tree.pinned,
             recent = tree.recent,
             onPin = viewModel::onPin,
+            sort = tree.sort,
+            onSort = viewModel::onSort,
         )
     }
 }
@@ -319,71 +321,27 @@ class NotebookTreeState(
     val counts: Map<String, Int> = emptyMap(),
     val pinned: List<String> = emptyList(),
     val recent: List<String> = emptyList(),
+    val sort: NotebookSort = NotebookSort.NAME,
 )
 
 // ---------------------------- rows ----------------------------
 
-/** "Notebooks" and the + that makes a top-level one, over the tree. */
-@Composable
-internal fun NotebooksHeading(onNew: () -> Unit) {
-    val new = stringResource(Res.string.notebook_new)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 16.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.notebooks_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        TooltipIconButton(label = new, onClick = onNew) {
-            Icon(painterResource(Res.drawable.ic_plus), contentDescription = new)
-        }
-    }
-}
-
-/** What the tree shows while there is no notebook: a row that makes the first, and what notebooks are for. */
-@Composable
-internal fun NotebooksEmpty(onNew: () -> Unit) {
-    val new = stringResource(Res.string.notebook_new)
-    Column(Modifier.padding(horizontal = 12.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(RowHeight)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onNew)
-                    .padding(start = 40.dp, end = 16.dp),
-        ) {
-            Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(new, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp))
-        }
-        Text(
-            text = stringResource(Res.string.notebook_empty_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 28.dp, end = 16.dp, bottom = 8.dp),
-        )
-    }
-}
-
 /**
- * A notebook in the drawer: a chevron that opens and closes it (none without notebooks inside), its icon (filled
- * while its view shows), name and how many notes are directly in it, indented by its depth. Screen readers get
- * "Work, notebook, level 1, collapsed, 3 notes".
+ * A notebook on the Notebooks screen: a chevron that opens and closes what is inside it (room for one without
+ * notebooks inside, so the names line up), its folder in the colour of its top-level notebook, its name, a small pin
+ * when it is pinned, and how many notes it holds, the ones in the notebooks inside it too. A tap opens its notes; a
+ * right-click, a long press or a screen reader's custom actions offer pinning, renaming, moving and deleting.
+ * Screen readers get "Work, notebook, level 1, collapsed, 3 notes".
  */
 @Composable
-internal fun NotebookDrawerRow(
+internal fun NotebookTreeRow(
     node: NotebookNode,
-    selected: Boolean,
-    onSelect: () -> Unit,
+    onOpen: () -> Unit,
     onToggle: (Boolean) -> Unit,
-    onAction: (NotebookAction) -> Unit = {},
-    pinned: Boolean = false,
+    onAction: (NotebookAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val pinned = node.pinned
     val description = notebookDescription(node)
     val labels = actionLabels(pinned)
     val drag = LocalNotebookDrag.current
@@ -405,8 +363,7 @@ internal fun NotebookDrawerRow(
     RightClickMenu(items) {
         Box(
             modifier =
-                Modifier
-                    .padding(horizontal = 12.dp)
+                modifier
                     // The desktop drags a notebook by its row, onto another or onto the strip at the tree's foot.
                     .draggableToNotebook(drag) { DragItem.NotebookItem(node.id, node.name) }
                     .onLongPress { menuOpen = true }
@@ -420,19 +377,7 @@ internal fun NotebookDrawerRow(
                             }
                     }.notebookDropTarget(drag, node.id),
         ) {
-            NotebookRow(
-                node = node,
-                selected = selected,
-                // A tap goes into a notebook: it shows its view and opens what is inside it. The chevron only toggles.
-                onSelect = {
-                    onSelect()
-                    if (node.hasChildren && !node.isOpen) onToggle(true)
-                },
-                onToggle = onToggle,
-                description = description,
-                // A finger has no right-click: the selected row offers its menu.
-                onMore = if (drag == null) ({ menuOpen = true }) else null,
-            )
+            NotebookRow(node = node, onOpen = onOpen, onToggle = onToggle, description = description)
             // The phone's long press: the same actions, in a menu under the row.
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 for (action in NotebookAction.entries) {
@@ -500,23 +445,18 @@ private fun Modifier.onLongPress(onLongPress: () -> Unit): Modifier =
     }
 
 /**
- * One row of the tree: the notebook's chevron (room for one without notebooks inside, so icons line up), its folder
- * (filled while its view shows), name, and how many notes it holds. The highlight spans the row; only the content is
- * indented, and a faint line at each level above shows how deep the row sits.
+ * One row of the tree: the notebook's chevron, its folder, name, pin and count. Only the content is indented, and a
+ * faint line at each level above shows how deep the row sits.
  */
 @Composable
 private fun NotebookRow(
     node: NotebookNode,
-    selected: Boolean,
-    onSelect: () -> Unit,
+    onOpen: () -> Unit,
     onToggle: (Boolean) -> Unit,
     description: String,
-    /** Opens the row's menu: shown on the selected row, where there is no right-click (a finger). */
-    onMore: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val guide = colors.outlineVariant
-    val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
     val density = LocalDensity.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -524,15 +464,14 @@ private fun NotebookRow(
             Modifier
                 .fillMaxWidth()
                 .height(RowHeight)
-                .clip(CircleShape)
-                .background(if (selected) colors.secondaryContainer else Color.Transparent)
+                .clip(MaterialTheme.shapes.large)
                 .drawBehind {
                     val step = with(density) { IndentStep.toPx() }
                     for (level in 1..node.depth) {
                         val x = step * level + with(density) { GuideOffset.toPx() }
                         drawLine(guide, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
                     }
-                }.selectable(selected = selected, role = Role.Tab, onClick = onSelect)
+                }.clickable(role = Role.Button, onClick = onOpen)
                 // The name is read from its text; this adds the rest: "notebook, level 1, collapsed, 3 notes".
                 .semantics { stateDescription = description }
                 .padding(end = 16.dp),
@@ -540,42 +479,45 @@ private fun NotebookRow(
         Spacer(Modifier.width(IndentStep * node.depth))
         Chevron(node, onToggle)
         Icon(
-            painterResource(if (selected) Res.drawable.ic_folder_filled else Res.drawable.ic_folder),
+            painterResource(Res.drawable.ic_folder),
             contentDescription = null,
             tint = notebookColor(node.topLevelId),
             modifier = Modifier.size(24.dp),
         )
         Text(
             text = node.name,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+            // The top level in the serif, as the titles are: the notebooks you named first.
+            fontFamily = if (node.depth == 0) LocalSerifFont.current else null,
+            color = colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
         )
-        if (selected && onMore != null) {
-            val more = stringResource(Res.string.notebook_actions)
-            IconButton(onClick = onMore, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    painterResource(Res.drawable.ic_more_vert),
-                    contentDescription = more,
-                    tint = colors.onSecondaryContainer,
-                )
-            }
-        } else if (node.shownCount > 0) {
-            // A closed notebook counts what is inside it too, so no count hides notes; an open one, only its own.
-            Text(
-                text = node.shownCount.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor,
-                modifier = Modifier.padding(start = 8.dp),
+        if (node.pinned) {
+            // Filled: it says the notebook is on.
+            Icon(
+                painterResource(Res.drawable.ic_pin),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp).size(16.dp),
             )
         }
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = node.subtreeCount.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 
-private val RowHeight = 44.dp
-private val IndentStep = 16.dp
+/** How long a drag held over something closed waits before it opens. */
+private const val SPRING_DELAY_MS = 700L
+
+private val RowHeight = 56.dp
+private val IndentStep = 24.dp
 
 /** Where a level's line runs, from the start of that level's row: just left of its chevron's icon. */
 private val GuideOffset = 12.dp
@@ -605,148 +547,9 @@ private fun Chevron(
 private fun notebookDescription(node: NotebookNode): String {
     val state = stringResource(if (node.isOpen) Res.string.notebook_state_open else Res.string.notebook_state_closed)
     val base = stringResource(Res.string.notebook_row_description, node.depth + 1)
-    val notes = pluralStringResource(Res.plurals.notebook_notes, node.shownCount, node.shownCount)
+    val notes = pluralStringResource(Res.plurals.notebook_notes, node.subtreeCount, node.subtreeCount)
     return if (node.hasChildren) "$base, $state, $notes" else "$base, $notes"
 }
-
-/**
- * The notebooks in the rail: expanded, as rows with a chevron under a "Notebooks" heading; icon-only, the top-level
- * notebooks as items with their own name under the icon. They scroll within the room left below the places.
- */
-@Composable
-internal fun NotebookRailItems(
-    nav: NotebookNav,
-    railExpanded: Boolean,
-    /** Where the rail ends, in the window's pixels. */
-    bottom: () -> Float,
-    onSelect: (String) -> Unit,
-) {
-    var top by remember { mutableFloatStateOf(0f) }
-    val room = with(LocalDensity.current) { (bottom() - top).coerceAtLeast(0f).toDp() }
-    Column(
-        // The rail offers each child its whole height, so the tree is held to what is left below the places.
-        Modifier
-            .onGloballyPositioned { top = it.positionInWindow().y }
-            .heightIn(max = room),
-    ) {
-        // The tree scrolls; the strip for the top level stays under it, in sight however long the tree is.
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            NotebookRailRows(nav, railExpanded, onSelect)
-        }
-        if (railExpanded) LocalNotebookDrag.current?.let { TopLevelDropStrip(it) }
-    }
-}
-
-@Composable
-private fun NotebookRailRows(
-    nav: NotebookNav,
-    railExpanded: Boolean,
-    onSelect: (String) -> Unit,
-) {
-    Column {
-        Spacer(Modifier.height(12.dp))
-        if (railExpanded) {
-            NotebooksHeading(nav.onNew)
-            if (nav.rows.isEmpty()) NotebooksEmpty(nav.onNew)
-            for (node in nav.rows) {
-                NotebookDrawerRow(
-                    node = node,
-                    selected = node.id == nav.selectedId,
-                    onSelect = { onSelect(node.id) },
-                    onToggle = { open -> nav.onToggle(node.id, open) },
-                    onAction = { action -> nav.onAction(node.id, action) },
-                    pinned = node.id in nav.pinned,
-                )
-            }
-        } else {
-            NotebookRailFlyout(nav, onSelect)
-        }
-    }
-}
-
-/** How long a drag held over something closed waits before it opens. */
-private const val SPRING_DELAY_MS = 700L
-private const val FLYOUT_ID = "rail-notebooks"
-
-/**
- * The icon-only rail's one item for the notebooks: a tap opens the whole tree in a flyout beside it, so nesting is
- * not lost to the narrow rail. A drag held over it opens the flyout too, and it closes when the drag ends.
- */
-@Composable
-private fun NotebookRailFlyout(
-    nav: NotebookNav,
-    onSelect: (String) -> Unit,
-) {
-    val drag = LocalNotebookDrag.current
-    var open by remember { mutableStateOf(false) }
-    var openedByDrag by remember { mutableStateOf(false) }
-    val dragging = drag?.item != null
-    val over = dragging && drag?.isOver(FLYOUT_ID) == true
-    LaunchedEffect(over) {
-        if (over) {
-            delay(SPRING_DELAY_MS)
-            open = true
-            openedByDrag = true
-        }
-    }
-    LaunchedEffect(dragging) {
-        if (!dragging && openedByDrag) {
-            open = false
-            openedByDrag = false
-        }
-    }
-    DisposableEffect(drag) { onDispose { drag?.unregisterSpring(FLYOUT_ID) } }
-    val label = stringResource(Res.string.notebooks_title)
-    val here = nav.selectedId != null
-    Box {
-        WideNavigationRailItem(
-            selected = here,
-            onClick = { open = true },
-            icon = {
-                Icon(
-                    painterResource(if (here) Res.drawable.ic_folder_filled else Res.drawable.ic_folder),
-                    contentDescription = null,
-                )
-            },
-            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            railExpanded = false,
-            modifier = Modifier.onGloballyPositioned { drag?.registerSpring(FLYOUT_ID, it.boundsInWindow()) },
-        )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Column(Modifier.width(FlyoutWidth).heightIn(max = FlyoutMaxHeight).verticalScroll(rememberScrollState())) {
-                NotebooksHeading {
-                    open = false
-                    nav.onNew()
-                }
-                if (nav.rows.isEmpty()) {
-                    NotebooksEmpty {
-                        open = false
-                        nav.onNew()
-                    }
-                }
-                for (node in nav.rows) {
-                    NotebookDrawerRow(
-                        node = node,
-                        selected = node.id == nav.selectedId,
-                        onSelect = {
-                            open = false
-                            onSelect(node.id)
-                        },
-                        onToggle = { opened -> nav.onToggle(node.id, opened) },
-                        onAction = { action ->
-                            open = false
-                            nav.onAction(node.id, action)
-                        },
-                        pinned = node.id in nav.pinned,
-                    )
-                }
-            }
-        }
-    }
-}
-
-private val FlyoutWidth = 280.dp
-private val FlyoutMaxHeight = 420.dp
 
 // ---------------------------- the dialog ----------------------------
 

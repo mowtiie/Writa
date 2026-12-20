@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -36,6 +35,7 @@ import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
+import com.mowtiie.writa.shared.generated.resources.drawer_notebooks
 import com.mowtiie.writa.shared.generated.resources.drawer_notes
 import com.mowtiie.writa.shared.generated.resources.drawer_settings
 import com.mowtiie.writa.shared.generated.resources.drawer_tags
@@ -44,6 +44,8 @@ import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_archive_filled
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_delete_filled
+import com.mowtiie.writa.shared.generated.resources.ic_folder
+import com.mowtiie.writa.shared.generated.resources.ic_folder_filled
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_label_filled
 import com.mowtiie.writa.shared.generated.resources.ic_notes
@@ -66,6 +68,7 @@ internal enum class Place(
     val selectedIcon: DrawableResource,
 ) {
     Notes(Res.string.drawer_notes, Res.drawable.ic_notes, Res.drawable.ic_notes_filled),
+    Notebooks(Res.string.drawer_notebooks, Res.drawable.ic_folder, Res.drawable.ic_folder_filled),
     Archive(Res.string.drawer_archive, Res.drawable.ic_archive, Res.drawable.ic_archive_filled),
     Trash(Res.string.drawer_trash, Res.drawable.ic_delete, Res.drawable.ic_delete_filled),
     Tags(Res.string.drawer_tags, Res.drawable.ic_label, Res.drawable.ic_label_filled),
@@ -74,7 +77,7 @@ internal enum class Place(
 
     companion object {
         /** The places at the top of the navigation, above Settings. */
-        val content = listOf(Notes, Archive, Trash, Tags)
+        val content = listOf(Notes, Notebooks, Tags, Archive, Trash)
     }
 }
 
@@ -99,7 +102,6 @@ internal fun AppDrawer(
     wide: Boolean = false,
     syncStatus: SyncStatus? = null,
     onSync: () -> Unit = {},
-    notebooks: NotebookNav = NotebookNav(),
     content: @Composable () -> Unit,
 ) {
     val permanent = wide && selected != null
@@ -109,7 +111,7 @@ internal fun AppDrawer(
         if (permanent) {
             PermanentDrawerSheet(
                 Modifier.width(PermanentWidth),
-            ) { DrawerItems(selected, onSelect, syncStatus, onSync, notebooks) }
+            ) { DrawerItems(selected, onSelect, syncStatus, onSync) }
         }
         Box(Modifier.weight(1f)) {
             ModalNavigationDrawer(
@@ -119,7 +121,7 @@ internal fun AppDrawer(
                     // The sheet always stays, as the drawer is placed by its width: an empty drawer is 0 wide and
                     // would rest on screen. Only its items are left out while the permanent sheet shows them.
                     ModalDrawerSheet(drawerState) {
-                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync, notebooks)
+                        if (!permanent) DrawerItems(selected, onSelect, syncStatus, onSync)
                     }
                 },
             ) {
@@ -142,7 +144,6 @@ private fun DrawerItems(
     onSelect: (Place) -> Unit,
     syncStatus: SyncStatus?,
     onSync: () -> Unit,
-    notebooks: NotebookNav,
 ) {
     // As the desktop's rail: the places, then Settings right after them (About is a group in the settings), and the
     // sync card at the foot.
@@ -154,22 +155,7 @@ private fun DrawerItems(
                 fontFamily = LocalSerifFont.current,
                 modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).semantics { heading() },
             )
-            // A notebook's view marks its own row, not Notes.
-            val marked = selected.takeIf { notebooks.selectedId == null }
-            for (place in Place.content + Place.Settings) PlaceItem(place, marked, onSelect)
-            HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
-            NotebooksHeading(notebooks.onNew)
-            if (notebooks.rows.isEmpty()) NotebooksEmpty(notebooks.onNew)
-            for (node in notebooks.rows) {
-                NotebookDrawerRow(
-                    node = node,
-                    selected = node.id == notebooks.selectedId,
-                    onSelect = { notebooks.onSelect(node.id) },
-                    onToggle = { open -> notebooks.onToggle(node.id, open) },
-                    onAction = { action -> notebooks.onAction(node.id, action) },
-                    pinned = node.id in notebooks.pinned,
-                )
-            }
+            for (place in Place.content + Place.Settings) PlaceItem(place, selected, onSelect)
         }
         syncStatus?.let { status ->
             SyncCard(

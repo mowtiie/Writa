@@ -37,6 +37,8 @@ import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.editor.LocalNoteOpener
 import com.mowtiie.writa.feature.notebooks.Notebook
 import com.mowtiie.writa.feature.notebooks.NotebookTree
+import com.mowtiie.writa.feature.notebooks.NotebooksNavigation
+import com.mowtiie.writa.feature.notebooks.NotebooksScreen
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
 import com.mowtiie.writa.feature.settings.SettingsDestination
@@ -64,8 +66,8 @@ class SettingsNavigation(
 )
 
 /**
- * The one navigation graph, inside the navigation drawer. Notes, Archive, Trash, Tags and Settings are the top
- * level: the drawer switches between them, keeping at most one above the notes, so Back from any of them lands on
+ * The one navigation graph, inside the navigation drawer. Notes, Notebooks, Archive, Trash, Tags and Settings are the
+ * top level: the drawer switches between them, keeping at most one above the notes, so Back from any of them lands on
  * the notes and Back from the notes leaves the app. A tag picked on the Tags screen opens its notes (the notes screen
  * showing one tag) on top of it, so Back returns to the Tags screen; signing in opens on top of the settings. Which
  * drawer item is selected follows the back stack.
@@ -88,10 +90,13 @@ fun WritaNavHost(
     archive: @Composable (ArchiveNavigation) -> Unit = { ArchiveDestination(it.onOpenNote, it.onOpenDrawer) },
     trash: @Composable (onOpenDrawer: () -> Unit) -> Unit = { TrashDestination(onOpenDrawer = it) },
     tags: @Composable (TagsNavigation) -> Unit = { TagsDestination(it) },
+    notebooksScreen: @Composable (NotebooksNavigation, NotebookNavState) -> Unit = { navigation, state ->
+        NotebooksScreen(state, navigation)
+    },
     settings: @Composable (SettingsNavigation) -> Unit = { SettingsDestination(it) },
     /** The sync card at the foot of the drawer or the rail. */
     syncCard: @Composable () -> SyncCardState = { rememberSyncCardState() },
-    /** The notebooks in the drawer or the rail. */
+    /** The notebooks on the Notebooks screen. */
     notebooks: @Composable () -> NotebookNavState = { rememberNotebookNavState() },
 ) {
     if (authState == null) return
@@ -138,7 +143,8 @@ fun WritaNavHost(
         onCreateNote = { navController.navigate(EditorRoute(tag = tag, notebook = notebook)) },
         onOpenDrawer = openDrawer,
         onBack = { navController.popBackStack() },
-        onOpenNotebook = { navController.navigate(NotebookRoute(it)) },
+        // From a notebook's path too: the Notebooks screen stays below, so Back goes there.
+        onOpenNotebook = { navController.navigate(NotebookRoute(it)) { popUpTo<NotebooksRoute>() } },
         onNotebookAction = { id, action -> manage(id, action) },
     )
 
@@ -208,31 +214,20 @@ fun WritaNavHost(
         when {
             target == Place.Tags && inTagView -> navController.popBackStack<TagsRoute>(inclusive = false)
 
-            // A notebook's view shows as part of Notes: picking Notes there leaves it.
-            target != showing || (target == Place.Notes && inNotebook) -> navController.open(target)
+            // Likewise a notebook's view: picking Notebooks there goes back to the tree.
+            target == Place.Notebooks && inNotebook -> navController.popBackStack<NotebooksRoute>(inclusive = false)
+
+            target != showing -> navController.open(target)
         }
     }
     val selectedNotebook =
         current?.takeIf { it.destination.hasRoute(NotebookRoute::class) }?.toRoute<NotebookRoute>()?.notebook
-    val notebookNav =
-        NotebookNav(
-            rows = notebookState.rows,
-            selectedId = selectedNotebook,
-            onSelect = { id ->
-                scope.launch { drawerState.close() }
-                if (id != selectedNotebook) navController.navigate(NotebookRoute(id)) { popUpTo<NotesRoute>() }
-            },
-            onToggle = notebookState.onToggle,
-            onNew = { creatingIn = NewNotebookIn(null) },
-            onAction = manage,
-            pinned = notebookState.pinned.toSet(),
-        )
     NotebookManagement(
         request = managing,
         nav = notebookState,
         onDone = { managing = null },
-        // A notebook deleted from its own view leaves that view: back to Notes.
-        onGone = { id -> if (id == selectedNotebook) navController.popBackStack<NotesRoute>(inclusive = false) },
+        // A notebook deleted from its own view leaves that view: back to the Notebooks screen.
+        onGone = { id -> if (id == selectedNotebook) navController.popBackStack<NotebooksRoute>(inclusive = false) },
     )
     creatingIn?.let { request ->
         val parentName = request.parentId?.let { id -> notebookState.rows.firstOrNull { it.id == id }?.name }
@@ -262,6 +257,25 @@ fun WritaNavHost(
             composable<TagRoute> { entry ->
                 val tag = entry.toRoute<TagRoute>().tag
                 notesScreen(notesNavigation(tag), tag, null, entry)
+            }
+            composable<NotebooksRoute> {
+                val navigation =
+                    NotebooksNavigation(
+                        onOpenNotebook = { navController.navigate(NotebookRoute(it)) { popUpTo<NotebooksRoute>() } },
+                        onOpenDrawer = openDrawer,
+                        onNew = { creatingIn = NewNotebookIn(null) },
+                        onAction = manage,
+                    )
+                when (style) {
+                    NavigationStyle.Drawer -> {
+                        notebooksScreen(navigation, notebookState)
+                    }
+
+                    // The list pane holds the tree; a note opens in the pane beside it once a notebook shows its notes.
+                    NavigationStyle.Rail -> {
+                        ListWithEditor(newNoteTag = null) { notebooksScreen(navigation, notebookState) }
+                    }
+                }
             }
             composable<NotebookRoute> { entry ->
                 val notebook = entry.toRoute<NotebookRoute>().notebook
@@ -333,7 +347,6 @@ fun WritaNavHost(
                 wide,
                 syncStatus = sync.status,
                 onSync = sync.onSync,
-                notebooks = notebookNav,
                 content = screens,
             )
         }
@@ -380,7 +393,6 @@ fun WritaNavHost(
                     onNewNote = onNewNote,
                     collapsed = rail.collapsed,
                     onCollapsedChange = rail.onCollapsedChange,
-                    notebooks = notebookNav,
                     content = screens,
                 )
                 NotebookDragGhost(drag)
@@ -397,7 +409,8 @@ private fun isWideWindow(): Boolean =
 /** The top-level place this screen is (Tags for a tag view too), or null for any other screen. */
 private fun NavDestination.place(): Place? =
     when {
-        hasRoute(NotesRoute::class) || hasRoute(NotebookRoute::class) -> Place.Notes
+        hasRoute(NotesRoute::class) -> Place.Notes
+        hasRoute(NotebooksRoute::class) || hasRoute(NotebookRoute::class) -> Place.Notebooks
         hasRoute(ArchiveRoute::class) -> Place.Archive
         hasRoute(TrashRoute::class) -> Place.Trash
         hasRoute(TagsRoute::class) || hasRoute(TagRoute::class) -> Place.Tags
@@ -412,6 +425,7 @@ private fun NavDestination.place(): Place? =
 private fun NavController.open(place: Place) {
     when (place) {
         Place.Notes -> popBackStack<NotesRoute>(inclusive = false)
+        Place.Notebooks -> navigate(NotebooksRoute) { popUpTo<NotesRoute>() }
         Place.Archive -> navigate(ArchiveRoute) { popUpTo<NotesRoute>() }
         Place.Trash -> navigate(TrashRoute) { popUpTo<NotesRoute>() }
         Place.Tags -> navigate(TagsRoute) { popUpTo<NotesRoute>() }

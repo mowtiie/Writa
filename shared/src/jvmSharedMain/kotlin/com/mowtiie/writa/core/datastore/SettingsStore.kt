@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.mowtiie.writa.core.ui.theme.Contrast
+import com.mowtiie.writa.feature.notebooks.NotebookSort
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.tags.TagSort
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,8 @@ class SettingsStore(
     suspend fun setSort(sort: Sort) = write { it[SORT_MODE] = sort.name }
 
     suspend fun setTagSort(sort: TagSort) = write { it[TAG_SORT_MODE] = sort.name }
+
+    suspend fun setNotebookSort(sort: NotebookSort) = write { it[NOTEBOOK_SORT_MODE] = sort.name }
 
     suspend fun setNotebookOpen(
         id: String,
@@ -78,6 +81,10 @@ class SettingsStore(
             screenPrivacy = preferences[SCREEN_PRIVACY] ?: defaults.screenPrivacy,
             sort = Sort.entries.firstOrNull { it.name == preferences[SORT_MODE] } ?: defaults.sort,
             tagSort = TagSort.entries.firstOrNull { it.name == preferences[TAG_SORT_MODE] } ?: defaults.tagSort,
+            notebookSort =
+                NotebookSort.entries.firstOrNull {
+                    it.name == preferences[NOTEBOOK_SORT_MODE]
+                } ?: defaults.notebookSort,
             renderMarkdown = preferences[RENDER_MARKDOWN] ?: defaults.renderMarkdown,
             railCollapsed = preferences[RAIL_COLLAPSED] ?: defaults.railCollapsed,
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
@@ -97,6 +104,7 @@ class SettingsStore(
         val SCREEN_PRIVACY = booleanPreferencesKey("screen_privacy")
         val SORT_MODE = stringPreferencesKey("sort_mode")
         val TAG_SORT_MODE = stringPreferencesKey("tag_sort_mode")
+        val NOTEBOOK_SORT_MODE = stringPreferencesKey("notebook_sort_mode")
         val RENDER_MARKDOWN = booleanPreferencesKey("render_markdown")
         val RAIL_COLLAPSED = booleanPreferencesKey("rail_collapsed")
         val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")

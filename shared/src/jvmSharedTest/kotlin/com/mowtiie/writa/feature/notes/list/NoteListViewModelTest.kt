@@ -164,7 +164,7 @@ class NoteListViewModelTest {
     // ---------------------------- what is listed ----------------------------
 
     @Test
-    fun aNotebooksViewListsItsOwnNotesAndTheNotebooksInside() =
+    fun aNotebooksViewListsOnlyItsOwnNotesAndCountsTheNotebooksInside() =
         runTest {
             val notebooks = notebookRepository()
             val work = (notebooks.create("Work", null) as NewNotebook.Created).id
@@ -178,10 +178,7 @@ class NoteListViewModelTest {
             assertEquals(listOf("t1"), state.items.map { it.note.title })
             assertEquals("Work", state.notebook?.name)
             assertNull(state.notebook?.parentId)
-            assertEquals(
-                listOf(FolderRow(projects, "Projects", noteCount = 1, folderCount = 0)),
-                state.notebook?.folders,
-            )
+            assertEquals(1, state.notebook?.notebooksInside)
         }
 
     @Test

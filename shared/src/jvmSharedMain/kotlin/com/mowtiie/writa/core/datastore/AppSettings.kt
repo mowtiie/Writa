@@ -1,6 +1,7 @@
 package com.mowtiie.writa.core.datastore
 
 import com.mowtiie.writa.core.ui.theme.Contrast
+import com.mowtiie.writa.feature.notebooks.NotebookSort
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.tags.TagSort
 
@@ -34,6 +35,8 @@ data class AppSettings(
     val sort: Sort = Sort.NEWEST,
     /** The Tags screen's order, kept apart from the notes'. */
     val tagSort: TagSort = TagSort.MOST_USED,
+    /** The Notebooks screen's order, kept apart from the others. */
+    val notebookSort: NotebookSort = NotebookSort.NAME,
     /** Format notes as Markdown. Off keeps them plain text everywhere, for people who write literal `*` and `#`. */
     val renderMarkdown: Boolean = true,
     /** The desktop's rail kept to icons in a wide window, where it would otherwise show its labels. */

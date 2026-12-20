@@ -49,22 +49,13 @@ private data class Shown(
     val notebooks: List<Notebook>,
 )
 
-/** A notebook inside the one shown, listed above its notes. */
-data class FolderRow(
-    val id: String,
-    val name: String,
-    /** The notes directly in it. */
-    val noteCount: Int,
-    /** The notebooks directly in it. */
-    val folderCount: Int,
-)
-
-/** The notebook a list shows: its name, whether it sits inside another, and the notebooks inside it. */
+/** The notebook a list shows: its name, whether it sits inside another, and how many notebooks are inside it. */
 data class NotebookView(
     val id: String,
     val name: String,
     val parentId: String?,
-    val folders: List<FolderRow>,
+    /** The notebooks directly inside it: their notes are not in this list. */
+    val notebooksInside: Int,
     /** The notebooks above it, from the top level down: the breadcrumb of its view. */
     val ancestors: List<NotebookCrumb> = emptyList(),
     /** The top-level notebook it is in, itself at the top: the one whose colour it has. */
@@ -233,15 +224,7 @@ class NoteListViewModel(
                     parentId = here.parentId?.takeIf { parent -> all.any { it.id == parent } },
                     pinned = notebookId in pins,
                     ancestors = path.dropLast(1).map { NotebookCrumb(it.id, it.name) },
-                    folders =
-                        inside.map { child ->
-                            FolderRow(
-                                child.id,
-                                child.name,
-                                counts[child.id] ?: 0,
-                                NotebookTree.childrenOf(all, child.id).size,
-                            )
-                        },
+                    notebooksInside = inside.size,
                 )
             }.distinctUntilChanged()
         }

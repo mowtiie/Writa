@@ -42,6 +42,7 @@
     <string name="drawer_trash">Trash</string>
     <string name="drawer_settings">Settings</string>
     <string name="drawer_tags">Tags</string>
+    <string name="drawer_notebooks">Notebooks</string>
     <string name="notebook_none">No notebook</string>
     <string name="notebook_pick_title">Notebook</string>
     <string name="notebook_move_title">Move to notebook</string>
@@ -79,6 +80,11 @@
     <string name="notebook_exists">There is a notebook with this name here already</string>
     <string name="notebook_create_failed">Couldn\'t make the notebook</string>
     <string name="notebook_empty_hint">Group notes together</string>
+    <string name="notebook_empty_inside">Nothing is filed directly in this notebook. Its notes are in the notebooks inside it: go back and open one.</string>
+    <string name="notebooks_empty">No notebooks yet. Make one with New notebook, then file notes in it.</string>
+    <string name="notebooks_empty_search">No notebook matches "%1$s"</string>
+    <string name="notebooks_sort_name">Name</string>
+    <string name="notebooks_sort_most_notes">Most notes</string>
     <string name="notebook_drag_move">Move %1$s</string>
     <plurals name="notebook_drag_notes">
         <item quantity="one">Move %1$d note</item>

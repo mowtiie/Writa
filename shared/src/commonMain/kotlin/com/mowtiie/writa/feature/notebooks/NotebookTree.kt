@@ -1,5 +1,8 @@
 package com.mowtiie.writa.feature.notebooks
 
+/** How the Notebooks screen orders the notebooks of a level. Pinned ones come first either way. */
+enum class NotebookSort { NAME, MOST_NOTES }
+
 /** One row of the notebook tree: a notebook, how deep it sits, and what it holds. */
 data class NotebookNode(
     val notebook: Notebook,
@@ -14,6 +17,8 @@ data class NotebookNode(
     val subtreeCount: Int = noteCount,
     /** The top-level notebook it is in, itself at the top: the one whose colour it has. */
     val topLevelId: String = notebook.id,
+    /** Pinned to the top of its level, on this device. */
+    val pinned: Boolean = false,
 ) {
     val id: String get() = notebook.id
     val name: String get() = notebook.name
@@ -63,13 +68,13 @@ object NotebookTree {
         notebooks: List<Notebook>,
         open: Set<String>,
         noteCounts: Map<String, Int> = emptyMap(),
+        /** The ids pinned on this device: they come first among the notebooks of their level. */
+        pinned: Set<String> = emptySet(),
+        sort: NotebookSort = NotebookSort.NAME,
     ): List<NotebookNode> {
         val live = notebooks.filter { it.deletedAt == null }
         val known = live.mapTo(HashSet()) { it.id }
-        val byParent =
-            live.groupBy { effectiveParent(it, known) }.mapValues { (_, list) ->
-                list.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-            }
+        val byParent = live.groupBy { effectiveParent(it, known) }
         val rows = mutableListOf<NotebookNode>()
         val seen = HashSet<String>()
         val totals = HashMap<String, Int>()
@@ -83,12 +88,21 @@ object NotebookTree {
                 sum
             }
 
+        fun ordered(list: List<Notebook>): List<Notebook> {
+            val byName = compareBy<Notebook, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+            val pinnedFirst = compareBy<Notebook> { it.id !in pinned }
+            return when (sort) {
+                NotebookSort.NAME -> list.sortedWith(pinnedFirst.then(byName))
+                NotebookSort.MOST_NOTES -> list.sortedWith(pinnedFirst.thenByDescending { total(it.id) }.then(byName))
+            }
+        }
+
         fun visit(
             parentId: String?,
             depth: Int,
             top: String?,
         ) {
-            for (notebook in byParent[parentId].orEmpty()) {
+            for (notebook in ordered(byParent[parentId].orEmpty())) {
                 if (!seen.add(notebook.id)) continue
                 val children = byParent[notebook.id].orEmpty().size
                 val isOpen = notebook.id in open
@@ -101,6 +115,7 @@ object NotebookTree {
                         isOpen,
                         total(notebook.id),
                         top ?: notebook.id,
+                        notebook.id in pinned,
                     )
                 if (isOpen) visit(notebook.id, depth + 1, top ?: notebook.id)
             }
