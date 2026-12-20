@@ -3,6 +3,7 @@ package com.mowtiie.writa.feature.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -37,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -107,17 +111,23 @@ import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color_summa
 import com.mowtiie.writa.shared.generated.resources.settings_export
 import com.mowtiie.writa.shared.generated.resources.settings_export_done
 import com.mowtiie.writa.shared.generated.resources.settings_export_failed
-import com.mowtiie.writa.shared.generated.resources.settings_export_markdown
-import com.mowtiie.writa.shared.generated.resources.settings_export_markdown_summary
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_backup
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_backup_summary
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_export_summary
 import com.mowtiie.writa.shared.generated.resources.settings_exporting
 import com.mowtiie.writa.shared.generated.resources.settings_import
 import com.mowtiie.writa.shared.generated.resources.settings_import_done
 import com.mowtiie.writa.shared.generated.resources.settings_import_failed
 import com.mowtiie.writa.shared.generated.resources.settings_import_invalid
-import com.mowtiie.writa.shared.generated.resources.settings_import_markdown
-import com.mowtiie.writa.shared.generated.resources.settings_import_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_message
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_backup
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_backup_summary
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_markdown_files
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_markdown_files_summary
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_markdown_folder
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_markdown_folder_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_title
 import com.mowtiie.writa.shared.generated.resources.settings_import_unsupported
@@ -161,7 +171,9 @@ import com.mowtiie.writa.shared.generated.resources.settings_theme_light
 import com.mowtiie.writa.shared.generated.resources.settings_theme_system
 import com.mowtiie.writa.shared.generated.resources.settings_title
 import com.mowtiie.writa.shared.generated.resources.settings_unsent_changes
+import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -425,25 +437,13 @@ fun SettingsScreen(
                         Preference.Action(
                             title = stringResource(Res.string.settings_import),
                             summary = stringResource(Res.string.settings_import_summary),
-                            onClick = actions.onImport,
-                            icon = Res.drawable.ic_file_download,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.settings_import_markdown),
-                            summary = stringResource(Res.string.settings_import_markdown_summary),
-                            onClick = { dialog = SettingsDialog.MarkdownSource },
+                            onClick = { dialog = SettingsDialog.Import },
                             icon = Res.drawable.ic_file_download,
                         ),
                         Preference.Action(
                             title = stringResource(Res.string.settings_export),
                             summary = stringResource(Res.string.settings_export_summary),
-                            onClick = actions.onExport,
-                            icon = Res.drawable.ic_file_upload,
-                        ),
-                        Preference.Action(
-                            title = stringResource(Res.string.settings_export_markdown),
-                            summary = stringResource(Res.string.settings_export_markdown_summary),
-                            onClick = actions.onExportMarkdown,
+                            onClick = { dialog = SettingsDialog.Export },
                             icon = Res.drawable.ic_file_upload,
                         ),
                     ),
@@ -484,16 +484,57 @@ fun SettingsScreen(
             )
         }
 
-        SettingsDialog.MarkdownSource -> {
-            MarkdownSourceDialog(
-                onFiles = {
-                    dialog = null
-                    actions.onImportMarkdownFiles()
-                },
-                onFolder = {
-                    dialog = null
-                    actions.onImportMarkdownFolder()
-                },
+        SettingsDialog.Import -> {
+            val choose = { action: () -> Unit ->
+                dialog = null
+                action()
+            }
+            BackupChoiceDialog(
+                title = stringResource(Res.string.settings_import),
+                choices =
+                    listOf(
+                        BackupChoice(
+                            title = stringResource(Res.string.settings_import_option_backup),
+                            summary = stringResource(Res.string.settings_import_option_backup_summary),
+                            onClick = { choose(actions.onImport) },
+                        ),
+                        BackupChoice(
+                            title = stringResource(Res.string.settings_import_option_markdown_files),
+                            summary = stringResource(Res.string.settings_import_option_markdown_files_summary),
+                            onClick = { choose(actions.onImportMarkdownFiles) },
+                        ),
+                        BackupChoice(
+                            title = stringResource(Res.string.settings_import_option_markdown_folder),
+                            summary = stringResource(Res.string.settings_import_option_markdown_folder_summary),
+                            onClick = { choose(actions.onImportMarkdownFolder) },
+                        ),
+                    ),
+                icon = Res.drawable.ic_file_download,
+                onDismiss = { dialog = null },
+            )
+        }
+
+        SettingsDialog.Export -> {
+            val choose = { action: () -> Unit ->
+                dialog = null
+                action()
+            }
+            BackupChoiceDialog(
+                title = stringResource(Res.string.settings_export),
+                choices =
+                    listOf(
+                        BackupChoice(
+                            title = stringResource(Res.string.settings_export_option_backup),
+                            summary = stringResource(Res.string.settings_export_option_backup_summary),
+                            onClick = { choose(actions.onExport) },
+                        ),
+                        BackupChoice(
+                            title = stringResource(Res.string.settings_export_option_markdown),
+                            summary = stringResource(Res.string.settings_export_option_markdown_summary),
+                            onClick = { choose(actions.onExportMarkdown) },
+                        ),
+                    ),
+                icon = Res.drawable.ic_file_upload,
                 onDismiss = { dialog = null },
             )
         }
@@ -509,7 +550,46 @@ fun SettingsScreen(
     state.busy?.let { ProgressDialog(it) }
 }
 
-private enum class SettingsDialog { SignOut, ChangeServer, MarkdownSource }
+private enum class SettingsDialog { SignOut, ChangeServer, Import, Export }
+
+/** One way to import or export: what it is called, what it makes or reads, and what happens when it is chosen. */
+private class BackupChoice(
+    val title: String,
+    val summary: String,
+    val onClick: () -> Unit,
+)
+
+/**
+ * Import and Export each have a few ways to go about it, chosen here instead of a row in Settings for every one. A
+ * choice closes the dialog and starts its file picker.
+ */
+@Composable
+private fun BackupChoiceDialog(
+    title: String,
+    choices: List<BackupChoice>,
+    icon: DrawableResource,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            DialogContent {
+                for (choice in choices) {
+                    ListItem(
+                        onClick = choice.onClick,
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
+                        supportingContent = { Text(choice.summary) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    ) { Text(choice.title) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
+    )
+}
 
 /**
  * Backing up and syncing, step by step: connect a server, sign in, then the account with its sync status. The notes

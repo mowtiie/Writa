@@ -25,8 +25,6 @@ import com.mowtiie.writa.feature.settings.importer.FolderTags
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.markdown_import_count
 import com.mowtiie.writa.shared.generated.resources.markdown_import_duplicates
-import com.mowtiie.writa.shared.generated.resources.markdown_import_files
-import com.mowtiie.writa.shared.generated.resources.markdown_import_folder
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_full
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_last
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_none
@@ -40,7 +38,6 @@ import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_empt
 import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_large
 import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_other
 import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_unreadable
-import com.mowtiie.writa.shared.generated.resources.markdown_import_source_title
 import com.mowtiie.writa.shared.generated.resources.markdown_import_tags
 import com.mowtiie.writa.shared.generated.resources.markdown_import_title
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
@@ -49,27 +46,6 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-
-/** Asks what to import: the system's pickers can't offer files and folders in one. */
-@Composable
-internal fun MarkdownSourceDialog(
-    onFiles: () -> Unit,
-    onFolder: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.markdown_import_source_title)) },
-        text = {
-            DialogContent {
-                TextButton(onClick = onFiles) { Text(stringResource(Res.string.markdown_import_files)) }
-                TextButton(onClick = onFolder) { Text(stringResource(Res.string.markdown_import_folder)) }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.notes_confirm_cancel)) } },
-    )
-}
 
 /** What the import will do, with the choices that change it, before anything is added. */
 @Composable

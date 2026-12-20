@@ -32,8 +32,6 @@ import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.markdown_import_count
-import com.mowtiie.writa.shared.generated.resources.markdown_import_files
-import com.mowtiie.writa.shared.generated.resources.markdown_import_folder
 import com.mowtiie.writa.shared.generated.resources.markdown_import_folder_none
 import com.mowtiie.writa.shared.generated.resources.markdown_import_inline_tags
 import com.mowtiie.writa.shared.generated.resources.markdown_import_skipped_other
@@ -50,13 +48,18 @@ import com.mowtiie.writa.shared.generated.resources.settings_contrast_high
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_medium
 import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color
 import com.mowtiie.writa.shared.generated.resources.settings_export
-import com.mowtiie.writa.shared.generated.resources.settings_export_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_backup
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_backup_summary
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_markdown
+import com.mowtiie.writa.shared.generated.resources.settings_export_option_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_export_summary
 import com.mowtiie.writa.shared.generated.resources.settings_exporting
 import com.mowtiie.writa.shared.generated.resources.settings_import
 import com.mowtiie.writa.shared.generated.resources.settings_import_done
-import com.mowtiie.writa.shared.generated.resources.settings_import_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_message
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_backup
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_markdown_files
+import com.mowtiie.writa.shared.generated.resources.settings_import_option_markdown_folder
 import com.mowtiie.writa.shared.generated.resources.settings_import_title
 import com.mowtiie.writa.shared.generated.resources.settings_notes
 import com.mowtiie.writa.shared.generated.resources.settings_render_markdown
@@ -268,9 +271,13 @@ class SettingsScreenTest {
     fun exportAndImportStartTheirFlows() {
         show()
 
+        // One row each; what to import or export is chosen in the dialog it opens.
         rule.onNodeWithText(text(Res.string.settings_export)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_export_option_backup)).performClick()
         rule.onNodeWithText(text(Res.string.settings_import)).performScrollTo().performClick()
-        rule.onNodeWithText(text(Res.string.settings_export_markdown)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_import_option_backup)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_export)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_export_option_markdown)).performClick()
 
         assertEquals(listOf("export", "import", "exportMarkdown"), calls)
     }
@@ -279,10 +286,10 @@ class SettingsScreenTest {
     fun markdownImportAsksForFilesOrAFolder() {
         show()
 
-        rule.onNodeWithText(text(Res.string.settings_import_markdown_summary)).performScrollTo().performClick()
-        rule.onNodeWithText(text(Res.string.markdown_import_files)).performClick()
-        rule.onNodeWithText(text(Res.string.settings_import_markdown_summary)).performScrollTo().performClick()
-        rule.onNodeWithText(text(Res.string.markdown_import_folder)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_import)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_import_option_markdown_files)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_import)).performScrollTo().performClick()
+        rule.onNodeWithText(text(Res.string.settings_import_option_markdown_folder)).performClick()
 
         assertEquals(listOf("markdownFiles", "markdownFolder"), calls)
     }
@@ -311,7 +318,10 @@ class SettingsScreenTest {
     fun theExportSaysItIsNotEncrypted() {
         show()
 
-        rule.onNodeWithText(text(Res.string.settings_export_summary)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_export)).performScrollTo().performClick()
+
+        rule.onNodeWithText(text(Res.string.settings_export_option_backup_summary)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.settings_export_option_markdown_summary)).assertIsDisplayed()
     }
 
     @Test
