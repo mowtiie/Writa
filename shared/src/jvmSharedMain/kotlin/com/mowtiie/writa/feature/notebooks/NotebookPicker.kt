@@ -227,10 +227,11 @@ fun NotebookPickerDialog(
     if (creating && onCreate != null) {
         NewNotebookDialog(
             parentName = null,
-            onCreate = { name ->
+            onCreate = { name, _ ->
                 onCreate(name).also { made -> if (made is NewNotebook.Created) pick(made.id) }
             },
             onDismiss = { creating = false },
+            withDescription = false,
         )
     }
 }

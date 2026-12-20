@@ -52,8 +52,11 @@
     <string name="notebook_line_description">Notebook: %1$s. Tap to change.</string>
     <string name="notebook_moved_message">Moved to %1$s</string>
     <string name="notebook_path_separator"> › </string>
-    <string name="notebook_rename">Rename</string>
-    <string name="notebook_rename_title">Rename notebook</string>
+    <string name="notebook_rename">Edit</string>
+    <string name="notebook_rename_title">Edit notebook</string>
+    <string name="notebook_save">Save</string>
+    <string name="notebook_description_label">Description</string>
+    <string name="notebook_description_helper">This field is optional</string>
     <string name="notebook_rename_failed">Couldn\'t change the notebook</string>
     <string name="notebook_move_notebook">Move to…</string>
     <string name="notebook_move_notebook_title">Move notebook</string>

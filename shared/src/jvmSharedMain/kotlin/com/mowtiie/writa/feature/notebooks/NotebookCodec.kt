@@ -21,21 +21,32 @@ class NotebookCodec(
             createdAt = notebook.createdAt,
             updatedAt = notebook.updatedAt,
             deletedAt = notebook.deletedAt,
-            payload = crypto.encrypt(key(notebook.id), json.encodeToString(NamePayload(notebook.name))),
+            payload =
+                crypto.encrypt(
+                    key(notebook.id),
+                    json.encodeToString(NotebookPayload(notebook.name, notebook.description)),
+                ),
             dirty = notebook.dirty,
         )
 
     /** The notebook, or null if its name cannot be read any more. */
     fun decode(entity: NotebookEntity): Notebook? {
-        val name = nameOf(key(entity.id), entity.payload) ?: return null
+        val plain = crypto.decrypt(key(entity.id), entity.payload) ?: return null
+        val payload =
+            try {
+                json.decodeFromString<NotebookPayload>(plain)
+            } catch (_: SerializationException) {
+                return null
+            }
         return Notebook(
             id = entity.id,
-            name = name,
+            name = payload.name,
             parentId = entity.parentId,
             createdAt = entity.createdAt,
             updatedAt = entity.updatedAt,
             deletedAt = entity.deletedAt,
             dirty = entity.dirty,
+            description = payload.description,
         )
     }
 
@@ -81,5 +92,12 @@ class NotebookCodec(
     @Serializable
     private class NamePayload(
         val name: String,
+    )
+
+    /** What is kept of a notebook behind its key: older rows have no description. */
+    @Serializable
+    private class NotebookPayload(
+        val name: String,
+        val description: String = "",
     )
 }

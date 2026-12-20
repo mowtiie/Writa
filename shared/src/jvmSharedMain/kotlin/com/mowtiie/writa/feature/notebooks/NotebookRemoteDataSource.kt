@@ -49,6 +49,7 @@ class NotebookRemoteDataSource(
                 put("id", notebook.id)
                 put("name", notebook.name)
                 put("parent_id", notebook.parentId?.let(::JsonPrimitive) ?: JsonNull)
+                put("description", notebook.description)
                 if (notebook.createdAt.isNotEmpty()) put("created_at", notebook.createdAt)
                 put("deleted_at", notebook.deletedAt?.let(::JsonPrimitive) ?: JsonNull)
             },

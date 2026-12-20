@@ -113,10 +113,14 @@ create table if not exists public.notebooks (
                   references auth.users (id) on delete cascade,
   name       text not null,
   parent_id  uuid,
+  description text not null default '',
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   deleted_at timestamptz
 );
+
+-- For databases that made the table before notebooks had a description.
+alter table public.notebooks add column if not exists description text not null default '';
 
 create table if not exists public.tags (
   id         uuid primary key,

@@ -58,8 +58,6 @@ data class NotebookView(
     val notebooksInside: Int,
     /** The notebooks above it, from the top level down: the breadcrumb of its view. */
     val ancestors: List<NotebookCrumb> = emptyList(),
-    /** The top-level notebook it is in, itself at the top: the one whose colour it has. */
-    val topLevelId: String = id,
     /** Pinned to the top of the navigation on this device. */
     val pinned: Boolean = false,
 )
@@ -219,7 +217,6 @@ class NoteListViewModel(
                 val path = NotebookTree.path(all, notebookId)
                 NotebookView(
                     id = here.id,
-                    topLevelId = path.firstOrNull()?.id ?: here.id,
                     name = here.name,
                     parentId = here.parentId?.takeIf { parent -> all.any { it.id == parent } },
                     pinned = notebookId in pins,

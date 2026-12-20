@@ -148,6 +148,34 @@ class NotebookRepositoryTest {
     private fun names() = all().map { it.name }.sorted()
 
     @Test
+    fun aDescriptionIsOptionalTrimmedAndKeptThroughRenamingAndEditing() {
+        val plain = (create("Plain") as NewNotebook.Created).id
+        assertEquals("", all().first { it.id == plain }.description)
+
+        val work =
+            (
+                runBlocking {
+                    repository.create(
+                        "Work",
+                        null,
+                        "  Clients and invoices  ",
+                    )
+                } as NewNotebook.Created
+            ).id
+        assertEquals("Clients and invoices", all().first { it.id == work }.description)
+
+        // Renaming without a description leaves it; passing one replaces it, and "" clears it.
+        runBlocking { repository.rename(work, "Job") }
+        assertEquals("Clients and invoices", all().first { it.id == work }.description)
+        runBlocking { repository.rename(work, "Job", description = "Everything for work") }
+        assertEquals("Everything for work", all().first { it.id == work }.description)
+        // The name alone unchanged, the description alone edited.
+        assertEquals(NotebookEdit.Done, runBlocking { repository.rename(work, "Job", description = "") })
+        assertEquals("", all().first { it.id == work }.description)
+        assertEquals("Job", all().first { it.id == work }.name)
+    }
+
+    @Test
     fun renamingChangesTheNameAndAClashAsksFirst() {
         val work = id("Work")
         val home = id("Home")

@@ -250,6 +250,8 @@ import com.mowtiie.writa.shared.generated.resources.notes_title
 import com.mowtiie.writa.shared.generated.resources.notes_trashed
 import com.mowtiie.writa.shared.generated.resources.notes_undo
 import com.mowtiie.writa.shared.generated.resources.settings_sync_now
+import com.mowtiie.writa.shared.generated.resources.tag_delete
+import com.mowtiie.writa.shared.generated.resources.tag_rename
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -263,14 +265,16 @@ class NotesNavigation(
     val onOpenDrawer: () -> Unit = {},
     /** Leaves a tag view, back to the Tags screen it was opened from. */
     val onBack: () -> Unit = {},
-    /** A tag to show only the notes of (the desktop's Tags page sends it); [onShowTagHandled] once it is shown. */
-    val showTag: String? = null,
-    val onShowTagHandled: () -> Unit = {},
     /** Opens a notebook's view, from a notebook listed in another's. */
     val onOpenNotebook: (String) -> Unit = {},
     /** Asks for something to be done with the notebook with this id: a new notebook in it, renaming, moving, deleting. */
     val onNotebookAction: (id: String, action: NotebookAction) -> Unit = { _, _ -> },
+    /** Asks for something to be done with the tag in view: renaming it or deleting it, in every note. */
+    val onTagAction: (tag: String, action: TagAction) -> Unit = { _, _ -> },
 )
+
+/** What can be done with a tag from its own view's menu. */
+enum class TagAction { Rename, Delete }
 
 /** What the user can do on the list, apart from going elsewhere. */
 class NotesActions(
@@ -323,12 +327,6 @@ fun NotesDestination(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onScreenStopped() }
-    LaunchedEffect(navigation.showTag) {
-        navigation.showTag?.let { tag ->
-            viewModel.showOnlyTag(tag)
-            navigation.onShowTagHandled()
-        }
-    }
     val actions =
         remember(viewModel) {
             NotesActions(
@@ -592,7 +590,10 @@ private fun DesktopNotesHeader(
         onSearchChange = actions.onSearchChange,
         onSearchClose = actions.onSearchClose,
         sort = { SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected) },
-        actions = { state.notebook?.let { NotebookMenuButton(it, navigation) } },
+        actions = {
+            state.notebook?.let { NotebookMenuButton(it, navigation) }
+            state.tag?.let { TagMenuButton(it, navigation) }
+        },
         aboveTitle =
             state.notebook?.takeIf { it.ancestors.isNotEmpty() }?.let { notebook ->
                 { NotebookPath(notebook, navigation.onOpenNotebook) }
@@ -600,7 +601,7 @@ private fun DesktopNotesHeader(
         // At the top level there is no path to carry the colour: it sits beside the name.
         titleMark =
             state.notebook?.takeIf { it.ancestors.isEmpty() }?.let { notebook ->
-                { NotebookMark(notebook.topLevelId, Modifier.padding(end = 8.dp), height = 20.dp) }
+                { NotebookMark(Modifier.padding(end = 8.dp), height = 20.dp) }
             },
     )
 }
@@ -612,7 +613,7 @@ private fun NotebookPath(
     onOpen: (String) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        NotebookMark(notebook.topLevelId, Modifier.padding(end = 6.dp))
+        NotebookMark(Modifier.padding(end = 6.dp))
         NotebookBreadcrumb(notebook.ancestors, onOpen)
     }
 }
@@ -688,6 +689,38 @@ private fun NotebookMenuButton(
                     onClick = {
                         open = false
                         navigation.onNotebookAction(notebook.id, action)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** ⋮ in a tag's bar: renaming or deleting the tag, which changes every note that has it. */
+@Composable
+private fun TagMenuButton(
+    tag: String,
+    navigation: NotesNavigation,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        val more = stringResource(Res.string.notebook_more)
+        TooltipIconButton(label = more, onClick = { open = true }) {
+            Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val items =
+                listOf(
+                    Triple(TagAction.Rename, Res.string.tag_rename, Res.drawable.ic_edit),
+                    Triple(TagAction.Delete, Res.string.tag_delete, Res.drawable.ic_delete),
+                )
+            for ((action, label, icon) in items) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        navigation.onTagAction(tag, action)
                     },
                 )
             }
@@ -868,7 +901,7 @@ private fun NotesTopBar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // At the top level there is no path to carry the colour: it sits beside the name.
                     if (notebook != null && notebook.ancestors.isEmpty()) {
-                        NotebookMark(notebook.topLevelId, Modifier.padding(end = 8.dp), height = 20.dp)
+                        NotebookMark(Modifier.padding(end = 8.dp), height = 20.dp)
                     }
                     TopBarTitle(title ?: stringResource(Res.string.notes_title))
                 }
@@ -893,6 +926,7 @@ private fun NotesTopBar(
             }
             SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected)
             state.notebook?.let { NotebookMenuButton(it, navigation) }
+            state.tag?.let { TagMenuButton(it, navigation) }
         },
     )
 }

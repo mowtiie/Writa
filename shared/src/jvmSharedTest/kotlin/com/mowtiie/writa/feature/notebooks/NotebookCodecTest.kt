@@ -20,6 +20,20 @@ class NotebookCodecTest {
     }
 
     @Test
+    fun aDescriptionTravelsWithTheNameAndAnOlderRowHasNone() {
+        val notebook = Notebook("n1", "Work", null, "2026-12-01T10:00:00Z", null, description = "Clients and invoices")
+        assertEquals(notebook, codec.decode(codec.encode(notebook)))
+
+        // A row written before descriptions existed holds only the name.
+        val older =
+            codec
+                .encode(
+                    notebook,
+                ).copy(payload = FakeNoteCrypto().encrypt("notebook:n1", """{"name":"Work"}"""))
+        assertEquals("", codec.decode(older)?.description)
+    }
+
+    @Test
     fun aTagSurvivesTheRoundTrip() {
         val tag = TagRecord("t1", "ideas", "2026-12-01T10:00:00Z", null)
         assertEquals(tag, codec.decode(codec.encode(tag)))

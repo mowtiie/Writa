@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalWideNavigationRail
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -144,44 +147,65 @@ internal fun AppRail(
                         .width(IntrinsicSize.Max)
                         .background(MaterialTheme.colorScheme.surfaceContainer),
                 ) {
-                    WideNavigationRail(
-                        state = dockedState,
-                        modifier = Modifier.weight(1f),
-                        // The places in the middle of the rail, New note among them; ≡ stays at the top.
-                        arrangement = Arrangement.Center,
-                        // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
-                        colors =
-                            WideNavigationRailDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            ),
-                        // ≡ alone at the top (the window's title names the app): in a wide window it switches the
-                        // rail between labels and icons; narrower, it opens the expanded rail over the screen.
-                        header = {
-                            when {
-                                mode != RailMode.Expanded -> {
-                                    RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
-                                        scope.launch { modalState.expand() }
-                                    }
-                                }
+                    // Where the places may be centred: under the header (≡ and the FAB), above the sync card. The rail
+                    // lays its own content out from the top, so the places are laid over it instead.
+                    var boxTop by remember { mutableFloatStateOf(0f) }
+                    var headerBottom by remember { mutableFloatStateOf(0f) }
+                    Box(Modifier.weight(1f).onGloballyPositioned { boxTop = it.positionInWindow().y }) {
+                        WideNavigationRail(
+                            state = dockedState,
+                            modifier = Modifier.fillMaxSize(),
+                            // Its own tone, so the navigation stands apart from the screens (frame 01's drawer).
+                            colors =
+                                WideNavigationRailDefaults.colors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                ),
+                            // ≡ and, under it, New note: the rail's one action, a FAB (extended once the rail is) at
+                            // the top, top-aligned with ≡ and above the destinations, whatever the screen. ≡ switches
+                            // the rail between labels and icons in a wide window; narrower, it opens the expanded rail
+                            // over the screen.
+                            header = {
+                                Column(
+                                    Modifier.onGloballyPositioned {
+                                        headerBottom = it.positionInWindow().y + it.size.height
+                                    },
+                                ) {
+                                    when {
+                                        mode != RailMode.Expanded -> {
+                                            RailMenuButton(Res.string.drawer_open, Res.drawable.ic_menu) {
+                                                scope.launch { modalState.expand() }
+                                            }
+                                        }
 
-                                expanded -> {
-                                    RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
-                                        onCollapsedChange(true)
-                                    }
-                                }
+                                        expanded -> {
+                                            RailMenuButton(Res.string.rail_collapse, Res.drawable.ic_menu_open) {
+                                                onCollapsedChange(true)
+                                            }
+                                        }
 
-                                else -> {
-                                    RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
-                                        onCollapsedChange(false)
+                                        else -> {
+                                            RailMenuButton(Res.string.rail_expand, Res.drawable.ic_menu) {
+                                                onCollapsedChange(false)
+                                            }
+                                        }
                                     }
+                                    onNewNote?.let { NewNoteButton(expanded, it) }
+                                    // Room under the FAB, so the places never touch it, collapsed or not.
+                                    Spacer(Modifier.height(16.dp))
                                 }
-                            }
-                        },
-                    ) {
-                        // New note: the rail's one action, there whatever the screen, above the places.
-                        onNewNote?.let { NewNoteButton(expanded, it) }
-                        // Settings right after the places, as note apps list it.
-                        RailItems(Place.content + Place.Settings, selected, expanded, onSelect)
+                            },
+                        ) {}
+                        // The places in the middle of what is left under the header, Settings right after them.
+                        val headerHeight =
+                            with(LocalDensity.current) { (headerBottom - boxTop).coerceAtLeast(0f).toDp() }
+                        Column(
+                            Modifier.fillMaxSize().padding(top = headerHeight),
+                            // The icon-only rail's items have their labels under them, so they need room between.
+                            verticalArrangement =
+                                Arrangement.spacedBy(if (expanded) 0.dp else 12.dp, Alignment.CenterVertically),
+                        ) {
+                            RailItems(Place.content + Place.Settings, selected, expanded, onSelect)
+                        }
                     }
                     // Lined up with the items above: at their start when expanded, centred when not.
                     Column(
@@ -271,9 +295,11 @@ private fun NewNoteButton(
 ) {
     val label = stringResource(Res.string.editor_title_new)
     val modifier = Modifier.padding(start = 20.dp, top = 12.dp)
+    // Nested in the rail, a FAB rests at level 0 (Material 3's guideline), its container colour doing the lifting.
+    val flat = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
     if (expanded) {
         // The content form, so the label is the button's text (the icon-and-text form hides it from screen readers).
-        ExtendedFloatingActionButton(onClick = onClick, modifier = modifier) {
+        ExtendedFloatingActionButton(onClick = onClick, modifier = modifier, elevation = flat) {
             Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = null)
             Spacer(Modifier.width(12.dp))
             Text(label)
@@ -285,7 +311,7 @@ private fun NewNoteButton(
             state = rememberTooltipState(),
             modifier = modifier,
         ) {
-            FloatingActionButton(onClick = onClick) {
+            FloatingActionButton(onClick = onClick, elevation = flat) {
                 Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
             }
         }

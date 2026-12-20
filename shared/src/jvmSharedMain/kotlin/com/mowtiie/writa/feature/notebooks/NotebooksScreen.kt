@@ -192,7 +192,6 @@ fun NotebooksScreen(
                                     NotebookTree.descendantIds(state.all, match.id).sumOf { state.counts[it] ?: 0 }
                             NotebookMatchRow(
                                 match = match,
-                                topLevelId = NotebookTree.path(state.all, match.id).firstOrNull()?.id ?: match.id,
                                 count = total,
                                 onOpen = { navigation.onOpenNotebook(match.id) },
                             )
@@ -217,20 +216,18 @@ fun NotebooksScreen(
 @Composable
 private fun NotebookMatchRow(
     match: NotebookMatch,
-    topLevelId: String,
     count: Int,
     onOpen: () -> Unit,
 ) {
     val notes = pluralStringResource(Res.plurals.notebook_notes, count, count)
     val above = match.path.dropLast(1)
     ListItem(
-        headlineContent = { Text(match.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent =
             above.takeIf { it.isNotEmpty() }?.let { path ->
                 { Text(path.joinToString(" › "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
         leadingContent = {
-            Icon(painterResource(Res.drawable.ic_folder), contentDescription = null, tint = notebookColor(topLevelId))
+            Icon(painterResource(Res.drawable.ic_folder), contentDescription = null, tint = notebookColor())
         },
         trailingContent = { Text(count.toString(), style = MaterialTheme.typography.labelLarge) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -239,7 +236,9 @@ private fun NotebookMatchRow(
                 .clip(MaterialTheme.shapes.large)
                 .clickable(role = Role.Button, onClick = onOpen)
                 .semantics { contentDescription = "${match.pathText()}, $notes" },
-    )
+    ) {
+        Text(match.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 private fun sortLabel(sort: NotebookSort): StringResource =

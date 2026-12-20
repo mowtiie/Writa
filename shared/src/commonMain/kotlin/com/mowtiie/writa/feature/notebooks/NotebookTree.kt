@@ -15,8 +15,6 @@ data class NotebookNode(
     val isOpen: Boolean,
     /** The notes in it and in every notebook inside it, at any depth. */
     val subtreeCount: Int = noteCount,
-    /** The top-level notebook it is in, itself at the top: the one whose colour it has. */
-    val topLevelId: String = notebook.id,
     /** Pinned to the top of its level, on this device. */
     val pinned: Boolean = false,
 ) {
@@ -31,6 +29,10 @@ data class NotebookNode(
 /** The notebooks as a tree, read from the flat list that is stored. Pure, so it is easy to test. */
 object NotebookTree {
     const val MAX_NAME_LENGTH = 60
+    const val MAX_DESCRIPTION_LENGTH = 200
+
+    /** A description as stored: trimmed and not longer than [MAX_DESCRIPTION_LENGTH]; line breaks are kept. */
+    fun cleanDescription(raw: String?): String = raw.orEmpty().trim().take(MAX_DESCRIPTION_LENGTH)
 
     /** A name as stored: whitespace folded and trimmed, and not longer than [MAX_NAME_LENGTH]. */
     fun clean(raw: String?): String =
@@ -100,7 +102,6 @@ object NotebookTree {
         fun visit(
             parentId: String?,
             depth: Int,
-            top: String?,
         ) {
             for (notebook in ordered(byParent[parentId].orEmpty())) {
                 if (!seen.add(notebook.id)) continue
@@ -114,13 +115,12 @@ object NotebookTree {
                         noteCounts[notebook.id] ?: 0,
                         isOpen,
                         total(notebook.id),
-                        top ?: notebook.id,
                         notebook.id in pinned,
                     )
-                if (isOpen) visit(notebook.id, depth + 1, top ?: notebook.id)
+                if (isOpen) visit(notebook.id, depth + 1)
             }
         }
-        visit(null, 0, null)
+        visit(null, 0)
         return rows
     }
 

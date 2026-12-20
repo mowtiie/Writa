@@ -73,6 +73,7 @@ class NotebookRepository(
     suspend fun create(
         name: String,
         parentId: String?,
+        description: String = "",
     ): NewNotebook {
         val clean = NotebookTree.clean(name)
         if (clean.isEmpty()) return NewNotebook.Invalid
@@ -82,7 +83,9 @@ class NotebookRepository(
             .firstOrNull { NotebookTree.key(it.name) == NotebookTree.key(clean) }
             ?.let { return NewNotebook.Exists(it.id) }
         val id = UUID.randomUUID().toString()
-        cache.saveNotebook(Notebook(id, clean, parentId, "", null))
+        cache.saveNotebook(
+            Notebook(id, clean, parentId, "", null, description = NotebookTree.cleanDescription(description)),
+        )
         syncEngine.trigger()
         return NewNotebook.Created(id)
     }
@@ -141,18 +144,27 @@ class NotebookRepository(
         id: String,
         name: String,
         merge: Boolean = false,
+        /** The new description, or null to leave it as it is. */
+        description: String? = null,
     ): NotebookEdit {
         val clean = NotebookTree.clean(name)
         val all = cache.observeNotebooks().first()
         val notebook = all.firstOrNull { it.id == id }
         if (clean.isEmpty() || notebook == null) return NotebookEdit.Invalid
-        if (clean == notebook.name) return NotebookEdit.Done
+        val described = description?.let(NotebookTree::cleanDescription) ?: notebook.description
+        if (clean == notebook.name) {
+            if (described != notebook.description) {
+                cache.saveNotebook(notebook.copy(description = described))
+                syncEngine.trigger()
+            }
+            return NotebookEdit.Done
+        }
         val clash = clashIn(all, notebook.parentId, clean, except = id)
         if (clash != null) {
             if (!merge) return NotebookEdit.Clash(clash.id, clash.name)
             mergeInto(id, clash.id)
         } else {
-            cache.saveNotebook(notebook.copy(name = clean))
+            cache.saveNotebook(notebook.copy(name = clean, description = described))
         }
         syncEngine.trigger()
         return NotebookEdit.Done

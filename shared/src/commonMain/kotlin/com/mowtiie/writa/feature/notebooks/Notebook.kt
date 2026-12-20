@@ -10,6 +10,8 @@ data class Notebook(
     val deletedAt: String? = null,
     /** The server has not seen the latest change. */
     val dirty: Boolean = false,
+    /** What the notebook is for, in the user's words; empty when none was written. */
+    val description: String = "",
 )
 
 /** A tag that exists on its own, whether or not a note carries it. */

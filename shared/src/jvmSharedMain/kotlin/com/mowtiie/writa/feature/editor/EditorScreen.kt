@@ -1272,7 +1272,7 @@ private fun NotebookLine(
                 .minimumInteractiveComponentSize()
                 .clickable(onClickLabel = stringResource(Res.string.notebook_choose), onClick = open),
     ) {
-        NotebookIcon(path.firstOrNull()?.id)
+        NotebookIcon(path.isNotEmpty())
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
@@ -1288,10 +1288,10 @@ private fun NotebookLine(
  * take the same room, so the line does not move when a notebook is chosen.
  */
 @Composable
-private fun NotebookIcon(topLevelId: String?) {
+private fun NotebookIcon(filed: Boolean) {
     Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-        if (topLevelId != null) {
-            NotebookMark(topLevelId)
+        if (filed) {
+            NotebookMark()
         } else {
             Icon(
                 painterResource(Res.drawable.ic_folder),
@@ -1595,7 +1595,7 @@ internal fun NotePreview(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    NotebookIcon(path.first().id)
+                    NotebookIcon(true)
                     Text(
                         text = filedIn.joinToString(stringResource(Res.string.notebook_path_separator)),
                         style = MaterialTheme.typography.labelLarge,

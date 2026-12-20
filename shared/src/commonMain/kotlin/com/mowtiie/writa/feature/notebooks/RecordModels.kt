@@ -12,6 +12,7 @@ data class RemoteNotebook(
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("deleted_at") val deletedAt: String? = null,
+    val description: String? = null,
 )
 
 /** A row of the server's `tags` table. */
@@ -24,6 +25,7 @@ data class RemoteTag(
     @SerialName("deleted_at") val deletedAt: String? = null,
 )
 
-fun RemoteNotebook.toNotebook() = Notebook(id, name, parentId, createdAt.orEmpty(), updatedAt, deletedAt)
+fun RemoteNotebook.toNotebook() =
+    Notebook(id, name, parentId, createdAt.orEmpty(), updatedAt, deletedAt, description = description.orEmpty())
 
 fun RemoteTag.toTagRecord() = TagRecord(id, name, createdAt.orEmpty(), updatedAt, deletedAt)

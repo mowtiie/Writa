@@ -85,6 +85,7 @@ import com.mowtiie.writa.feature.notebooks.DeleteNotebookDialog
 import com.mowtiie.writa.feature.notebooks.MergeNotebooksDialog
 import com.mowtiie.writa.feature.notebooks.NewNotebook
 import com.mowtiie.writa.feature.notebooks.Notebook
+import com.mowtiie.writa.feature.notebooks.NotebookDescriptionField
 import com.mowtiie.writa.feature.notebooks.NotebookEdit
 import com.mowtiie.writa.feature.notebooks.NotebookNode
 import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
@@ -149,15 +150,17 @@ class NotebookNavState(
     val rows: List<NotebookNode> = emptyList(),
     val onToggle: (id: String, open: Boolean) -> Unit = { _, _ -> },
     /** Makes a notebook; the result says whether it was made, or the name is taken. */
-    val onCreate: suspend (name: String, parentId: String?) -> NewNotebook = { _, _ -> NewNotebook.Invalid },
+    val onCreate: suspend (name: String, parentId: String?, description: String) -> NewNotebook =
+        { _, _, _ -> NewNotebook.Invalid },
     /** Every notebook, and the notes directly in each, for the dialogs that rename, move and delete. */
     val all: List<Notebook> = emptyList(),
     val counts: Map<String, Int> = emptyMap(),
     val onRename: suspend (
         id: String,
         name: String,
+        description: String,
         merge: Boolean,
-    ) -> NotebookEdit = { _, _, _ -> NotebookEdit.Invalid },
+    ) -> NotebookEdit = { _, _, _, _ -> NotebookEdit.Invalid },
     val onMove: suspend (
         id: String,
         parentId: String?,
@@ -204,8 +207,9 @@ class NotebookNavViewModel(
     suspend fun rename(
         id: String,
         name: String,
+        description: String,
         merge: Boolean,
-    ): NotebookEdit = attempt { notebooks.rename(id, name, merge) }
+    ): NotebookEdit = attempt { notebooks.rename(id, name, merge, description) }
 
     suspend fun move(
         id: String,
@@ -269,9 +273,10 @@ class NotebookNavViewModel(
     suspend fun create(
         name: String,
         parentId: String?,
+        description: String,
     ): NewNotebook =
         try {
-            notebooks.create(name, parentId).also { made ->
+            notebooks.create(name, parentId, description).also { made ->
                 // A new notebook inside another opens it, so the new one is in sight.
                 if (made is NewNotebook.Created && parentId != null) settingsStore.setNotebookOpen(parentId, true)
             }
@@ -328,7 +333,7 @@ class NotebookTreeState(
 
 /**
  * A notebook on the Notebooks screen: a chevron that opens and closes what is inside it (room for one without
- * notebooks inside, so the names line up), its folder in the colour of its top-level notebook, its name, a small pin
+ * notebooks inside, so the names line up), its folder in the notebook colour, its name, a small pin
  * when it is pinned, and how many notes it holds, the ones in the notebooks inside it too. A tap opens its notes; a
  * right-click, a long press or a screen reader's custom actions offer pinning, renaming, moving and deleting.
  * Screen readers get "Work, notebook, level 1, collapsed, 3 notes".
@@ -481,7 +486,7 @@ private fun NotebookRow(
         Icon(
             painterResource(Res.drawable.ic_folder),
             contentDescription = null,
-            tint = notebookColor(node.topLevelId),
+            tint = notebookColor(),
             modifier = Modifier.size(24.dp),
         )
         Text(
@@ -560,10 +565,13 @@ private fun notebookDescription(node: NotebookNode): String {
 @Composable
 fun NewNotebookDialog(
     parentName: String?,
-    onCreate: suspend (String) -> NewNotebook,
+    onCreate: suspend (name: String, description: String) -> NewNotebook,
     onDismiss: () -> Unit,
+    /** Whether to offer the optional description (a quick "New notebook…" from a picker leaves it out). */
+    withDescription: Boolean = true,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
     var taken by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -579,7 +587,7 @@ fun NewNotebookDialog(
         if (clean.isNotEmpty() && !busy) {
             busy = true
             scope.launch {
-                when (onCreate(clean)) {
+                when (onCreate(clean, NotebookTree.cleanDescription(description))) {
                     is NewNotebook.Created -> {
                         onDismiss()
                     }
@@ -616,10 +624,15 @@ fun NewNotebookDialog(
                     isError = taken || failed,
                     supportingText = problem?.let { text -> { Text(text) } },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            autoCorrectEnabled = false,
+                            imeAction = if (withDescription) ImeAction.Next else ImeAction.Done,
+                        ),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
                     modifier = Modifier.focusRequester(focus),
                 )
+                if (withDescription) NotebookDescriptionField(description) { description = it }
             }
         },
         confirmButton = {
@@ -684,7 +697,8 @@ internal fun NotebookManagement(
         NotebookAction.Rename -> {
             RenameNotebookDialog(
                 name = notebook.name,
-                onRename = { name, mergeThem -> nav.onRename(notebook.id, name, mergeThem) },
+                description = notebook.description,
+                onRename = { name, description, mergeThem -> nav.onRename(notebook.id, name, description, mergeThem) },
                 onDismiss = onDone,
             )
         }

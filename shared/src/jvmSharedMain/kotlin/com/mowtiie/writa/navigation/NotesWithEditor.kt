@@ -62,16 +62,7 @@ internal fun NotesWithEditor(
     notes: @Composable (NotesNavigation) -> Unit,
     newNoteRequested: Boolean = false,
     onNewNoteHandled: () -> Unit = {},
-    /** A note to open in the pane (the desktop's Tags page sends it); [onOpenNoteHandled] once it is open. */
-    openNoteRequested: Long? = null,
-    onOpenNoteHandled: () -> Unit = {},
 ) = ListWithEditor(newNoteTag = tag, newNoteNotebook = notebook) { openers ->
-    LaunchedEffect(openNoteRequested, openers) {
-        openNoteRequested?.let { id ->
-            openers.onOpenNote(id)
-            onOpenNoteHandled()
-        }
-    }
     LaunchedEffect(newNoteRequested, openers) {
         if (newNoteRequested) {
             openers.onCreateNote()
@@ -85,10 +76,9 @@ internal fun NotesWithEditor(
                 onCreateNote = openers.onCreateNote,
                 onOpenDrawer = navigation.onOpenDrawer,
                 onBack = navigation.onBack,
-                showTag = navigation.showTag,
-                onShowTagHandled = navigation.onShowTagHandled,
                 onOpenNotebook = navigation.onOpenNotebook,
                 onNotebookAction = navigation.onNotebookAction,
+                onTagAction = navigation.onTagAction,
             )
         }
     notes(listNavigation)

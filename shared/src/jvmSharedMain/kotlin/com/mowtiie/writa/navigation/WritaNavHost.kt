@@ -15,6 +15,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -26,6 +28,7 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
+import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.LocalListPaneWidth
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
@@ -41,9 +44,13 @@ import com.mowtiie.writa.feature.notebooks.NotebooksNavigation
 import com.mowtiie.writa.feature.notebooks.NotebooksScreen
 import com.mowtiie.writa.feature.notes.list.NotesDestination
 import com.mowtiie.writa.feature.notes.list.NotesNavigation
+import com.mowtiie.writa.feature.notes.list.TagAction
 import com.mowtiie.writa.feature.settings.SettingsDestination
+import com.mowtiie.writa.feature.tags.DeleteTagDialog
+import com.mowtiie.writa.feature.tags.RenameTagDialog
 import com.mowtiie.writa.feature.tags.TagsDestination
 import com.mowtiie.writa.feature.tags.TagsNavigation
+import com.mowtiie.writa.feature.tags.TagsViewModel
 import com.mowtiie.writa.feature.trash.TrashDestination
 import kotlinx.coroutines.launch
 
@@ -138,6 +145,7 @@ fun WritaNavHost(
     fun notesNavigation(
         tag: String? = null,
         notebook: String? = null,
+        onTagAction: (String, TagAction) -> Unit = { _, _ -> },
     ) = NotesNavigation(
         onOpenNote = { navController.navigate(EditorRoute(it)) },
         onCreateNote = { navController.navigate(EditorRoute(tag = tag, notebook = notebook)) },
@@ -146,6 +154,7 @@ fun WritaNavHost(
         // From a notebook's path too: the Notebooks screen stays below, so Back goes there.
         onOpenNotebook = { navController.navigate(NotebookRoute(it)) { popUpTo<NotebooksRoute>() } },
         onNotebookAction = { id, action -> manage(id, action) },
+        onTagAction = onTagAction,
     )
 
     /**
@@ -161,8 +170,6 @@ fun WritaNavHost(
 
                 NavigationStyle.Rail -> {
                     val newNoteRequested by entry.savedStateHandle.getStateFlow(NEW_NOTE, false).collectAsState()
-                    val showTag by entry.savedStateHandle.getStateFlow<String?>(SHOW_TAG, null).collectAsState()
-                    val openNote by entry.savedStateHandle.getStateFlow<Long?>(OPEN_NOTE, null).collectAsState()
                     NotesWithEditor(
                         navigation =
                             NotesNavigation(
@@ -170,18 +177,15 @@ fun WritaNavHost(
                                 onCreateNote = navigation.onCreateNote,
                                 onOpenDrawer = navigation.onOpenDrawer,
                                 onBack = navigation.onBack,
-                                showTag = showTag,
-                                onShowTagHandled = { entry.savedStateHandle[SHOW_TAG] = null },
                                 onOpenNotebook = navigation.onOpenNotebook,
                                 onNotebookAction = navigation.onNotebookAction,
+                                onTagAction = navigation.onTagAction,
                             ),
                         tag = tag,
                         notebook = notebook,
                         notes = notes,
                         newNoteRequested = newNoteRequested,
                         onNewNoteHandled = { entry.savedStateHandle[NEW_NOTE] = false },
-                        openNoteRequested = openNote,
-                        onOpenNoteHandled = { entry.savedStateHandle[OPEN_NOTE] = null },
                     )
                 }
             }
@@ -233,7 +237,7 @@ fun WritaNavHost(
         val parentName = request.parentId?.let { id -> notebookState.rows.firstOrNull { it.id == id }?.name }
         NewNotebookDialog(
             parentName = parentName,
-            onCreate = { name -> notebookState.onCreate(name, request.parentId) },
+            onCreate = { name, description -> notebookState.onCreate(name, request.parentId, description) },
             onDismiss = { creatingIn = null },
         )
     }
@@ -256,7 +260,54 @@ fun WritaNavHost(
             composable<NotesRoute> { entry -> notesScreen(notesNavigation(), null, null, entry) }
             composable<TagRoute> { entry ->
                 val tag = entry.toRoute<TagRoute>().tag
-                notesScreen(notesNavigation(tag), tag, null, entry)
+                val tagsViewModel: TagsViewModel =
+                    appViewModel { app ->
+                        TagsViewModel(createSavedStateHandle(), app.noteRepository, app.settingsStore)
+                    }
+                val tagState by tagsViewModel.state.collectAsStateWithLifecycle()
+                var tagRequest by rememberSaveable { mutableStateOf<String?>(null) }
+                notesScreen(
+                    notesNavigation(tag, onTagAction = {
+                        _,
+                        action,
+                        ->
+                        tagRequest = action.name
+                    }),
+                    tag,
+                    null,
+                    entry,
+                )
+                // Renaming or deleting the tag from its own view: back to its new name, or to the list of tags.
+                when (tagRequest?.let { TagAction.valueOf(it) }) {
+                    TagAction.Rename -> {
+                        RenameTagDialog(
+                            tag = tag,
+                            existing = tagState.allTags,
+                            onRename = { to ->
+                                tagsViewModel.rename(tag, to).also { renamed ->
+                                    if (renamed) navController.navigate(TagRoute(to)) { popUpTo<TagsRoute>() }
+                                }
+                            },
+                            onDismiss = { tagRequest = null },
+                        )
+                    }
+
+                    TagAction.Delete -> {
+                        DeleteTagDialog(
+                            tag = tag,
+                            onDelete = {
+                                tagsViewModel.delete(tag).also { deleted ->
+                                    if (deleted) navController.popBackStack<TagsRoute>(inclusive = false)
+                                }
+                            },
+                            onDismiss = { tagRequest = null },
+                        )
+                    }
+
+                    null -> {
+                        Unit
+                    }
+                }
             }
             composable<NotebooksRoute> {
                 val navigation =
@@ -310,19 +361,18 @@ fun WritaNavHost(
             }
             composable<TrashRoute> { trash(openDrawer) }
             composable<TagsRoute> {
-                tags(
-                    TagsNavigation(
-                        onOpenTag = { navController.navigate(TagRoute(it)) },
-                        onOpenDrawer = openDrawer,
-                        // The desktop's Tags page: Notes, showing only the tag's notes, with [noteId] open.
-                        onShowInNotes = { tag, noteId ->
-                            navController.open(Place.Notes)
-                            val notesEntry = navController.getBackStackEntry<NotesRoute>()
-                            notesEntry.savedStateHandle[SHOW_TAG] = tag
-                            if (noteId != null) notesEntry.savedStateHandle[OPEN_NOTE] = noteId
-                        },
-                    ),
-                )
+                val navigation =
+                    TagsNavigation(onOpenTag = { navController.navigate(TagRoute(it)) }, onOpenDrawer = openDrawer)
+                when (style) {
+                    NavigationStyle.Drawer -> {
+                        tags(navigation)
+                    }
+
+                    // The list pane holds the tags; a note opens in the pane beside it once a tag shows its notes.
+                    NavigationStyle.Rail -> {
+                        ListWithEditor(newNoteTag = null) { tags(navigation) }
+                    }
+                }
             }
             composable<SettingsRoute> { entry ->
                 val setupRequested by entry.savedStateHandle.getStateFlow(OPEN_SETUP, false).collectAsState()
@@ -462,10 +512,6 @@ private const val OPEN_SETUP = "open_setup"
 
 /** Set on the notes list's entry when the rail's New note is clicked. */
 private const val NEW_NOTE = "new_note"
-
-/** Set on the notes list's entry by the desktop's Tags page: the tag to show only, and a note to open. */
-private const val SHOW_TAG = "show_tag"
-private const val OPEN_NOTE = "open_note"
 
 /** A notebook to be named: [parentId] is the notebook it goes inside, or null for the top level. */
 private class NewNotebookIn(
