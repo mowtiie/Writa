@@ -48,6 +48,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.drawer_archive
+import com.mowtiie.writa.shared.generated.resources.drawer_notebooks
 import com.mowtiie.writa.shared.generated.resources.drawer_notes
 import com.mowtiie.writa.shared.generated.resources.drawer_open
 import com.mowtiie.writa.shared.generated.resources.drawer_settings
@@ -112,11 +113,27 @@ class WritaNavHostTest {
                     }
                 }
             },
+            notebooksScreen = { navigation, _ ->
+                Column {
+                    Text("notebooks", Modifier.testTag(NOTEBOOKS))
+                    Button(onClick = navigation.onOpenDrawer, modifier = Modifier.testTag(OPEN_DRAWER)) {
+                        Text("drawer")
+                    }
+                    for (notebook in listOf("work", "home")) {
+                        Button(
+                            onClick = { navigation.onOpenNotebook(notebook) },
+                            modifier = Modifier.testTag(openNotebook(notebook)),
+                        ) { Text("open $notebook") }
+                    }
+                }
+            },
             notes = { navigation ->
-                val tag = viewModel<TagProbe>().handle.get<String>(TagRoute.TAG_KEY)
+                val handle = viewModel<TagProbe>().handle
+                val tag = handle.get<String>(TagRoute.TAG_KEY)
+                val notebook = handle.get<String>(NotebookRoute.NOTEBOOK_KEY)
                 FlowRow {
                     Text("notes", Modifier.testTag(NOTES))
-                    Text("showing:${tag ?: "all"}", Modifier.testTag(SHOWING))
+                    Text("showing:${tag ?: notebook?.let { "nb:$it" } ?: "all"}", Modifier.testTag(SHOWING))
                     Button(
                         onClick = navigation.onOpenDrawer,
                         modifier = Modifier.testTag(OPEN_DRAWER),
@@ -195,6 +212,7 @@ class WritaNavHostTest {
         for (other in listOf(
             LOGIN,
             NOTES,
+            NOTEBOOKS,
             EDITOR,
             ARCHIVE,
             TRASH,
@@ -558,14 +576,19 @@ class WritaNavHostTest {
         rule.onNodeWithTag(OPEN_DRAWER).performClick()
 
         val places =
-            listOf(Res.string.drawer_notes, Res.string.drawer_archive, Res.string.drawer_trash, Res.string.drawer_tags)
-                .map { rule.onNodeWithText(text(it)).fetchSemanticsNode().boundsInRoot }
+            listOf(
+                Res.string.drawer_notes,
+                Res.string.drawer_notebooks,
+                Res.string.drawer_tags,
+                Res.string.drawer_archive,
+                Res.string.drawer_trash,
+            ).map { rule.onNodeWithText(text(it)).fetchSemanticsNode().boundsInRoot }
         val settings = rule.onNodeWithText(text(Res.string.drawer_settings)).fetchSemanticsNode().boundsInRoot
-        val tags = places.last()
-        val trash = places[2]
+        val trash = places.last()
+        val archive = places[3]
         assertTrue("the places are in order", places.zipWithNext().all { (a, b) -> b.top > a.top })
-        // Settings is one more item in the same list: as far below Tags as Tags is below Trash.
-        assertEquals(tags.top - trash.top, settings.top - tags.top, 2f)
+        // Settings is one more item in the same list: as far below Trash as Trash is below Archive.
+        assertEquals(trash.top - archive.top, settings.top - trash.top, 2f)
         val card = rule.onNodeWithText(text(Res.string.sync_card_synced)).fetchSemanticsNode().boundsInRoot
         assertTrue("the sync card is at the foot, apart from Settings", card.top - settings.bottom > settings.height)
         // About is a group in the settings now, not a place of its own.
@@ -733,6 +756,98 @@ class WritaNavHostTest {
         rule.onNodeWithTag(STARTS_WITH).assertTextEquals("starts:untagged")
     }
 
+    // ---------------------------- notebooks ----------------------------
+
+    private fun goToNotebook(notebook: String) {
+        goTo(Res.string.drawer_notebooks)
+        rule.onNodeWithTag(openNotebook(notebook)).performClick()
+        rule.waitForIdle()
+    }
+
+    private fun assertShowingNotebook(notebook: String) {
+        assertOnly(NOTES)
+        rule.onNodeWithTag(SHOWING).assertTextEquals("showing:nb:$notebook")
+    }
+
+    @Test
+    fun theDrawerHasOneNotebooksItemThatOpensTheNotebooksScreen() {
+        show(AuthState.SignedIn)
+
+        goTo(Res.string.drawer_notebooks)
+
+        assertOnly(NOTEBOOKS)
+        rule.onNodeWithTag(OPEN_DRAWER).performClick()
+        rule.onNodeWithText(text(Res.string.drawer_notebooks)).assertIsSelected()
+        // The drawer lists places only: no notebook is in it.
+        rule.onAllNodesWithText("work").assertCountEquals(0)
+    }
+
+    @Test
+    fun backFromTheNotebooksScreenReturnsToTheNotes() {
+        show(AuthState.SignedIn)
+        goTo(Res.string.drawer_archive)
+        goTo(Res.string.drawer_notebooks)
+
+        pressBack()
+
+        assertShowing(null)
+    }
+
+    @Test
+    fun aNotebookPickedOnTheNotebooksScreenOpensItsNotesAndBackReturnsToTheScreen() {
+        show(AuthState.SignedIn)
+
+        goToNotebook("work")
+        assertShowingNotebook("work")
+
+        pressBack()
+        assertOnly(NOTEBOOKS)
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun aNotebookViewsUpButtonReturnsToTheNotebooksScreen() {
+        show(AuthState.SignedIn)
+        goToNotebook("home")
+
+        rule.onNodeWithTag(UP).performClick()
+        rule.waitForIdle()
+
+        assertOnly(NOTEBOOKS)
+    }
+
+    @Test
+    fun inANotebookViewTheDrawerShowsNotebooksAndPickingItReturnsToTheScreen() {
+        wide = true
+        show(AuthState.SignedIn)
+        rule.onNodeWithText(text(Res.string.drawer_notebooks)).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(openNotebook("work")).performClick()
+        rule.waitForIdle()
+
+        rule.onNodeWithText(text(Res.string.drawer_notebooks)).assertIsSelected()
+        rule.onNodeWithText(text(Res.string.drawer_notebooks)).performClick()
+        rule.waitForIdle()
+
+        assertOnly(NOTEBOOKS)
+        pressBack()
+        assertShowing(null)
+    }
+
+    @Test
+    fun anotherPlaceFromANotebookViewLeavesTheNotebooksBehind() {
+        show(AuthState.SignedIn)
+        goToNotebook("work")
+
+        rule.onNodeWithTag(UP).performClick()
+        goTo(Res.string.drawer_trash)
+        assertOnly(TRASH)
+
+        pressBack()
+        assertShowing(null)
+    }
+
     // ---------------------------- no counts ----------------------------
 
     @Test
@@ -848,7 +963,10 @@ class WritaNavHostTest {
 
     private companion object {
         const val TAGS = "tags"
+        const val NOTEBOOKS = "notebooks"
         const val UP = "up"
+
+        fun openNotebook(notebook: String) = "open-notebook-$notebook"
 
         fun openTag(tag: String) = "open-tag-$tag"
 

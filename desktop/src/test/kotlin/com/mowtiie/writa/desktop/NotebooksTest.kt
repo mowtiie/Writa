@@ -26,7 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Notebooks on the desktop: the rail's tree, making one, and a notebook's view. */
+/** Notebooks on the desktop: the Notebooks screen's tree, making and editing one, and a notebook's notes. */
 @OptIn(ExperimentalTestApi::class)
 class NotebooksTest {
     @get:Rule
@@ -36,9 +36,8 @@ class NotebooksTest {
     fun onWindows() = assumeTrue(System.getProperty("os.name").startsWith("Windows"))
 
     @Test
-    fun theRailListsTheNotebooksAndOpensAndClosesABranch() =
-        app {
-            awaitText("Notebooks")
+    fun theNotebooksScreenListsTheTreeAndOpensAndClosesABranch() =
+        notebooks {
             awaitText("Work")
             waitForIdle()
             // Closed: what is inside is not listed.
@@ -51,56 +50,46 @@ class NotebooksTest {
             waitUntil("the branch closes", UI_TIMEOUT_MS) {
                 onAllNodesWithText("Projects").fetchSemanticsNodes().isEmpty()
             }
+            screenshot("notebooks-screen")
         }
 
     @Test
-    fun aNotebooksViewShowsItsNotebooksThenItsOwnNotes() =
-        app {
+    fun aNotebookCountsTheNotesInsideItTooWhetherOpenOrClosed() =
+        notebooks {
+            awaitText("Work")
+            // Work holds one note and Projects, inside it, another: Work says 2, closed or open.
+            awaitText("2")
+            onNodeWithContentDescription("Open Work").performClick()
+            awaitText("Projects")
+            awaitText("2")
+            // Projects holds one, Home none.
+            awaitText("1")
+            awaitText("0")
+        }
+
+    @Test
+    fun tappingANotebookShowsItsOwnNotesAndBackReturnsToTheTree() =
+        notebooks {
             awaitText("Work")
             onAllNodesWithText("Work").onFirst().performClick()
 
-            // Its notebook as a row, and the note filed directly in it; not the note in the notebook inside.
-            awaitText("Projects")
+            // The note filed directly in it; not the note in the notebook inside, and no row for that notebook.
             awaitText("Filed in Work")
             check(onAllNodesWithText("Filed in Projects").fetchSemanticsNodes().isEmpty())
             check(onAllNodesWithText("Loose note").fetchSemanticsNodes().isEmpty())
+            check(onAllNodesWithText("Projects").fetchSemanticsNodes().isEmpty())
             screenshot("notebook-view")
 
-            // A row opens the notebook inside.
-            onAllNodesWithText("Projects").onFirst().performClick()
-            awaitText("Filed in Projects")
-        }
-
-    @Test
-    fun aClosedNotebookCountsTheNotesInsideItToo() =
-        app {
-            awaitText("Work")
-            // Work holds one note and Projects, inside it, another: closed, Work says 2; open, only its own 1.
-            waitUntil(
-                "the rolled-up count",
-                UI_TIMEOUT_MS,
-            ) { onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithContentDescription("Open Work").performClick()
-            awaitText("Projects")
-            waitUntil("its own count", UI_TIMEOUT_MS) { onAllNodesWithText("2").fetchSemanticsNodes().isEmpty() }
-        }
-
-    @Test
-    fun tappingANotebookOpensItsViewAndItsBranch() =
-        app {
-            awaitText("Work")
-            check(onAllNodesWithText("Projects").fetchSemanticsNodes().isEmpty())
-            onAllNodesWithText("Work").onFirst().performClick()
-            // One tap: the view, and the notebook inside it shown in the tree.
-            awaitText("Filed in Work")
-            onNodeWithContentDescription("Close Work").assertExists()
+            onNodeWithContentDescription("Navigate up").performClick()
+            awaitText("Home")
+            awaitDescription("New notebook")
         }
 
     @Test
     fun aNotebookInsideAnotherNamesItsPathAboveItsTitle() =
-        app {
+        notebooks {
             awaitText("Work")
-            onAllNodesWithText("Work").onFirst().performClick()
+            onNodeWithContentDescription("Open Work").performClick()
             awaitText("Projects")
             onAllNodesWithText("Projects").onFirst().performClick()
             awaitText("Filed in Projects")
@@ -110,15 +99,146 @@ class NotebooksTest {
         }
 
     @Test
-    fun newNotebookMakesAnEmptyOneInTheRail() =
-        app {
-            awaitText("Notebooks")
+    fun newNotebookMakesOneOnTheScreenWithItsOptionalDescription() =
+        appWith { container ->
+            goToNotebooks()
+            awaitDescription("New notebook")
             onNodeWithContentDescription("New notebook").performClick()
             awaitText("Create")
-            onNode(hasSetTextAction() and !hasContentDescription("Search notes")).performTextInput("Reading")
+            val fields = onAllNodes(hasSetTextAction() and !hasContentDescription("Search notebooks"))
+            fields[0].performTextInput("Reading")
+            fields[1].performTextInput("Books and long reads")
             onNodeWithText("Create").performClick()
 
             awaitText("Reading")
+            waitUntil("the description is kept", UI_TIMEOUT_MS) {
+                runBlocking {
+                    container.notebookRepository
+                        .observeNotebooks()
+                        .first()
+                        .any { it.name == "Reading" && it.description == "Books and long reads" }
+                }
+            }
+        }
+
+    @Test
+    fun searchingFindsANotebookInsideAnotherWithItsPath() =
+        notebooks {
+            awaitText("Work")
+            onNode(hasSetTextAction() and hasContentDescription("Search notebooks")).performTextInput("proj")
+
+            // Projects, with the notebook above it; Home is not listed.
+            awaitText("Projects")
+            awaitText("Work")
+            waitUntil("Home is filtered out", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Home").fetchSemanticsNodes().isEmpty()
+            }
+        }
+
+    @Test
+    fun aPinnedNotebookComesFirstAndSortingByNotesPutsTheFullestFirst() =
+        notebooks {
+            awaitText("Home")
+            // By name: Home, then Work.
+            check(top("Home") < top("Work"))
+
+            onNodeWithContentDescription("Sort").performClick()
+            awaitText("Most notes")
+            onNodeWithText("Most notes").performClick()
+            waitUntil("Work first", UI_TIMEOUT_MS) { top("Work") < top("Home") }
+
+            onNodeWithText("Home").performMouseInput { rightClick() }
+            awaitText("Pin")
+            onNodeWithText("Pin").performClick()
+            waitUntil("Home pinned above Work", UI_TIMEOUT_MS) { top("Home") < top("Work") }
+        }
+
+    private fun ComposeUiTest.top(text: String): Float =
+        onAllNodesWithText(text)
+            .onFirst()
+            .fetchSemanticsNode()
+            .boundsInRoot.top
+
+    @Test
+    fun aNotebookIsEditedFromItsRightClickMenu() =
+        appWith { container ->
+            goToNotebooks()
+            awaitText("Work")
+            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
+            awaitText("Edit")
+            onNodeWithText("Edit").performClick()
+
+            awaitText("Edit notebook")
+            val fields = onAllNodes(hasSetTextAction() and !hasContentDescription("Search notebooks"))
+            fields[0].performTextReplacement("Job")
+            fields[1].performTextInput("Clients and invoices")
+            onNodeWithText("Save").performClick()
+
+            awaitText("Job")
+            waitUntil("the old name goes", UI_TIMEOUT_MS) { onAllNodesWithText("Work").fetchSemanticsNodes().isEmpty() }
+            check(
+                runBlocking {
+                    container.notebookRepository
+                        .observeNotebooks()
+                        .first()
+                        .any { it.name == "Job" && it.description == "Clients and invoices" }
+                },
+            )
+        }
+
+    @Test
+    fun renamingToANameInUseAsksToMerge() =
+        notebooks {
+            awaitText("Work")
+            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
+            awaitText("Edit")
+            onNodeWithText("Edit").performClick()
+            awaitText("Edit notebook")
+            onAllNodes(hasSetTextAction() and !hasContentDescription("Search notebooks"))[0]
+                .performTextReplacement("home")
+            onNodeWithText("Save").performClick()
+
+            awaitText("Merge notebooks?")
+            onNodeWithText("Merge").performClick()
+
+            // Work went into Home: it is gone from the top level, and Home has notebooks inside now.
+            waitUntil("Work is gone", UI_TIMEOUT_MS) { onAllNodesWithText("Work").fetchSemanticsNodes().isEmpty() }
+            awaitDescription("Open Home")
+        }
+
+    @Test
+    fun aNotebookIsMovedInsideAnotherFromItsMenu() =
+        notebooks {
+            awaitText("Work")
+            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
+            awaitText("Move to…")
+            onNodeWithText("Move to…").performClick()
+
+            awaitText("Move notebook")
+            awaitText("Top level")
+            onAllNodesWithText("Home").onLast().performClick()
+
+            // Home has a notebook inside it now, so it can be opened.
+            awaitDescription("Open Home")
+        }
+
+    @Test
+    fun deletingANotebookWithNotesAsksWhatBecomesOfThemAndMovesThemUp() =
+        notebooks {
+            awaitText("Work")
+            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
+            awaitText("Delete")
+            onNodeWithText("Delete").performClick()
+
+            awaitText("Delete “Work”?")
+            // Chosen to begin with: its notes and its notebook go up a level.
+            awaitText("Move its notes and 1 notebook up a level")
+            awaitText("Put its notes in the trash")
+            onAllNodesWithText("Delete").onLast().performClick()
+
+            waitUntil("Work is gone", UI_TIMEOUT_MS) { onAllNodesWithText("Work").fetchSemanticsNodes().isEmpty() }
+            // Its notebook is at the top level now.
+            awaitText("Projects")
         }
 
     @Test
@@ -137,6 +257,7 @@ class NotebooksTest {
             waitUntil("the picker closes", UI_TIMEOUT_MS) {
                 onAllNodesWithText("No notebook").fetchSemanticsNodes().isEmpty()
             }
+            goToNotebooks()
             onAllNodesWithText("Work").onFirst().performClick()
             awaitText("Filed in Work")
             awaitText("Loose note")
@@ -159,13 +280,14 @@ class NotebooksTest {
             }
             onNodeWithText("Save").performClick()
 
+            goToNotebooks()
             onAllNodesWithText("Work").onFirst().performClick()
             awaitText("Loose note")
         }
 
     @Test
     fun newNoteInANotebooksViewIsFiledThere() =
-        app {
+        notebooks {
             awaitText("Work")
             onAllNodesWithText("Work").onFirst().performClick()
             awaitText("Filed in Work")
@@ -179,82 +301,12 @@ class NotebooksTest {
             awaitText("Made in Work")
         }
 
-    @Test
-    fun aNotebookIsRenamedFromItsRightClickMenu() =
-        app {
-            awaitText("Work")
-            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
-            awaitText("Rename")
-            onNodeWithText("Rename").performClick()
-
-            awaitText("Rename notebook")
-            onNode(hasSetTextAction() and !hasContentDescription("Search notes")).performTextReplacement("Job")
-            onAllNodesWithText("Rename").onLast().performClick()
-
-            awaitText("Job")
-            waitUntil("the old name goes", UI_TIMEOUT_MS) { onAllNodesWithText("Work").fetchSemanticsNodes().isEmpty() }
-        }
-
-    @Test
-    fun renamingToANameInUseAsksToMerge() =
-        app {
-            awaitText("Work")
-            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
-            awaitText("Rename")
-            onNodeWithText("Rename").performClick()
-            awaitText("Rename notebook")
-            onNode(hasSetTextAction() and !hasContentDescription("Search notes")).performTextReplacement("home")
-            onAllNodesWithText("Rename").onLast().performClick()
-
-            awaitText("Merge notebooks?")
-            onNodeWithText("Merge").performClick()
-
-            // Work went into Home: it is gone from the top level, and Home has notebooks inside now.
-            waitUntil("Work is gone", UI_TIMEOUT_MS) { onAllNodesWithText("Work").fetchSemanticsNodes().isEmpty() }
-            awaitDescription("Open Home")
-        }
-
-    @Test
-    fun aNotebookIsMovedInsideAnotherFromItsMenu() =
-        app {
-            awaitText("Work")
-            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
-            awaitText("Move to…")
-            onNodeWithText("Move to…").performClick()
-
-            awaitText("Move notebook")
-            awaitText("Top level")
-            onAllNodesWithText("Home").onLast().performClick()
-
-            // Home has a notebook inside it now, so it can be opened; Work is no longer at the top.
-            awaitDescription("Open Home")
-        }
-
-    @Test
-    fun deletingANotebookWithNotesAsksWhatBecomesOfThemAndMovesThemUp() =
-        app {
-            awaitText("Work")
-            onAllNodesWithText("Work").onFirst().performMouseInput { rightClick() }
-            awaitText("Delete")
-            onNodeWithText("Delete").performClick()
-
-            awaitText("Delete “Work”?")
-            // Chosen to begin with: its notes and its notebook go up a level.
-            awaitText("Move its notes and 1 notebook up a level")
-            awaitText("Put its notes in the trash")
-            onAllNodesWithText("Delete").onLast().performClick()
-
-            waitUntil("Work is gone", UI_TIMEOUT_MS) { onAllNodesWithText("Work").fetchSemanticsNodes().isEmpty() }
-            // Its notebook is at the top level now, and its note is still in Notes.
-            awaitText("Projects")
-            awaitText("Filed in Work")
-        }
-
     // ---------------------------- dragging with the mouse ----------------------------
 
     @Test
     fun aNotebookDraggedOntoAnotherGoesInsideIt() =
         appWith { container ->
+            goToNotebooks()
             awaitText("Home")
             drag("Home", onto = { centreOf("Work") })
 
@@ -264,36 +316,14 @@ class NotebooksTest {
     @Test
     fun aNotebookDroppedOnTheStripAtTheFootGoesToTheTopLevel() =
         appWith { container ->
+            goToNotebooks()
+            awaitDescription("Open Work")
             onNodeWithContentDescription("Open Work").performClick()
             awaitText("Projects")
 
             drag("Projects", onto = { centreOf("Top level") }, shot = "notebook-dragging")
 
             awaitParent(container, "Projects", ofName = null)
-        }
-
-    @Test
-    fun notesDraggedFromTheListOntoANotebookAreFiledInIt() =
-        appWith { container ->
-            awaitText("Loose note")
-            drag("Loose note", onto = { centreOf("Home") })
-
-            waitUntil("the note is filed in Home", UI_TIMEOUT_MS) {
-                runBlocking {
-                    val home =
-                        container.notebookRepository
-                            .observeNotebooks()
-                            .first()
-                            .first { it.name == "Home" }
-                            .id
-                    container.noteRepository
-                        .observeActive()
-                        .first()
-                        .first { it.title == "Loose note" }
-                        .notebookId ==
-                        home
-                }
-            }
         }
 
     private fun ComposeUiTest.centreOf(text: String): Offset =
@@ -335,6 +365,20 @@ class NotebooksTest {
             parent == ofName?.let { wanted -> all.first { it.name == wanted }.id }
         }
     }
+
+    /** The rail's Notebooks, then the screen it opens. */
+    private fun ComposeUiTest.goToNotebooks() {
+        awaitText("Notebooks")
+        onAllNodesWithText("Notebooks").onFirst().performClick()
+        awaitDescription("New notebook")
+    }
+
+    /** The seeded app, on the Notebooks screen. */
+    private fun notebooks(checks: ComposeUiTest.() -> Unit) =
+        app {
+            goToNotebooks()
+            checks()
+        }
 
     private fun appWith(checks: ComposeUiTest.(DesktopContainer) -> Unit) =
         runAppWith(

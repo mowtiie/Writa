@@ -260,53 +260,22 @@ fun WritaNavHost(
             composable<NotesRoute> { entry -> notesScreen(notesNavigation(), null, null, entry) }
             composable<TagRoute> { entry ->
                 val tag = entry.toRoute<TagRoute>().tag
-                val tagsViewModel: TagsViewModel =
-                    appViewModel { app ->
-                        TagsViewModel(createSavedStateHandle(), app.noteRepository, app.settingsStore)
-                    }
-                val tagState by tagsViewModel.state.collectAsStateWithLifecycle()
                 var tagRequest by rememberSaveable { mutableStateOf<String?>(null) }
                 notesScreen(
-                    notesNavigation(tag, onTagAction = {
-                        _,
-                        action,
-                        ->
-                        tagRequest = action.name
-                    }),
+                    notesNavigation(tag, onTagAction = { _, action -> tagRequest = action.name }),
                     tag,
                     null,
                     entry,
                 )
                 // Renaming or deleting the tag from its own view: back to its new name, or to the list of tags.
-                when (tagRequest?.let { TagAction.valueOf(it) }) {
-                    TagAction.Rename -> {
-                        RenameTagDialog(
-                            tag = tag,
-                            existing = tagState.allTags,
-                            onRename = { to ->
-                                tagsViewModel.rename(tag, to).also { renamed ->
-                                    if (renamed) navController.navigate(TagRoute(to)) { popUpTo<TagsRoute>() }
-                                }
-                            },
-                            onDismiss = { tagRequest = null },
-                        )
-                    }
-
-                    TagAction.Delete -> {
-                        DeleteTagDialog(
-                            tag = tag,
-                            onDelete = {
-                                tagsViewModel.delete(tag).also { deleted ->
-                                    if (deleted) navController.popBackStack<TagsRoute>(inclusive = false)
-                                }
-                            },
-                            onDismiss = { tagRequest = null },
-                        )
-                    }
-
-                    null -> {
-                        Unit
-                    }
+                tagRequest?.let { request ->
+                    TagRequestDialogs(
+                        tag = tag,
+                        action = TagAction.valueOf(request),
+                        onRenamed = { to -> navController.navigate(TagRoute(to)) { popUpTo<TagsRoute>() } },
+                        onDeleted = { navController.popBackStack<TagsRoute>(inclusive = false) },
+                        onDismiss = { tagRequest = null },
+                    )
                 }
             }
             composable<NotebooksRoute> {
@@ -512,6 +481,41 @@ private const val OPEN_SETUP = "open_setup"
 
 /** Set on the notes list's entry when the rail's New note is clicked. */
 private const val NEW_NOTE = "new_note"
+
+/**
+ * The dialog for renaming or deleting the tag in view. It makes the Tags view model only when one is asked for, so a
+ * tag view that never asks needs none.
+ */
+@Composable
+private fun TagRequestDialogs(
+    tag: String,
+    action: TagAction,
+    onRenamed: (String) -> Unit,
+    onDeleted: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val viewModel: TagsViewModel =
+        appViewModel { app -> TagsViewModel(createSavedStateHandle(), app.noteRepository, app.settingsStore) }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    when (action) {
+        TagAction.Rename -> {
+            RenameTagDialog(
+                tag = tag,
+                existing = state.allTags,
+                onRename = { to -> viewModel.rename(tag, to).also { renamed -> if (renamed) onRenamed(to) } },
+                onDismiss = onDismiss,
+            )
+        }
+
+        TagAction.Delete -> {
+            DeleteTagDialog(
+                tag = tag,
+                onDelete = { viewModel.delete(tag).also { deleted -> if (deleted) onDeleted() } },
+                onDismiss = onDismiss,
+            )
+        }
+    }
+}
 
 /** A notebook to be named: [parentId] is the notebook it goes inside, or null for the top level. */
 private class NewNotebookIn(

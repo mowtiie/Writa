@@ -58,32 +58,23 @@ class TagsTest {
         }
 
     @Test
-    fun aTagOnTheTagsPageShowsItsNotesBesideItAndShowInNotesFiltersByIt() =
+    fun aTagOnTheTagsScreenOpensItsNotesAndBackReturnsToTheTags() =
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
-            awaitText("Select a tag to see its notes")
-            // The tags in their pane, as a list beside the tag picked.
-            val row = onNodeWithText("home").getBoundsInRoot()
-            assertTrue("the row is ${row.width} wide", row.width <= 360.dp)
+            // A list of the tags and their counts, with the editor's pane empty beside it.
+            awaitText("Select a note to read or edit it")
 
             onNodeWithText("home").performClick()
 
-            awaitText("#home") // the tag's title beside the list
+            // The tag's notes beside the editor, under its name; not the notes without it.
             awaitText("Groceries")
-            awaitText("1 note")
             assertEquals(0, onAllNodesWithText("Holiday plans").fetchSemanticsNodes().size)
-            screenshot("tags")
-
-            onNodeWithText("Show in Notes").performClick()
-
-            // Notes, showing only the tag's notes.
-            awaitText("Clear")
-            waitUntil("only home's notes", UI_TIMEOUT_MS) {
-                onAllNodesWithText("Holiday plans").fetchSemanticsNodes().isEmpty() &&
-                    onAllNodesWithText("Groceries").fetchSemanticsNodes().isNotEmpty()
-            }
             screenshot("tag-view")
+
+            onNodeWithContentDescription("Navigate up").performClick()
+            awaitText("home")
+            awaitDescription("New tag")
         }
 
     @Test
@@ -100,36 +91,73 @@ class TagsTest {
         }
 
     @Test
-    fun aTagIsRenamedInPlaceFromItsMenu() =
+    fun aTagIsRenamedFromItsMenu() =
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
             onNodeWithText("home").performMouseInput { rightClick() }
             onNodeWithText("Rename").performClick()
 
-            // The tag's name beside the list becomes a field.
+            awaitText("Rename tag")
             onNode(nameField()).performTextReplacement("house")
-            onNode(nameField()).performImeAction()
+            onAllNodesWithText("Rename").onLast().performClick()
 
-            awaitText("#house")
+            awaitText("house")
             waitUntil("home is gone", UI_TIMEOUT_MS) { onAllNodesWithText("home").fetchSemanticsNodes().isEmpty() }
         }
 
     @Test
-    fun f2RenamesTheFocusedTagAndEscLeavesItAsItWas() =
+    fun f2AsksToRenameTheFocusedTagAndCancelLeavesItAsItWas() =
         app {
             onNodeWithText("Tags").performClick()
             awaitText("home")
             onNodeWithText("home").requestFocus()
 
             onNodeWithText("home").performKeyInput { pressKey(Key.F2) }
-            awaitText("Name")
+            awaitText("Rename tag")
 
-            onNode(nameField()).performKeyInput { pressKey(Key.Escape) }
-            waitUntil("the field closes", UI_TIMEOUT_MS) {
-                onAllNodes(nameField()).fetchSemanticsNodes().isEmpty()
+            onNodeWithText("Cancel").performClick()
+            waitUntil("the dialog closes", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Rename tag").fetchSemanticsNodes().isEmpty()
             }
-            awaitText("#home")
+            awaitText("home")
+        }
+
+    @Test
+    fun aTagViewsMenuRenamesTheTagAndShowsItsNewName() =
+        app {
+            onNodeWithText("Tags").performClick()
+            awaitText("home")
+            onNodeWithText("home").performClick()
+            awaitText("Groceries")
+
+            onNodeWithContentDescription("More").performClick()
+            onNodeWithText("Rename").performClick()
+            awaitText("Rename tag")
+            // The tag view has its own search field, so the name is the one that is neither search.
+            onNode(nameField() and !hasContentDescription("Search notes")).performTextReplacement("house")
+            onAllNodesWithText("Rename").onLast().performClick()
+
+            // The view follows the tag to its new name.
+            awaitText("#house")
+            waitUntil("home is gone", UI_TIMEOUT_MS) { onAllNodesWithText("home").fetchSemanticsNodes().isEmpty() }
+            awaitText("Groceries")
+        }
+
+    @Test
+    fun aTagViewsMenuDeletesTheTagAndGoesBackToTheTags() =
+        app {
+            onNodeWithText("Tags").performClick()
+            awaitText("home")
+            onNodeWithText("home").performClick()
+            awaitText("Groceries")
+
+            onNodeWithContentDescription("More").performClick()
+            onNodeWithText("Delete").performClick()
+            awaitText("Delete #home?")
+            onAllNodesWithText("Delete").onLast().performClick()
+
+            awaitText("No tags yet. Add one with New tag, or to a note from its menu.")
         }
 
     @Test
