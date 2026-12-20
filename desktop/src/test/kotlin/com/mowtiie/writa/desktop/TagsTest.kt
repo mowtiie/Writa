@@ -50,7 +50,7 @@ class TagsTest {
             onNodeWithContentDescription("Add a tag").performTextInput("travel,")
 
             awaitText("#travel") // the chip
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
             waitUntil("the list shows the tag", UI_TIMEOUT_MS) {
                 // The chip, the note in the list, and the list's tag filter.
                 onAllNodesWithText("#travel").fetchSemanticsNodes().size == 3

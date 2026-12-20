@@ -44,10 +44,10 @@ import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_archive_filled
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_delete_filled
-import com.mowtiie.writa.shared.generated.resources.ic_folder
-import com.mowtiie.writa.shared.generated.resources.ic_folder_filled
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_label_filled
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
+import com.mowtiie.writa.shared.generated.resources.ic_notebook_filled
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_notes_filled
 import com.mowtiie.writa.shared.generated.resources.ic_settings
@@ -68,7 +68,7 @@ internal enum class Place(
     val selectedIcon: DrawableResource,
 ) {
     Notes(Res.string.drawer_notes, Res.drawable.ic_notes, Res.drawable.ic_notes_filled),
-    Notebooks(Res.string.drawer_notebooks, Res.drawable.ic_folder, Res.drawable.ic_folder_filled),
+    Notebooks(Res.string.drawer_notebooks, Res.drawable.ic_notebook, Res.drawable.ic_notebook_filled),
     Archive(Res.string.drawer_archive, Res.drawable.ic_archive, Res.drawable.ic_archive_filled),
     Trash(Res.string.drawer_trash, Res.drawable.ic_delete, Res.drawable.ic_delete_filled),
     Tags(Res.string.drawer_tags, Res.drawable.ic_label, Res.drawable.ic_label_filled),

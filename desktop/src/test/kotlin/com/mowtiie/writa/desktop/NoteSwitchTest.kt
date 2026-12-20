@@ -3,6 +3,7 @@ package com.mowtiie.writa.desktop
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -64,7 +65,7 @@ class NoteSwitchTest {
             awaitContent("Yellow and long")
             onNodeWithContentDescription("Content").performTextInput(" and ripe")
             awaitDescriptionOrText("Save")
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
             awaitDescriptionOrText("Saved")
 
             fun stored() =
@@ -77,7 +78,10 @@ class NoteSwitchTest {
         }
 
     private fun ComposeUiTest.awaitDescriptionOrText(text: String) =
-        waitUntil("\"$text\" shows", UI_TIMEOUT_MS) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil("\"$text\" shows", UI_TIMEOUT_MS) {
+            onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() ||
+                onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty()
+        }
 
     private fun ComposeUiTest.open(title: String) {
         onAllNodesWithText(title).onFirst().performClick()

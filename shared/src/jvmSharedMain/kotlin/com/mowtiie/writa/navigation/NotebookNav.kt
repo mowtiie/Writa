@@ -97,9 +97,9 @@ import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
-import com.mowtiie.writa.shared.generated.resources.ic_folder
-import com.mowtiie.writa.shared.generated.resources.ic_folder_filled
 import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
+import com.mowtiie.writa.shared.generated.resources.ic_notebook_filled
 import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_plus
@@ -333,8 +333,8 @@ class NotebookTreeState(
 
 /**
  * A notebook on the Notebooks screen: a chevron that opens and closes what is inside it (room for one without
- * notebooks inside, so the names line up), its folder in the notebook colour, its name, a small pin
- * when it is pinned, and how many notes it holds, the ones in the notebooks inside it too. A tap opens its notes; a
+ * notebooks inside, so the names line up), its notebook icon in the notebook colour, its name, then a small pin
+ * when it is pinned and, at the end, how many notes it holds, the ones in the notebooks inside it too. A tap opens its notes; a
  * right-click, a long press or a screen reader's custom actions offer pinning, renaming, moving and deleting.
  * Screen readers get "Work, notebook, level 1, collapsed, 3 notes".
  */
@@ -422,7 +422,7 @@ private fun actionIcon(
 
         NotebookAction.Rename -> Res.drawable.ic_edit
 
-        NotebookAction.Move -> Res.drawable.ic_folder
+        NotebookAction.Move -> Res.drawable.ic_notebook
 
         NotebookAction.Delete -> Res.drawable.ic_delete
     }
@@ -450,7 +450,7 @@ private fun Modifier.onLongPress(onLongPress: () -> Unit): Modifier =
     }
 
 /**
- * One row of the tree: the notebook's chevron, its folder, name, pin and count. Only the content is indented, and a
+ * One row of the tree: the notebook's chevron, its notebook icon, name, pin and count. Only the content is indented, and a
  * faint line at each level above shows how deep the row sits.
  */
 @Composable
@@ -473,7 +473,7 @@ private fun NotebookRow(
                 .drawBehind {
                     val step = with(density) { IndentStep.toPx() }
                     for (level in 1..node.depth) {
-                        val x = step * level + with(density) { GuideOffset.toPx() }
+                        val x = step * (level - 1) + with(density) { GuideOffset.toPx() }
                         drawLine(guide, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.dp.toPx())
                     }
                 }.clickable(role = Role.Button, onClick = onOpen)
@@ -484,11 +484,13 @@ private fun NotebookRow(
         Spacer(Modifier.width(IndentStep * node.depth))
         Chevron(node, onToggle)
         Icon(
-            painterResource(Res.drawable.ic_folder),
+            painterResource(Res.drawable.ic_notebook),
             contentDescription = null,
             tint = notebookColor(),
             modifier = Modifier.size(24.dp),
         )
+        // The name takes all the width the pin and the count leave, so they end at the row's edge. A second weighted
+        // sibling in the Row (a spacer) would split the width with the name and leave the count short of the edge.
         Text(
             text = node.name,
             style = MaterialTheme.typography.bodyLarge,
@@ -497,10 +499,10 @@ private fun NotebookRow(
             color = colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp),
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
         )
         if (node.pinned) {
-            // Filled: it says the notebook is on.
+            // Filled: it says the notebook is on. It sits just before the count.
             Icon(
                 painterResource(Res.drawable.ic_pin),
                 contentDescription = null,
@@ -508,7 +510,6 @@ private fun NotebookRow(
                 modifier = Modifier.padding(start = 8.dp).size(16.dp),
             )
         }
-        Spacer(Modifier.weight(1f))
         Text(
             text = node.subtreeCount.toString(),
             style = MaterialTheme.typography.labelLarge,
@@ -524,8 +525,11 @@ private const val SPRING_DELAY_MS = 700L
 private val RowHeight = 56.dp
 private val IndentStep = 24.dp
 
-/** Where a level's line runs, from the start of that level's row: just left of its chevron's icon. */
-private val GuideOffset = 12.dp
+/**
+ * Where a level's line runs: under the middle of the chevron of the notebook it belongs to (the one a level up), so it
+ * stays clear of the chevron of the row it is drawn in.
+ */
+private val GuideOffset = 20.dp
 
 /** The chevron of a notebook with notebooks inside, or room the width of one so the icons line up. */
 @Composable

@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.ic_folder
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
 import com.mowtiie.writa.shared.generated.resources.notebook_search
@@ -150,7 +150,7 @@ private fun FinderRow(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Icon(
-            painterResource(Res.drawable.ic_folder),
+            painterResource(Res.drawable.ic_notebook),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(24.dp),

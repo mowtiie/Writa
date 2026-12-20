@@ -1,34 +1,56 @@
 package com.mowtiie.writa.feature.notebooks
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -37,14 +59,18 @@ import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.navigation.NewNotebookDialog
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
+import com.mowtiie.writa.shared.generated.resources.ic_new_notebook
 import com.mowtiie.writa.shared.generated.resources.notebook_collapse
 import com.mowtiie.writa.shared.generated.resources.notebook_expand
+import com.mowtiie.writa.shared.generated.resources.notebook_new
 import com.mowtiie.writa.shared.generated.resources.notebook_new_ellipsis
 import com.mowtiie.writa.shared.generated.resources.notebook_none
 import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
+import com.mowtiie.writa.shared.generated.resources.notebook_pick_title
 import com.mowtiie.writa.shared.generated.resources.notebook_recent
 import com.mowtiie.writa.shared.generated.resources.notebook_search
 import com.mowtiie.writa.shared.generated.resources.notebook_search_none
@@ -233,6 +259,170 @@ fun NotebookPickerDialog(
             onDismiss = { creating = false },
             withDescription = false,
         )
+    }
+}
+
+/** The height of the phone's sheet: fixed, so a list that changes length never moves the sheet (see `ui.md`). */
+private val SheetHeight = 480.dp
+
+/** The width of the desktop's side sheet. */
+private val SideSheetWidth = 360.dp
+
+/**
+ * The editor's notebook picker as a sheet: from the bottom on the phone, from the right edge on the desktop
+ * ([sideSheet]). "No notebook" first, then the tree of [notebooks] (the branches above [selectedId] start open), and a
+ * New notebook button at the foot that makes one at the top level with [onCreate] and picks it. No search and no
+ * recent list: the tree is the way in. Picking calls [onPick] and closes the sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotebookPickerSheet(
+    notebooks: List<Notebook>,
+    selectedId: String?,
+    onPick: (String?) -> Unit,
+    onCreate: suspend (String) -> NewNotebook,
+    onDismiss: () -> Unit,
+    sideSheet: Boolean,
+) {
+    var creating by rememberSaveable { mutableStateOf(false) }
+    val pick: (String?) -> Unit = { id ->
+        onPick(id)
+        onDismiss()
+    }
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        PickerSheetContent(notebooks, selectedId, pick, onNew = { creating = true }, sideSheet, modifier)
+    }
+    if (sideSheet) {
+        SideSheet(onDismiss) { content(Modifier.fillMaxSize()) }
+    } else {
+        ModalBottomSheet(onDismissRequest = onDismiss) { content(Modifier.height(SheetHeight)) }
+    }
+    if (creating) {
+        NewNotebookDialog(
+            parentName = null,
+            onCreate = { name, _ ->
+                onCreate(name).also { made -> if (made is NewNotebook.Created) pick(made.id) }
+            },
+            onDismiss = { creating = false },
+            withDescription = false,
+        )
+    }
+}
+
+/** The sheet's title, its tree of notebooks (scrolling), and the New notebook button that stays at the foot. */
+@Composable
+private fun PickerSheetContent(
+    notebooks: List<Notebook>,
+    selectedId: String?,
+    onPick: (String?) -> Unit,
+    onNew: () -> Unit,
+    sideSheet: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // The branches above the chosen notebook start open, so it is in sight.
+    var open by rememberSaveable {
+        mutableStateOf(NotebookTree.path(notebooks, selectedId).dropLast(1).map { it.id })
+    }
+    val rows = NotebookTree.flatten(notebooks, open.toSet())
+    Column(modifier) {
+        // The side sheet has no handle above its title, so the title keeps clear of the window's top edge itself.
+        ProvideTextStyle(MaterialTheme.typography.titleLarge) {
+            TopBarTitle(
+                stringResource(Res.string.notebook_pick_title),
+                Modifier.padding(start = 24.dp, end = 24.dp, top = if (sideSheet) 24.dp else 8.dp, bottom = 8.dp),
+            )
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .selectableGroup()
+                .padding(horizontal = 16.dp),
+        ) {
+            // As far in as the notebooks' rows, which have a chevron's room first: the radio buttons line up.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(40.dp))
+                ChoiceRow(
+                    label = stringResource(Res.string.notebook_none),
+                    selected = notebooks.none { it.id == selectedId && it.deletedAt == null },
+                    onClick = { onPick(null) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            for (node in rows) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = (16 * node.depth).dp),
+                ) {
+                    PickerChevron(node) { opened ->
+                        open = if (opened) open + node.id else open - node.id
+                    }
+                    ChoiceRow(
+                        label = node.name,
+                        selected = node.id == selectedId,
+                        onClick = { onPick(node.id) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        // With a pointer the button is not given a 48dp box to be tapped in, which would put 4dp more round it than
+        // the 16dp margin says.
+        CompositionLocalProvider(
+            LocalMinimumInteractiveComponentSize provides if (sideSheet) Dp.Unspecified else 48.dp,
+        ) {
+            Button(onClick = onNew, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Icon(
+                    painterResource(Res.drawable.ic_new_notebook),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.notebook_new))
+            }
+        }
+    }
+}
+
+/**
+ * A sheet from the right edge, for the desktop (material3 has none): the window dims behind it, it slides in, and a
+ * click outside it or Esc closes it. It is a dialog, so the focus stays inside it until it closes.
+ */
+@Composable
+private fun SideSheet(
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        ) {
+            AnimatedVisibility(
+                visibleState = shown,
+                enter = slideInHorizontally { it },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    // A click on the sheet itself is not a click outside it.
+                    modifier =
+                        Modifier
+                            .width(
+                                SideSheetWidth,
+                            ).fillMaxHeight()
+                            .pointerInput(Unit) { detectTapGestures { } },
+                    content = content,
+                )
+            }
+        }
     }
 }
 

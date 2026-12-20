@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -25,6 +26,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.test.assertTrue
 
 /** Notebooks on the desktop: the Notebooks screen's tree, making and editing one, and a notebook's notes. */
 @OptIn(ExperimentalTestApi::class)
@@ -278,11 +280,39 @@ class NotebooksTest {
             waitUntil("the line shows the notebook", UI_TIMEOUT_MS) {
                 onAllNodesWithText("No notebook").fetchSemanticsNodes().isEmpty()
             }
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
 
             goToNotebooks()
             onAllNodesWithText("Work").onFirst().performClick()
             awaitText("Loose note")
+        }
+
+    @Test
+    fun theNotebookSheetHasNoSearchAndANewNotebookButtonThatPicksTheNewOne() =
+        app {
+            awaitText("Loose note")
+            onNodeWithText("Loose note").performClick()
+            toWrite("Loose note")
+
+            awaitText("No notebook")
+            onNodeWithText("No notebook").performClick()
+            awaitText("Notebook")
+            // The tree is the way in: no search field, no recent list.
+            assertTrue(onAllNodes(hasContentDescription("Search notebooks")).fetchSemanticsNodes().isEmpty())
+            assertTrue(onAllNodesWithText("Search notebooks").fetchSemanticsNodes().isEmpty())
+            assertTrue(onAllNodesWithText("Recent").fetchSemanticsNodes().isEmpty())
+
+            onNodeWithText("New notebook").performClick()
+            awaitText("Create")
+            // The editor's own fields are behind the dialog: the one to fill is the one named "Name".
+            onNode(hasSetTextAction() and hasText("Name")).performTextInput("Errands")
+            onNodeWithText("Create").performClick()
+
+            // The new notebook is picked, and the chip says so.
+            waitUntil("the chip shows the new notebook", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Errands").fetchSemanticsNodes().isNotEmpty() &&
+                    onAllNodesWithText("No notebook").fetchSemanticsNodes().isEmpty()
+            }
         }
 
     @Test
@@ -295,7 +325,7 @@ class NotebooksTest {
             onNodeWithText("New note").performClick()
             awaitDescription("Title")
             onNode(hasContentDescription("Title")).performTextInput("Made in Work")
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
 
             // Listed in the notebook, and the editor's line names it.
             awaitText("Made in Work")

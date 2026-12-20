@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -165,14 +166,15 @@ import com.mowtiie.writa.navigation.draggableToNotebook
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
+import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
 import com.mowtiie.writa.shared.generated.resources.ic_close
 import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_edit_square
-import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_offline
 import com.mowtiie.writa.shared.generated.resources.ic_pin
@@ -476,6 +478,12 @@ fun NotesScreen(
                         )
                     }
                 }
+                // A notebook inside another, on the phone: where it sits, as chips under the bar, each a tap up the tree.
+                state.notebook
+                    ?.takeIf {
+                        !desktop && !state.isSelecting && !state.isSearchOpen &&
+                            it.ancestors.isNotEmpty()
+                    }?.let { NotebookChipRow(it, navigation.onOpenNotebook) }
                 // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
                 if (!state.isSelecting && state.tag == null) {
                     TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
@@ -649,6 +657,54 @@ private fun NotebookBreadcrumb(
     }
 }
 
+/**
+ * Where a notebook inside another sits, as a row of chips under the phone's bar: the notebooks above it, each a tap up
+ * the tree, then the notebook itself as the last chip, selected. Scrolled to its end so the nearest stay in sight when
+ * the path is long.
+ */
+@Composable
+private fun NotebookChipRow(
+    notebook: NotebookView,
+    onOpen: (String) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        NotebookMark(Modifier.padding(end = 4.dp), height = 20.dp)
+        for (crumb in notebook.ancestors) {
+            AssistChip(
+                onClick = { onOpen(crumb.id) },
+                label = { Text(crumb.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                shape = RoundedCornerShape(8.dp),
+            )
+            Icon(
+                painterResource(Res.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        // Where the list is: not a button, so it is a chip that only shows.
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+            Text(
+                notebook.name,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.heightIn(min = 32.dp).wrapContentHeight().padding(horizontal = 12.dp),
+            )
+        }
+    }
+}
+
 /** The title of a tag's or a notebook's view; null in Notes. */
 @Composable
 private fun viewTitle(state: NoteListUiState): String? =
@@ -679,7 +735,7 @@ private fun NotebookMenuButton(
                         if (notebook.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
                     ),
                     Triple(NotebookAction.Rename, Res.string.notebook_rename, Res.drawable.ic_edit),
-                    Triple(NotebookAction.Move, Res.string.notebook_move_notebook, Res.drawable.ic_folder),
+                    Triple(NotebookAction.Move, Res.string.notebook_move_notebook, Res.drawable.ic_notebook),
                     Triple(NotebookAction.Delete, Res.string.notebook_delete, Res.drawable.ic_delete),
                 )
             for ((action, label, icon) in items) {
@@ -895,9 +951,6 @@ private fun NotesTopBar(
         title = {
             Column {
                 val notebook = state.notebook
-                notebook?.takeIf { it.ancestors.isNotEmpty() }?.let {
-                    NotebookPath(it, navigation.onOpenNotebook)
-                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // At the top level there is no path to carry the colour: it sits beside the name.
                     if (notebook != null && notebook.ancestors.isEmpty()) {
@@ -1422,7 +1475,7 @@ private fun SwipeableNote(
                     Res.drawable.ic_archive,
                 ) { actions.onArchiveSelected() },
                 RightClickItem(tagsLabel, Res.drawable.ic_label) { openTags(null) },
-                RightClickItem(moveLabel, Res.drawable.ic_folder) { openMove(null) },
+                RightClickItem(moveLabel, Res.drawable.ic_notebook) { openMove(null) },
                 RightClickItem(
                     stringResource(Res.string.notes_menu_copy_one_only),
                     Res.drawable.ic_copy,
@@ -1448,7 +1501,7 @@ private fun SwipeableNote(
                 add(pinItem)
                 add(archiveItem)
                 add(RightClickItem(tagsLabel, Res.drawable.ic_label) { openTags(note.id) })
-                add(RightClickItem(moveLabel, Res.drawable.ic_folder) { openMove(note.id) })
+                add(RightClickItem(moveLabel, Res.drawable.ic_notebook) { openMove(note.id) })
                 add(
                     RightClickItem(
                         stringResource(Res.string.notes_action_copy),

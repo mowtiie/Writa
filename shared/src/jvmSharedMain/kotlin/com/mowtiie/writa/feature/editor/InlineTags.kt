@@ -78,7 +78,7 @@ private const val SUGGESTIONS_SHOWN = 8
 
 /**
  * The desktop's note tags, under the title, edited in place (as Evernote and Bear do): each tag a chip with × to take
- * it off, then "+ Tag", which becomes a field. Typing suggests the tags in use, the one that matches first, then
+ * it off; "+ Tag" is in the footer and opens a field after them. Typing suggests the tags in use, the one that matches first, then
  * "Create #name"; ↑ ↓ pick, Enter or a comma adds and the field stays for another, Backspace in the empty field takes
  * the last tag off, Esc or leaving the field closes it. The tags are part of the note's draft, saved with it.
  */
@@ -90,6 +90,8 @@ internal fun InlineTags(
     field: InlineTagField,
     modifier: Modifier = Modifier,
 ) {
+    // Nothing to show until a tag is added: "+ Tag" is in the footer, and opens the field here.
+    if (state.draft.tags.isEmpty() && !field.isOpen) return
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -99,14 +101,7 @@ internal fun InlineTags(
         for (tag in state.draft.tags) {
             TagChip(tag, onRemove = { actions.onTagToggle(tag) })
         }
-        if (field.isOpen) {
-            TagInput(state, actions, field)
-        } else {
-            AddTagButton {
-                actions.onTagPickerOpened()
-                field.isOpen = true
-            }
-        }
+        if (field.isOpen) TagInput(state, actions, field)
     }
 }
 
@@ -135,17 +130,22 @@ private fun TagChip(
     }
 }
 
+/** "+ Tag": the desktop's editor shows it in its footer; it opens the field under the title. */
 @Composable
-private fun AddTagButton(onClick: () -> Unit) {
+internal fun AddTagButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         onClick = onClick,
+        modifier = modifier,
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         color = MaterialTheme.colorScheme.background,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         ) {
             Icon(painterResource(Res.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -228,7 +228,7 @@ private fun TagInput(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
                             "#",

@@ -57,8 +57,8 @@ import com.mowtiie.writa.navigation.NotebookNavState
 import com.mowtiie.writa.navigation.NotebookTreeRow
 import com.mowtiie.writa.navigation.TopLevelDropStrip
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.ic_folder
-import com.mowtiie.writa.shared.generated.resources.ic_new_folder
+import com.mowtiie.writa.shared.generated.resources.ic_new_notebook
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.notebook_new
 import com.mowtiie.writa.shared.generated.resources.notebook_notes
@@ -131,7 +131,7 @@ fun NotebooksScreen(
                         hint = hint,
                         actions = {
                             TooltipIconButton(label = newNotebook, onClick = navigation.onNew) {
-                                Icon(painterResource(Res.drawable.ic_new_folder), contentDescription = newNotebook)
+                                Icon(painterResource(Res.drawable.ic_new_notebook), contentDescription = newNotebook)
                             }
                         },
                     )
@@ -161,7 +161,7 @@ fun NotebooksScreen(
             floatingActionButton = {
                 if (!desktop) {
                     FloatingActionButton(onClick = navigation.onNew) {
-                        Icon(painterResource(Res.drawable.ic_new_folder), contentDescription = newNotebook)
+                        Icon(painterResource(Res.drawable.ic_new_notebook), contentDescription = newNotebook)
                     }
                 }
             },
@@ -227,7 +227,7 @@ private fun NotebookMatchRow(
                 { Text(path.joinToString(" › "), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             },
         leadingContent = {
-            Icon(painterResource(Res.drawable.ic_folder), contentDescription = null, tint = notebookColor())
+            Icon(painterResource(Res.drawable.ic_notebook), contentDescription = null, tint = notebookColor())
         },
         trailingContent = { Text(count.toString(), style = MaterialTheme.typography.labelLarge) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -256,7 +256,7 @@ private fun EmptyNotebooks(text: String) {
         modifier = Modifier.fillMaxSize().padding(36.dp),
     ) {
         Icon(
-            painterResource(Res.drawable.ic_folder),
+            painterResource(Res.drawable.ic_notebook),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(64.dp),

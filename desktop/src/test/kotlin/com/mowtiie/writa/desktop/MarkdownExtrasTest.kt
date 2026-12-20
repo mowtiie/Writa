@@ -163,7 +163,7 @@ class MarkdownExtrasTest {
             awaitText("Saved")
             toWrite()
             onNodeWithContentDescription("Title").performTextReplacement("Packing")
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
 
             awaitText("Updated the link in 1 note")
             awaitText("First see Packing, then Somewhere new.", substring = true) // the linking note's card

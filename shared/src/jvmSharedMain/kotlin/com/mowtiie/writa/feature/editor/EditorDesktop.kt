@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,8 +68,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.LocalShortcuts
@@ -123,6 +128,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_keyboard
 import com.mowtiie.writa.shared.generated.resources.ic_more_horiz
 import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_redo
+import com.mowtiie.writa.shared.generated.resources.ic_save
 import com.mowtiie.writa.shared.generated.resources.ic_undo
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.table_copy_csv
@@ -194,6 +200,7 @@ internal fun TagChips(
 @Composable
 internal fun EditorStatusLine(
     state: EditorUiState,
+    actions: EditorActions,
     content: TextFieldState?,
 ) {
     // The time moves on while the note stays open: once a minute is enough for "minutes ago".
@@ -260,8 +267,18 @@ internal fun EditorStatusLine(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(start = 24.dp, end = 8.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(start = 16.dp, end = 8.dp),
             ) {
+                // "+ Tag" first, at the bottom left: the tags themselves are under the title.
+                LocalInlineTagField.current?.let { field ->
+                    AddTagButton(
+                        onClick = {
+                            actions.onTagPickerOpened()
+                            field.isOpen = true
+                        },
+                        modifier = Modifier.padding(end = 16.dp),
+                    )
+                }
                 Text(edited.orEmpty(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                 Text("$words · $characters", style = MaterialTheme.typography.labelMedium)
                 if (shortcuts != null) {
@@ -289,11 +306,11 @@ internal fun EditorStatusLine(
 private const val STATUS_TICK_MS = 30_000L
 
 /**
- * The desktop's editor bar (Option C): only what is about the note. Write / Preview / Split as a connected button
- * group, then the save state ("Saved", or a filled Save button while there are changes to save), then the overflow
- * menu. ← still closes the note.
+ * The desktop's editor bar: only what is about the note. ← closes the note; Write / Preview / Split sit in the middle
+ * of the bar as a connected button group, whatever the width of what is beside it; at the end the note's notebook,
+ * the save state (a Save button while there are changes to save, "Saved" when there are none) and the overflow menu.
+ * A bar too narrow for the notebook's name shortens it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DesktopEditorTopBar(
     state: EditorUiState,
@@ -305,31 +322,85 @@ internal fun DesktopEditorTopBar(
 ) {
     val editable = state.load == EditorLoad.Ready
     Column {
-        TopAppBar(
-            title = {
-                // Plain-text notes have nothing to preview.
-                if (editable && LocalRenderMarkdown.current) ModeButtons(state.mode, onModeSelect)
-            },
-            navigationIcon = {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            EditorBarLayout(Modifier.fillMaxWidth().height(BarHeight).padding(horizontal = 4.dp)) {
                 val up = stringResource(Res.string.navigate_up)
                 TooltipIconButton(label = up, onClick = onNavigateUp) {
                     Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
                 }
-            },
-            actions = {
-                if (!editable) return@TopAppBar
-                SaveState(state, actions.onSave)
-                Spacer(Modifier.width(8.dp))
-                EditorMoreMenu(state, actions, onTrash, onOpenTags)
-            },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background,
-                ),
-        )
+                // Plain-text notes have nothing to preview.
+                Box { if (editable && LocalRenderMarkdown.current) ModeButtons(state.mode, onModeSelect) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (editable) {
+                        NotebookChip(state, Modifier.weight(1f, fill = false).widthIn(max = ChipMaxWidth))
+                        Spacer(Modifier.width(8.dp))
+                        SaveState(state, actions.onSave)
+                        Spacer(Modifier.width(8.dp))
+                        EditorMoreMenu(state, actions, onTrash, onOpenTags)
+                    }
+                }
+            }
+        }
         // The line under the bar, between the note's controls and its text (frame 01).
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+private val BarHeight = 64.dp
+
+/** The room kept between the group and what is beside it. */
+private val BarGap = 16.dp
+
+/** The widest the notebook chip grows; a longer path is cut with an ellipsis. */
+private val ChipMaxWidth = 220.dp
+
+/** How much the notebook chip may give up to keep the group in the middle of the bar. */
+private val ChipMayGive = 72.dp
+
+/** The least the end of the bar gets: the chip as its icon alone (38), Save and ⋮ (48 each), and the gaps between. */
+private val EndFloor = 150.dp
+
+/** The gap to the group in a bar too narrow for [BarGap]. */
+private val MinBarGap = 4.dp
+
+/**
+ * The bar's three parts, in order: the back button, the Write / Preview / Split group, and what ends the bar. The
+ * group is in the middle of the bar. When the end would crowd it (the chip may lose [ChipMayGive] before that
+ * counts), the group moves left instead, and the end gets the room: the chip shortens, nothing is cut off. [BarGap]
+ * stays between the group and its neighbours.
+ */
+@Composable
+private fun EditorBarLayout(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val gap = BarGap.roundToPx()
+        val loose = Constraints(maxHeight = height)
+        val back = measurables[0].measure(loose)
+        val group = measurables[1].measure(loose)
+        val naturalEnd = measurables[2].maxIntrinsicWidth(height)
+        val floor = EndFloor.roundToPx()
+        val centred = ((width - group.width) / 2).coerceAtLeast(back.width + gap)
+        val roomWhenCentred = width - centred - group.width - gap
+        val keepCentred = roomWhenCentred >= floor && naturalEnd - ChipMayGive.roundToPx() <= roomWhenCentred
+        // Moved left, the gaps give a little before the chip is cut to less than its icon.
+        val slideGap = ((width - back.width - group.width - floor) / 2).coerceIn(MinBarGap.roundToPx(), gap)
+        val endMax = if (keepCentred) roomWhenCentred else width - back.width - group.width - 2 * slideGap
+        val end = measurables[2].measure(Constraints(maxWidth = endMax.coerceAtLeast(floor), maxHeight = height))
+        val groupX =
+            if (keepCentred) {
+                centred
+            } else {
+                (width - end.width - slideGap - group.width).coerceAtLeast(back.width + slideGap)
+            }
+        layout(width, height) {
+            back.placeRelative(0, (height - back.height) / 2)
+            group.placeRelative(groupX, (height - group.height) / 2)
+            end.placeRelative(width - end.width, (height - end.height) / 2)
+        }
     }
 }
 
@@ -369,7 +440,7 @@ private fun ModeButtons(
 }
 
 /**
- * "Saved" with a tick while the note on screen is the one stored; a filled Save button while it isn't (a new note,
+ * A tick ("Saved") while the note on screen is the one stored; a Save icon button while it isn't (a new note,
  * or one with changes). The change is announced, so a screen reader hears that the save went through.
  */
 @Composable
@@ -379,22 +450,23 @@ private fun SaveState(
 ) {
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         if (state.isNew || state.hasUnsavedChanges) {
-            Button(onClick = onSave, enabled = !state.isSaving) {
-                Text(stringResource(Res.string.editor_menu_save))
+            val save = stringResource(Res.string.editor_menu_save)
+            TooltipIconButton(label = save, onClick = onSave, enabled = !state.isSaving) {
+                Icon(painterResource(Res.drawable.ic_save), contentDescription = save)
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
+            // The tick alone, in the 48dp an icon button takes: the notebook chip beside it stays where it is when the
+            // note goes from saved to changed. "Saved" is what a screen reader hears.
+            val saved = stringResource(Res.string.editor_saved)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(48.dp).semantics(mergeDescendants = true) { text = AnnotatedString(saved) },
+            ) {
                 Icon(
                     painterResource(Res.drawable.ic_check_circle),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(Res.string.editor_saved),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }

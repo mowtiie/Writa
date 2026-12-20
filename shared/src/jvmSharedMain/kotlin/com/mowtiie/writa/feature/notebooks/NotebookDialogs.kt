@@ -160,8 +160,9 @@ internal fun NotebookDescriptionField(
         onValueChange = { if (it.length <= NotebookTree.MAX_DESCRIPTION_LENGTH) onChange(it) },
         label = { Text(stringResource(Res.string.notebook_description_label)) },
         supportingText = { Text(stringResource(Res.string.notebook_description_helper)) },
-        minLines = 2,
-        maxLines = 4,
+        // One line high until there is more to show; Enter starts another, and it grows from there.
+        minLines = 1,
+        maxLines = 5,
         // The outlined field reserves 9dp above its border for its label, so this puts 16dp between the borders,
         // as Material 3 spaces text fields.
         modifier = Modifier.padding(top = 7.dp),

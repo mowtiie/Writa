@@ -1,5 +1,6 @@
 package com.mowtiie.writa.feature.editor
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,6 +103,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
@@ -154,7 +156,7 @@ import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.core.ui.theme.NotebookMark
 import com.mowtiie.writa.feature.notebooks.NewNotebook
-import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
+import com.mowtiie.writa.feature.notebooks.NotebookPickerSheet
 import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -210,7 +212,6 @@ import com.mowtiie.writa.shared.generated.resources.ic_archive
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_delete
 import com.mowtiie.writa.shared.generated.resources.ic_edit
-import com.mowtiie.writa.shared.generated.resources.ic_folder
 import com.mowtiie.writa.shared.generated.resources.ic_format_bold
 import com.mowtiie.writa.shared.generated.resources.ic_format_checklist
 import com.mowtiie.writa.shared.generated.resources.ic_format_code
@@ -231,6 +232,7 @@ import com.mowtiie.writa.shared.generated.resources.ic_format_quote
 import com.mowtiie.writa.shared.generated.resources.ic_format_strikethrough
 import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_more_vert
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_pin
 import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
@@ -452,13 +454,13 @@ fun EditorScreen(
     }
 
     if (notebookOpen && ready) {
-        NotebookPickerDialog(
-            title = stringResource(Res.string.notebook_pick_title),
+        NotebookPickerSheet(
             notebooks = state.notebooks,
             selectedId = state.draft.notebookId,
             onPick = actions.onNotebookPicked,
-            onDismiss = { notebookOpen = false },
             onCreate = actions.onCreateNotebook,
+            onDismiss = { notebookOpen = false },
+            sideSheet = LocalDesktopEditor.current,
         )
     }
     if (pickingTable && content != null) {
@@ -569,7 +571,7 @@ private fun EditorScaffold(
         // The pages reach the bottom edge: the format toolbar's colour runs behind the navigation bar, and each page
         // keeps its own content clear of it.
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        bottomBar = { if (desktop && state.load == EditorLoad.Ready) EditorStatusLine(state, content) },
+        bottomBar = { if (desktop && state.load == EditorLoad.Ready) EditorStatusLine(state, actions, content) },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (state.load) {
@@ -807,7 +809,6 @@ internal fun WritePage(
             ) {
                 val emptyTitle = stringResource(Res.string.editor_error_empty_title)
                 val titleError = if (state.titleMissing) emptyTitle else null
-                NotebookLine(state, Modifier.padding(bottom = 4.dp))
                 TitleField(
                     title = state.draft.title,
                     onTitleChange = actions.onTitleChange,
@@ -848,7 +849,7 @@ internal fun WritePage(
     ) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
             val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
-            NotebookLine(state)
+            NotebookChip(state, Modifier.align(Alignment.Start))
             TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
             if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
             // The one line on the page: it parts the note's title and tags from its text.
@@ -1249,11 +1250,12 @@ private fun Placeholder(
 }
 
 /**
- * Where the note is filed, as a quiet line above the title: the folder icon and the notebook's path (`Work › Projects`),
- * or "No notebook". A tap opens the picker. Not shown until there is a notebook to choose, or the note is in one.
+ * Where the note is filed, as a chip: the notebook icon and the notebook's path (`Work › Projects`), or "No notebook".
+ * A tap opens the picker. Not shown until there is a notebook to choose, or the note is in one. Given less room than
+ * its name needs, the name is shortened with an ellipsis.
  */
 @Composable
-private fun NotebookLine(
+internal fun NotebookChip(
     state: EditorUiState,
     modifier: Modifier = Modifier,
 ) {
@@ -1263,28 +1265,37 @@ private fun NotebookLine(
     val separator = stringResource(Res.string.notebook_path_separator)
     val text = if (filed.isEmpty()) stringResource(Res.string.notebook_none) else filed.joinToString(separator)
     val open = LocalOpenNotebook.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        // A 48dp touch target, which also spaces the line from the title.
+    val choose = stringResource(Res.string.notebook_choose)
+    Surface(
+        onClick = open,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        // A 48dp touch target, which also spaces the chip from the title.
         modifier =
             modifier
                 .minimumInteractiveComponentSize()
-                .clickable(onClickLabel = stringResource(Res.string.notebook_choose), onClick = open),
+                .semantics { onClick(label = choose, action = null) },
     ) {
-        NotebookIcon(path.isNotEmpty())
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            NotebookIcon(path.isNotEmpty())
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
     }
 }
 
 /**
- * What leads a note's notebook line: the colour of its top-level notebook, or the folder while it is in none. Both
+ * What leads a note's notebook chip: the colour of its top-level notebook, or the folder while it is in none. Both
  * take the same room, so the line does not move when a notebook is chosen.
  */
 @Composable
@@ -1294,7 +1305,7 @@ private fun NotebookIcon(filed: Boolean) {
             NotebookMark()
         } else {
             Icon(
-                painterResource(Res.drawable.ic_folder),
+                painterResource(Res.drawable.ic_notebook),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp),

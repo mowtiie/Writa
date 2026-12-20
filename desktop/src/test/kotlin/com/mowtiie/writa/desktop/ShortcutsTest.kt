@@ -45,7 +45,7 @@ class ShortcutsTest {
             ctrl(Key.N)
 
             awaitDescription("Title")
-            onNodeWithText("Save").assertIsDisplayed()
+            onNodeWithContentDescription("Save").assertIsDisplayed()
             onNodeWithText("Groceries").assertIsDisplayed()
         }
 

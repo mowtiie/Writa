@@ -91,10 +91,10 @@ class NotesWithEditorTest {
         app(width = 1400) {
             openNote("Groceries")
             onNodeWithContentDescription("Title").performTextReplacement("Groceries list")
-            awaitText("Save") // the filled button, while there is a change to save
+            awaitDescription("Save") // the Save button, while there is a change to save
             screenshot("editor-unsaved")
 
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
 
             awaitText("Saved")
             awaitText("Groceries list") // in the list as well as the field
@@ -106,11 +106,11 @@ class NotesWithEditorTest {
         app(width = 1400) {
             onNodeWithText("New note").performClick()
             awaitDescription("Title")
-            onNodeWithText("Save").assertIsDisplayed()
+            onNodeWithContentDescription("Save").assertIsDisplayed()
             onNodeWithText("Groceries").assertIsDisplayed()
 
             onNodeWithContentDescription("Title").performTextReplacement("Packing")
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
 
             awaitText("Saved")
             awaitText("Packing")
@@ -136,7 +136,7 @@ class NotesWithEditorTest {
             onNodeWithText("New note").performClick()
             awaitDescription("Title")
             onNodeWithContentDescription("Content").performTextReplacement("Call the plumber")
-            onNodeWithText("Save").performClick()
+            onNodeWithContentDescription("Save").performClick()
 
             awaitText("Saved")
             val title =
