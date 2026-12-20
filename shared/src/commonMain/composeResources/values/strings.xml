@@ -89,8 +89,6 @@
     <string name="notebook_recent">Recent</string>
     <string name="notebook_pin">Pin</string>
     <string name="notebook_unpin">Unpin</string>
-    <string name="notebooks_all_notes">All notes</string>
-    <string name="notebooks_more_heading">More</string>
     <string name="notebook_more">More</string>
     <string name="notebook_expand">Open %1$s</string>
     <string name="notebook_collapse">Close %1$s</string>
@@ -208,7 +206,6 @@
     <string name="shortcut_select_all">Select all notes</string>
     <string name="shortcut_delete">Move the selection to the trash</string>
     <string name="shortcut_places">Notes, Archive, Trash, Tags</string>
-    <string name="shortcut_go_to_notebook">Go to a notebook</string>
     <string name="shortcut_settings">Settings</string>
     <string name="shortcut_help">Show all shortcuts</string>
     <string name="sync_card_local">On this computer only</string>
@@ -240,11 +237,6 @@
     <string name="sync_card_minutes_ago">%1$d min ago</string>
     <string name="sync_card_at">at %1$s</string>
     <string name="list_pane_resize">List width</string>
-    <string name="sidebar_resize">Sidebar width</string>
-    <string name="sidebar_keep_open">Keep navigation open</string>
-    <string name="notebook_go_to_title">Go to notebook</string>
-    <string name="notebook_pinned">Pinned</string>
-    <string name="notebook_recent_heading">Recent</string>
     <string name="notes_pane_empty">Select a note to read or edit it</string>
     <string name="notes_empty_search">No notes match "%1$s"</string>
     <string name="notes_empty_tag">No notes tagged #%1$s</string>

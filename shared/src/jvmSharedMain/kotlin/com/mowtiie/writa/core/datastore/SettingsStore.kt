@@ -63,8 +63,6 @@ class SettingsStore(
 
     suspend fun setListPaneWidth(width: Int) = write { it[LIST_PANE_WIDTH] = width }
 
-    suspend fun setSidebarWidth(width: Int) = write { it[SIDEBAR_WIDTH] = width }
-
     suspend fun setKeepInTray(enabled: Boolean) = write { it[KEEP_IN_TRAY] = enabled }
 
     private suspend fun write(change: (MutablePreferences) -> Unit) {
@@ -83,7 +81,6 @@ class SettingsStore(
             renderMarkdown = preferences[RENDER_MARKDOWN] ?: defaults.renderMarkdown,
             railCollapsed = preferences[RAIL_COLLAPSED] ?: defaults.railCollapsed,
             listPaneWidth = preferences[LIST_PANE_WIDTH] ?: defaults.listPaneWidth,
-            sidebarWidth = preferences[SIDEBAR_WIDTH] ?: defaults.sidebarWidth,
             keepInTray = preferences[KEEP_IN_TRAY] ?: defaults.keepInTray,
             openNotebooks = preferences[OPEN_NOTEBOOKS] ?: defaults.openNotebooks,
             pinnedNotebooks =
@@ -103,7 +100,6 @@ class SettingsStore(
         val RENDER_MARKDOWN = booleanPreferencesKey("render_markdown")
         val RAIL_COLLAPSED = booleanPreferencesKey("rail_collapsed")
         val LIST_PANE_WIDTH = intPreferencesKey("list_pane_width")
-        val SIDEBAR_WIDTH = intPreferencesKey("sidebar_width")
         val KEEP_IN_TRAY = booleanPreferencesKey("keep_in_tray")
         val OPEN_NOTEBOOKS = stringSetPreferencesKey("open_notebooks")
         val RECENT_NOTEBOOKS = stringPreferencesKey("recent_notebooks")

@@ -76,7 +76,7 @@ private val DoubleClickTime = 400.milliseconds
 private const val CLICK_SLOP_PX = 2f
 
 /** The divider's grip: wider than its line, so it is easy to catch with a mouse. */
-internal val GripWidth = 8.dp
+private val GripWidth = 8.dp
 
 /**
  * The list's width as the user set it by dragging the divider: [width], or null for [StandardListWidth]; [onChange]
@@ -135,7 +135,6 @@ fun ListDetailPanes(
             DividerGrip(
                 width = listWidth,
                 range = MinListWidth..widest,
-                label = stringResource(Res.string.list_pane_resize),
                 onDrag = { delta -> pending = ((pending ?: listWidth) + delta).coerceIn(MinListWidth, widest) },
                 onDragStopped = { pending?.let(kept.onChange) },
                 onSet = { width ->
@@ -160,10 +159,9 @@ fun ListDetailPanes(
  * narrow and widen the list; screen readers hear "List width" with its value, and can set it.
  */
 @Composable
-internal fun DividerGrip(
+private fun DividerGrip(
     width: Dp,
     range: ClosedRange<Dp>,
-    label: String,
     onDrag: (Dp) -> Unit,
     onDragStopped: () -> Unit,
     onSet: (Dp) -> Unit,
@@ -176,6 +174,7 @@ internal fun DividerGrip(
     val focused by interactions.collectIsFocusedAsState()
     val density = LocalDensity.current
     val currentWidth by rememberUpdatedState(width)
+    val label = stringResource(Res.string.list_pane_resize)
     // How far this press has moved, and when the last click was, to tell a double click from a drag.
     var moved by remember { mutableFloatStateOf(0f) }
     var lastClick by remember { mutableStateOf<TimeSource.Monotonic.ValueTimeMark?>(null) }

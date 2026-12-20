@@ -53,39 +53,43 @@ class RailLayoutTest {
         }
 
     @Test
-    fun wideWindowsCanHideTheSidebarAndRememberIt() {
+    fun wideWindowsCanKeepTheRailToIconsAndRememberIt() {
         app(width = 1400) {
             onNodeWithContentDescription("Collapse navigation").performClick()
-            // Hidden: the places are gone and ☰ is on the screen to open it over them.
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
-                onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().isNotEmpty()
+                onAllNodesWithContentDescription("Expand navigation").fetchSemanticsNodes().isNotEmpty()
             }
-            assertEquals(0, onAllNodesWithText("Archive").fetchSemanticsNodes().size)
-            screenshot("sidebar-hidden")
+            // Icons with small labels, and no overlay rail to open: ≡ brings the labels back in place.
+            onNodeWithText("Archive").assertIsDisplayed()
+            assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
+            screenshot("rail-wide-collapsed")
         }
-        // The next launch keeps it hidden; ☰ opens it over the screen, and its header keeps it open again.
+        // The next launch keeps it collapsed; ≡ expands it again.
         app(width = 1400) {
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
-                onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().isNotEmpty()
+                onAllNodesWithContentDescription("Expand navigation").fetchSemanticsNodes().isNotEmpty()
             }
-            onNodeWithContentDescription("Open navigation").performClick()
-            waitUntil(
-                timeoutMillis = UI_TIMEOUT_MS,
-            ) { onAllNodesWithText("Archive").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithContentDescription("Keep navigation open").performClick()
+            onNodeWithContentDescription("Expand navigation").performClick()
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) {
                 onAllNodesWithContentDescription("Collapse navigation").fetchSemanticsNodes().isNotEmpty()
             }
-            assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
         }
     }
 
     @Test
-    fun windowsFrom840KeepTheSidebarBesideTheScreens() =
-        app(width = 900) {
-            onNodeWithText("Archive").assertIsDisplayed()
-            assertEquals(0, onAllNodesWithContentDescription("Open navigation").fetchSemanticsNodes().size)
-            screenshot("sidebar-900")
+    fun mediumWindowsShowTheRailAsIconsWithLabelsAndAMenuButton() =
+        app(width = 1000) {
+            onNodeWithText("Archive").assertIsDisplayed() // the small label under the icon (frame 06)
+            screenshot("rail-collapsed")
+
+            // ≡ at the top of the rail opens the expanded rail over the screen.
+            onNodeWithContentDescription("Open navigation").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Archive").fetchSemanticsNodes().size == 2 }
+            screenshot("rail-collapsed-open")
+
+            // ≡ at the overlay's top closes it again.
+            onNodeWithContentDescription("Close navigation").performClick()
+            waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Archive").fetchSemanticsNodes().size == 1 }
         }
 
     @Test

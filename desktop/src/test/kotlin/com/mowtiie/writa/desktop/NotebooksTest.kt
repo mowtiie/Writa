@@ -1,7 +1,6 @@
 package com.mowtiie.writa.desktop
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
@@ -13,13 +12,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.rightClick
-import androidx.compose.ui.test.withKeyDown
 import com.mowtiie.writa.feature.notebooks.NewNotebook
 import com.mowtiie.writa.feature.notes.Note
 import kotlinx.coroutines.flow.first
@@ -111,37 +107,6 @@ class NotebooksTest {
             // The notebooks above it, as a breadcrumb with a separator.
             awaitText("›")
             screenshot("notebook-breadcrumb")
-        }
-
-    @Test
-    fun ctrlPSearchesTheNotebooksAndOpensTheOneChosen() =
-        app {
-            awaitText("Work")
-            // A click first, so the window has the keyboard's focus.
-            onAllNodesWithText("Home").onFirst().performClick()
-            onAllNodes(isRoot()).onFirst().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.P) } }
-            awaitText("Go to notebook")
-            // Not open in the tree yet: only a search finds Projects, with the notebook it sits in above it.
-            onNode(hasSetTextAction() and !hasContentDescription("Search notes")).performTextInput("proj")
-            awaitText("Projects")
-            onAllNodesWithText("Projects").onLast().performClick()
-
-            // Its view opens, and the sidebar keeps it among the recent notebooks.
-            awaitText("Filed in Projects")
-            awaitText("Recent")
-        }
-
-    @Test
-    fun aPinnedNotebookIsListedAboveTheTree() =
-        app {
-            awaitText("Work")
-            onAllNodesWithText("Home").onFirst().performMouseInput { rightClick() }
-            awaitText("Pin")
-            onNodeWithText("Pin").performClick()
-            awaitText("Pinned")
-            // Listed twice now: pinned, and in the tree.
-            waitUntil("both rows", UI_TIMEOUT_MS) { onAllNodesWithText("Home").fetchSemanticsNodes().size == 2 }
-            screenshot("sidebar-pinned")
         }
 
     @Test

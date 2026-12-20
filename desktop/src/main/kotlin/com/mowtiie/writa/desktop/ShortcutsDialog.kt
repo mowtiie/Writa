@@ -23,7 +23,6 @@ import com.mowtiie.writa.shared.generated.resources.shortcut_code
 import com.mowtiie.writa.shared.generated.resources.shortcut_ctrl_click
 import com.mowtiie.writa.shared.generated.resources.shortcut_delete
 import com.mowtiie.writa.shared.generated.resources.shortcut_format
-import com.mowtiie.writa.shared.generated.resources.shortcut_go_to_notebook
 import com.mowtiie.writa.shared.generated.resources.shortcut_help
 import com.mowtiie.writa.shared.generated.resources.shortcut_indent
 import com.mowtiie.writa.shared.generated.resources.shortcut_lists
@@ -63,7 +62,6 @@ private val ShortcutList: List<Pair<String, StringResource>> =
         "Ctrl+A" to Res.string.shortcut_select_all,
         "Delete" to Res.string.shortcut_delete,
         "Ctrl+1 … 4" to Res.string.shortcut_places,
-        "Ctrl+P" to Res.string.shortcut_go_to_notebook,
         "Ctrl+," to Res.string.shortcut_settings,
         "Ctrl+/" to Res.string.shortcut_help,
     )

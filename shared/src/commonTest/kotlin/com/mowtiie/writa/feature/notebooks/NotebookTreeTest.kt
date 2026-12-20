@@ -21,6 +21,16 @@ class NotebookTreeTest {
     }
 
     @Test
+    fun everyRowKnowsItsTopLevelNotebook() {
+        val rows = NotebookTree.flatten(all, setOf("work", "projects"))
+
+        assertEquals(
+            listOf("Alpha", "home", "work", "work", "work"),
+            rows.map { it.topLevelId },
+        )
+    }
+
+    @Test
     fun aClosedBranchHidesWhatIsInside() {
         assertEquals(listOf("Alpha", "home", "work"), NotebookTree.flatten(all, emptySet()).map { it.id })
     }

@@ -11,10 +11,6 @@ data object NotesRoute
 @Serializable
 data object SettingsRoute
 
-/** The root of the Notebooks tab: the notebooks to go into, one level at a time. */
-@Serializable
-data object NotebooksRoute
-
 @Serializable
 data object ArchiveRoute
 

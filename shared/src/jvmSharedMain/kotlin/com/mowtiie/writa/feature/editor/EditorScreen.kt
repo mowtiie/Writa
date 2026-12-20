@@ -152,6 +152,7 @@ import com.mowtiie.writa.core.ui.plainTextClipEntry
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
+import com.mowtiie.writa.core.ui.theme.NotebookMark
 import com.mowtiie.writa.feature.notebooks.NewNotebook
 import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
 import com.mowtiie.writa.feature.notebooks.NotebookTree
@@ -1256,7 +1257,8 @@ private fun NotebookLine(
     state: EditorUiState,
     modifier: Modifier = Modifier,
 ) {
-    val filed = NotebookTree.path(state.notebooks, state.draft.notebookId).map { it.name }
+    val path = NotebookTree.path(state.notebooks, state.draft.notebookId)
+    val filed = path.map { it.name }
     if (state.notebooks.isEmpty() && filed.isEmpty()) return
     val separator = stringResource(Res.string.notebook_path_separator)
     val text = if (filed.isEmpty()) stringResource(Res.string.notebook_none) else filed.joinToString(separator)
@@ -1270,12 +1272,7 @@ private fun NotebookLine(
                 .minimumInteractiveComponentSize()
                 .clickable(onClickLabel = stringResource(Res.string.notebook_choose), onClick = open),
     ) {
-        Icon(
-            painterResource(Res.drawable.ic_folder),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
+        NotebookIcon(path.firstOrNull()?.id)
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
@@ -1283,6 +1280,26 @@ private fun NotebookLine(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * What leads a note's notebook line: the colour of its top-level notebook, or the folder while it is in none. Both
+ * take the same room, so the line does not move when a notebook is chosen.
+ */
+@Composable
+private fun NotebookIcon(topLevelId: String?) {
+    Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+        if (topLevelId != null) {
+            NotebookMark(topLevelId)
+        } else {
+            Icon(
+                painterResource(Res.drawable.ic_folder),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 
@@ -1570,19 +1587,15 @@ internal fun NotePreview(
         jumpTo = state.jumpTo,
         onJumped = onJumped,
     ) {
-        val filedIn = NotebookTree.path(state.notebooks, draft.notebookId).map { it.name }
+        val path = NotebookTree.path(state.notebooks, draft.notebookId)
+        val filedIn = path.map { it.name }
         if (filedIn.isNotEmpty()) {
             item(contentType = "notebook") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        painterResource(Res.drawable.ic_folder),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    NotebookIcon(path.first().id)
                     Text(
                         text = filedIn.joinToString(stringResource(Res.string.notebook_path_separator)),
                         style = MaterialTheme.typography.labelLarge,

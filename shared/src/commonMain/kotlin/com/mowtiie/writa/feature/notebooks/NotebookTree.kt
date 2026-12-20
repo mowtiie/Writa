@@ -12,6 +12,8 @@ data class NotebookNode(
     val isOpen: Boolean,
     /** The notes in it and in every notebook inside it, at any depth. */
     val subtreeCount: Int = noteCount,
+    /** The top-level notebook it is in, itself at the top: the one whose colour it has. */
+    val topLevelId: String = notebook.id,
 ) {
     val id: String get() = notebook.id
     val name: String get() = notebook.name
@@ -84,17 +86,26 @@ object NotebookTree {
         fun visit(
             parentId: String?,
             depth: Int,
+            top: String?,
         ) {
             for (notebook in byParent[parentId].orEmpty()) {
                 if (!seen.add(notebook.id)) continue
                 val children = byParent[notebook.id].orEmpty().size
                 val isOpen = notebook.id in open
                 rows +=
-                    NotebookNode(notebook, depth, children, noteCounts[notebook.id] ?: 0, isOpen, total(notebook.id))
-                if (isOpen) visit(notebook.id, depth + 1)
+                    NotebookNode(
+                        notebook,
+                        depth,
+                        children,
+                        noteCounts[notebook.id] ?: 0,
+                        isOpen,
+                        total(notebook.id),
+                        top ?: notebook.id,
+                    )
+                if (isOpen) visit(notebook.id, depth + 1, top ?: notebook.id)
             }
         }
-        visit(null, 0)
+        visit(null, 0, null)
         return rows
     }
 

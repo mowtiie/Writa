@@ -48,6 +48,13 @@ class SyncCardTest {
         }
 
     @Test
+    fun theIconOnlyRailShowsAWordUnderTheIcon() =
+        app(width = 1000) {
+            onNodeWithText("Local").assertIsDisplayed()
+            screenshot("sync-card-collapsed")
+        }
+
+    @Test
     fun signedInTheCardSaysWhenWithoutTheEmailAndAClickSyncs() {
         var clicks = 0
         card(SyncStatus.Synced(Instant.now()), onClick = { clicks++ }) {

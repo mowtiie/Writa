@@ -61,9 +61,6 @@ enum class Shortcut(
     GoToTags("Ctrl+4"),
     GoToSettings("Ctrl+,"),
     ShowShortcuts("Ctrl+/"),
-
-    /** "Go to notebook": a search over the notebooks, to open one (Ctrl+K is the editor's link). */
-    GoToNotebook("Ctrl+P"),
     ;
 
     /** Whether a focused text field has its own use for the key and gets it first. */
@@ -141,7 +138,6 @@ enum class Shortcut(
                     Key.Four -> GoToTags
                     Key.Comma -> GoToSettings
                     Key.Slash -> ShowShortcuts
-                    Key.P -> GoToNotebook
                     else -> null
                 }
             } else {
