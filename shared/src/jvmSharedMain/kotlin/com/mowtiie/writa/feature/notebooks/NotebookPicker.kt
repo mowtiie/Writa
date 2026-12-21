@@ -33,9 +33,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -300,7 +302,15 @@ fun NotebookPickerSheet(
     if (sideSheet) {
         SideSheet(onDismiss) { content(Modifier.fillMaxSize()) }
     } else {
-        ModalBottomSheet(onDismissRequest = onDismiss) { content(Modifier.height(SheetHeight)) }
+        // Open or closed, never halfway: halfway, the New notebook button at the foot would be below the screen.
+        val sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            )
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+            content(Modifier.height(SheetHeight))
+        }
     }
     if (creating) {
         NewNotebookDialog(

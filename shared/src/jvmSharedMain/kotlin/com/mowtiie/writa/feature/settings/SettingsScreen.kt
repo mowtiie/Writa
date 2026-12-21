@@ -70,6 +70,7 @@ import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.TwoPaneMinWidth
 import com.mowtiie.writa.core.ui.batterySaverAvailable
+import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
@@ -361,6 +362,7 @@ fun SettingsScreen(
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 topBar = {
                     TopAppBar(
+                        colors = columnTopBarColors(),
                         title = { TopBarTitle(stringResource(Res.string.settings_title)) },
                         navigationIcon = { DrawerButton(onOpenDrawer) },
                         scrollBehavior = scrollBehavior,

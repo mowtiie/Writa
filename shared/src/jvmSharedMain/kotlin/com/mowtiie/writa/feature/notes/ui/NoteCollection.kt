@@ -43,11 +43,13 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.feature.notes.Note
@@ -198,152 +200,158 @@ internal fun NoteCollection(
     val copied = stringResource(Res.string.notes_copied)
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            Column {
-                if (selecting) {
-                    val single = selected.singleOrNull()
-                    val actions =
-                        actionsFor(selected) +
-                            listOfNotNull(tagsAction(selected)) +
-                            buildList {
-                                if (canShare && noteText.canShare && single != null) {
-                                    add(
-                                        NoteAction(
-                                            stringResource(Res.string.notes_action_share),
-                                        ) { noteText.share(single) },
-                                    )
-                                    add(
-                                        NoteAction(stringResource(Res.string.notes_action_copy)) {
-                                            if (noteText.copy(single)) {
-                                                scope.launch { snackbarHost.showSnackbar(copied) }
-                                            }
-                                        },
-                                    )
-                                }
-                                if (selected.size < notes.size) {
-                                    add(
-                                        NoteAction(stringResource(Res.string.notes_select_all), keepsSelection = true) {
-                                            selection = notes.mapTo(LinkedHashSet()) { it.id }
-                                        },
-                                    )
-                                }
-                            }
-                    SelectionTopBar(
-                        count = selected.size,
-                        actions = actions,
-                        onAction = request,
-                        onClose = { selection = emptySet() },
-                        scrollBehavior = scrollBehavior,
-                    )
-                } else if (search != null && desktop) {
-                    // The desktop's search is typed in the header's field, not a bar of its own.
-                    DesktopListHeader(
-                        title = title,
-                        navigationIcon = { DrawerButton(onOpenDrawer) },
-                        search = search.search,
-                        searchOpen = search.isSearchOpen,
-                        onSearchOpen = searchActions.onOpen,
-                        onSearchChange = searchActions.onChange,
-                        onSearchClose = searchActions.onClose,
-                        sort = {
-                            if (search != null) {
-                                SortMenuButton(Sort.entries, search.sort, ::sortLabel, searchActions.onSortSelected)
-                            }
-                        },
-                        actions = topBarActions,
-                    )
-                } else if (search != null && search.isSearchOpen) {
-                    SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
-                } else {
-                    TopAppBar(
-                        title = { TopBarTitle(title) },
-                        navigationIcon = { DrawerButton(onOpenDrawer) },
-                        actions = {
-                            if (search != null) {
-                                val searchLabel = stringResource(Res.string.notes_menu_search)
-                                TooltipIconButton(label = searchLabel, onClick = searchActions.onOpen) {
-                                    Icon(painterResource(Res.drawable.ic_search), contentDescription = searchLabel)
-                                }
-                                SortMenuButton(Sort.entries, search.sort, ::sortLabel, searchActions.onSortSelected)
-                            }
-                            topBarActions()
-                        },
-                        scrollBehavior = scrollBehavior,
-                    )
-                }
-                // The tag filter, under the search.
-                if (!selecting && tagFilter != null) {
-                    TagFilterRow(tagFilter, tagFilterActions, Modifier.padding(bottom = 8.dp))
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = paneColor(),
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(
-                contentPadding =
-                    PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 16.dp),
-                // One segmented group, as on the notes list.
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
-                    val actions = actionsFor(listOf(note))
-                    val clickKeys = rememberClickKeys()
-                    val menu =
-                        listOfNotNull(
-                            onOpen?.let { open ->
-                                RightClickItem(openLabel, Res.drawable.ic_notes, shortcut = "Enter") { open(note) }
-                            },
-                        ) +
-                            (actions + listOfNotNull(tagsAction(listOf(note)))).map { action ->
-                                RightClickItem(action.label, action.icon) { request(action) }
-                            }
-                    RightClickMenu(menu) {
-                        NoteListItem(
-                            note = note,
-                            dates = dates,
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
-                            onClick = {
-                                when (val how = clickKeys?.take()) {
-                                    ClickSelect.Toggle, ClickSelect.Range -> {
-                                        select(note, how)
-                                    }
-
-                                    else -> {
-                                        if (selecting ||
-                                            onOpen == null
-                                        ) {
-                                            select(note, ClickSelect.Toggle)
-                                        } else {
-                                            onOpen(note)
-                                        }
-                                    }
-                                }
-                            },
-                            onLongClick = { select(note, ClickSelect.Toggle) },
-                            onLongClickLabel = stringResource(Res.string.notes_select),
-                            selected = if (selecting) note.id in selection else null,
-                            modifier =
-                                Modifier
-                                    .then(clickKeys?.modifier() ?: Modifier)
-                                    .semantics {
-                                        customActions =
-                                            actions.map { action ->
-                                                CustomAccessibilityAction(action.label) {
-                                                    request(action)
-                                                    true
+    ReadableColumn {
+        Scaffold(
+            modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                Column {
+                    if (selecting) {
+                        val single = selected.singleOrNull()
+                        val actions =
+                            actionsFor(selected) +
+                                listOfNotNull(tagsAction(selected)) +
+                                buildList {
+                                    if (canShare && noteText.canShare && single != null) {
+                                        add(
+                                            NoteAction(
+                                                stringResource(Res.string.notes_action_share),
+                                            ) { noteText.share(single) },
+                                        )
+                                        add(
+                                            NoteAction(stringResource(Res.string.notes_action_copy)) {
+                                                if (noteText.copy(single)) {
+                                                    scope.launch { snackbarHost.showSnackbar(copied) }
                                                 }
-                                            }
-                                    },
+                                            },
+                                        )
+                                    }
+                                    if (selected.size < notes.size) {
+                                        add(
+                                            NoteAction(
+                                                stringResource(Res.string.notes_select_all),
+                                                keepsSelection = true,
+                                            ) {
+                                                selection = notes.mapTo(LinkedHashSet()) { it.id }
+                                            },
+                                        )
+                                    }
+                                }
+                        SelectionTopBar(
+                            count = selected.size,
+                            actions = actions,
+                            onAction = request,
+                            onClose = { selection = emptySet() },
+                            scrollBehavior = scrollBehavior,
+                        )
+                    } else if (search != null && desktop) {
+                        // The desktop's search is typed in the header's field, not a bar of its own.
+                        DesktopListHeader(
+                            title = title,
+                            navigationIcon = { DrawerButton(onOpenDrawer) },
+                            search = search.search,
+                            searchOpen = search.isSearchOpen,
+                            onSearchOpen = searchActions.onOpen,
+                            onSearchChange = searchActions.onChange,
+                            onSearchClose = searchActions.onClose,
+                            sort = {
+                                if (search != null) {
+                                    SortMenuButton(Sort.entries, search.sort, ::sortLabel, searchActions.onSortSelected)
+                                }
+                            },
+                            actions = topBarActions,
+                        )
+                    } else if (search != null && search.isSearchOpen) {
+                        SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
+                    } else {
+                        TopAppBar(
+                            colors = columnTopBarColors(),
+                            title = { TopBarTitle(title) },
+                            navigationIcon = { DrawerButton(onOpenDrawer) },
+                            actions = {
+                                if (search != null) {
+                                    val searchLabel = stringResource(Res.string.notes_menu_search)
+                                    TooltipIconButton(label = searchLabel, onClick = searchActions.onOpen) {
+                                        Icon(painterResource(Res.drawable.ic_search), contentDescription = searchLabel)
+                                    }
+                                    SortMenuButton(Sort.entries, search.sort, ::sortLabel, searchActions.onSortSelected)
+                                }
+                                topBarActions()
+                            },
+                            scrollBehavior = scrollBehavior,
                         )
                     }
+                    // The tag filter, under the search.
+                    if (!selecting && tagFilter != null) {
+                        TagFilterRow(tagFilter, tagFilterActions, Modifier.padding(bottom = 8.dp))
+                    }
                 }
+            },
+            snackbarHost = { SnackbarHost(snackbarHost) },
+            containerColor = paneColor(),
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                LazyColumn(
+                    contentPadding =
+                        PaddingValues(start = NoteListMargin, end = NoteListMargin, top = 8.dp, bottom = 16.dp),
+                    // One segmented group, as on the notes list.
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
+                        val actions = actionsFor(listOf(note))
+                        val clickKeys = rememberClickKeys()
+                        val menu =
+                            listOfNotNull(
+                                onOpen?.let { open ->
+                                    RightClickItem(openLabel, Res.drawable.ic_notes, shortcut = "Enter") { open(note) }
+                                },
+                            ) +
+                                (actions + listOfNotNull(tagsAction(listOf(note)))).map { action ->
+                                    RightClickItem(action.label, action.icon) { request(action) }
+                                }
+                        RightClickMenu(menu) {
+                            NoteListItem(
+                                note = note,
+                                dates = dates,
+                                shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
+                                onClick = {
+                                    when (val how = clickKeys?.take()) {
+                                        ClickSelect.Toggle, ClickSelect.Range -> {
+                                            select(note, how)
+                                        }
+
+                                        else -> {
+                                            if (selecting ||
+                                                onOpen == null
+                                            ) {
+                                                select(note, ClickSelect.Toggle)
+                                            } else {
+                                                onOpen(note)
+                                            }
+                                        }
+                                    }
+                                },
+                                onLongClick = { select(note, ClickSelect.Toggle) },
+                                onLongClickLabel = stringResource(Res.string.notes_select),
+                                selected = if (selecting) note.id in selection else null,
+                                modifier =
+                                    Modifier
+                                        .then(clickKeys?.modifier() ?: Modifier)
+                                        .semantics {
+                                            customActions =
+                                                actions.map { action ->
+                                                    CustomAccessibilityAction(action.label) {
+                                                        request(action)
+                                                        true
+                                                    }
+                                                }
+                                        },
+                            )
+                        }
+                    }
+                }
+                if (isLoaded && notes.isEmpty()) EmptyLabel(emptyText, emptyIcon)
             }
-            if (isLoaded && notes.isEmpty()) EmptyLabel(emptyText, emptyIcon)
         }
     }
 

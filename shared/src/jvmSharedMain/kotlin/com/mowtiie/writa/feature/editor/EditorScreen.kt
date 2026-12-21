@@ -724,7 +724,9 @@ private fun EditorPages(
         return
     }
     if (state.mode == EditorMode.Preview) {
-        NotePreview(state, content, onJumped = actions.onJumped)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            NotePreview(state, content, Modifier.widthIn(max = WritingWidth), onJumped = actions.onJumped)
+        }
     } else {
         WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
     }
@@ -843,36 +845,42 @@ internal fun WritePage(
             .imePadding()
             .then(if (showToolbar) Modifier else Modifier.navigationBarsPadding()),
     ) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
-            val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
-            NotebookChip(state, Modifier.align(Alignment.Start))
-            TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
-            if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
-            // The one line on the page: it parts the note's title and tags from its text.
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = 16.dp),
-            )
-            ContentField(
-                content = content,
-                markdown = markdown,
-                noteTitles = state.noteTitles,
-                modifier =
-                    Modifier
-                        .onFocusChanged { contentFocused = it.hasFocus }
-                        .focusRequester(contentFocus)
-                        .then(if (markdown) Modifier.listIndentKeys(content) else Modifier)
-                        // The desktop's window answers these; on the phone, a hardware keyboard's reach the field.
-                        .then(
-                            if (markdown &&
-                                LocalShortcuts.current == null
-                            ) {
-                                Modifier.formatKeys(content)
-                            } else {
-                                Modifier
-                            },
-                        ),
-            )
+        // On a wide window (a tablet) the column stays readable, in the middle; the whole width scrolls it.
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+        ) {
+            Column(Modifier.widthIn(max = WritingWidth).fillMaxWidth().padding(16.dp)) {
+                val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
+                NotebookChip(state, Modifier.align(Alignment.Start))
+                TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
+                if (state.draft.tags.isNotEmpty()) TagLine(state.draft.tags, onOpenTags)
+                // The one line on the page: it parts the note's title and tags from its text.
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                )
+                ContentField(
+                    content = content,
+                    markdown = markdown,
+                    noteTitles = state.noteTitles,
+                    modifier =
+                        Modifier
+                            .onFocusChanged { contentFocused = it.hasFocus }
+                            .focusRequester(contentFocus)
+                            .then(if (markdown) Modifier.listIndentKeys(content) else Modifier)
+                            // The desktop's window answers these; on the phone, a hardware keyboard's reach the field.
+                            .then(
+                                if (markdown &&
+                                    LocalShortcuts.current == null
+                                ) {
+                                    Modifier.formatKeys(content)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                )
+            }
         }
         if (showToolbar) {
             // What the cursor's line is, for the buttons that depend on it.
@@ -1583,6 +1591,7 @@ internal fun NotePreview(
     val draft = state.draft
     val text = content.text.toString()
     val openNote = LocalNoteOpener.current
+    val chip = !LocalDesktopEditor.current
     // Scrolls behind the navigation bar, with room to read the end of the note above it.
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     MarkdownPreview(
@@ -1594,28 +1603,14 @@ internal fun NotePreview(
         jumpTo = state.jumpTo,
         onJumped = onJumped,
     ) {
-        val path = NotebookTree.path(state.notebooks, draft.notebookId)
-        val filedIn = path.map { it.name }
-        if (filedIn.isNotEmpty()) {
-            item(contentType = "notebook") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    NotebookIcon(true)
-                    Text(
-                        text = filedIn.joinToString(stringResource(Res.string.notebook_path_separator)),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+        // The chip Write has, in the same place, so nothing moves between the two. The desktop's is in its bar.
+        if (chip) item(contentType = "notebook") { NotebookChip(state) }
         if (draft.title.isNotBlank()) {
             item(contentType = "title") {
                 Text(
                     text = draft.title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    // As Write's title field sets it.
+                    style = MaterialTheme.typography.headlineSmall,
                     fontFamily = LocalSerifFont.current,
                     modifier = Modifier.semantics { heading() },
                 )

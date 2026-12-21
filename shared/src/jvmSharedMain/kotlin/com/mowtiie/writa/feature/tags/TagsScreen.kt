@@ -69,6 +69,7 @@ import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.DesktopListHeader
@@ -212,6 +213,7 @@ fun TagsScreen(
                         )
                     } else {
                         TopAppBar(
+                            colors = columnTopBarColors(),
                             title = { TopBarTitle(stringResource(Res.string.tags_title)) },
                             navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                             actions = {

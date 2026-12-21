@@ -45,6 +45,7 @@ import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.theme.notebookColor
 import com.mowtiie.writa.feature.notes.list.DesktopListHeader
@@ -145,6 +146,7 @@ fun NotebooksScreen(
                     )
                 } else {
                     TopAppBar(
+                        colors = columnTopBarColors(),
                         title = { TopBarTitle(stringResource(Res.string.notebooks_title)) },
                         navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                         actions = {

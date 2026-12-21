@@ -19,6 +19,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -127,6 +129,7 @@ import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
@@ -134,6 +137,7 @@ import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -422,101 +426,103 @@ fun NotesScreen(
         derivedStateOf { !listState.canScrollBackward || listState.lastScrolledBackward }
     }
     val syncFab = !desktop && state.isSyncing
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            Column {
-                when {
-                    state.isSelecting -> {
-                        SelectionTopBar(
-                            count = state.selected.size,
-                            actions =
-                                selectionActions(
-                                    state = state,
-                                    actions = actions,
-                                    onShare = if (noteText.canShare) noteText::share else null,
-                                    onCopy = { note ->
-                                        if (noteText.copy(note)) scope.launch { snackbarHost.showSnackbar(copied) }
-                                    },
-                                    onDiscard = { confirmDiscard = true },
-                                    onTags = {
-                                        openTagging(state.selectedNotes.map { it.id })
-                                        actions.onClearSelection()
-                                    },
-                                    onMove = { openMove(null) },
-                                ),
-                            onAction = { it.run() },
-                            onClose = actions.onClearSelection,
-                            scrollBehavior = scrollBehavior,
-                        )
-                    }
+    ReadableColumn {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                Column {
+                    when {
+                        state.isSelecting -> {
+                            SelectionTopBar(
+                                count = state.selected.size,
+                                actions =
+                                    selectionActions(
+                                        state = state,
+                                        actions = actions,
+                                        onShare = if (noteText.canShare) noteText::share else null,
+                                        onCopy = { note ->
+                                            if (noteText.copy(note)) scope.launch { snackbarHost.showSnackbar(copied) }
+                                        },
+                                        onDiscard = { confirmDiscard = true },
+                                        onTags = {
+                                            openTagging(state.selectedNotes.map { it.id })
+                                            actions.onClearSelection()
+                                        },
+                                        onMove = { openMove(null) },
+                                    ),
+                                onAction = { it.run() },
+                                onClose = actions.onClearSelection,
+                                scrollBehavior = scrollBehavior,
+                            )
+                        }
 
-                    // The desktop's search is typed in the header's field, not a bar of its own.
-                    desktop -> {
-                        DesktopNotesHeader(
-                            title = viewTitle(state),
-                            search = state.search,
-                            searchOpen = state.isSearchOpen,
-                            state = state,
-                            actions = actions,
-                            navigation = navigation,
-                        )
-                    }
+                        // The desktop's search is typed in the header's field, not a bar of its own.
+                        desktop -> {
+                            DesktopNotesHeader(
+                                title = viewTitle(state),
+                                search = state.search,
+                                searchOpen = state.isSearchOpen,
+                                state = state,
+                                actions = actions,
+                                navigation = navigation,
+                            )
+                        }
 
-                    state.isSearchOpen -> {
-                        SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
-                    }
+                        state.isSearchOpen -> {
+                            SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
+                        }
 
-                    else -> {
-                        NotesTopBar(
-                            title = viewTitle(state),
-                            onSearch = actions.onSearchOpen,
-                            state = state,
-                            actions = actions,
-                            navigation = navigation,
-                            scrollBehavior = scrollBehavior,
-                        )
+                        else -> {
+                            NotesTopBar(
+                                title = viewTitle(state),
+                                onSearch = actions.onSearchOpen,
+                                state = state,
+                                actions = actions,
+                                navigation = navigation,
+                                scrollBehavior = scrollBehavior,
+                            )
+                        }
+                    }
+                    // A notebook inside another, on the phone: where it sits, as chips under the bar, each a tap up the tree.
+                    state.notebook
+                        ?.takeIf {
+                            !desktop && !state.isSelecting && !state.isSearchOpen &&
+                                it.ancestors.isNotEmpty()
+                        }?.let { NotebookChipRow(it, navigation.onOpenNotebook) }
+                    // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
+                    if (!state.isSelecting && state.tag == null) {
+                        TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
+                    }
+                    state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
+                }
+            },
+            floatingActionButton = {
+                // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
+                AnimatedVisibility(
+                    visible = !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) && fabVisible,
+                    enter = scaleIn() + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                ) {
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Sync, above New note, while there is an account to sync with (the desktop's is in the rail).
+                        if (syncFab) SyncFab(syncing = state.isRefreshing, onClick = actions.onRefresh)
+                        val label = stringResource(Res.string.notes_add_note)
+                        FloatingActionButton(onClick = navigation.onCreateNote) {
+                            Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
+                        }
                     }
                 }
-                // A notebook inside another, on the phone: where it sits, as chips under the bar, each a tap up the tree.
-                state.notebook
-                    ?.takeIf {
-                        !desktop && !state.isSelecting && !state.isSearchOpen &&
-                            it.ancestors.isNotEmpty()
-                    }?.let { NotebookChipRow(it, navigation.onOpenNotebook) }
-                // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
-                if (!state.isSelecting && state.tag == null) {
-                    TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
+            },
+            snackbarHost = { SnackbarHost(snackbarHost) },
+            containerColor = paneColor(),
+        ) { padding ->
+            // Syncing is the sync button's (pulling the list down no longer syncs).
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                CompositionLocalProvider(LocalOpenTags provides openTags, LocalOpenMove provides openMove) {
+                    NoteList(state, actions, navigation, listState, bottomSpace = if (syncFab) 144.dp else 88.dp)
                 }
-                state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
+                if (desktop && state.isSelecting) SelectionHint()
             }
-        },
-        floatingActionButton = {
-            // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
-            AnimatedVisibility(
-                visible = !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) && fabVisible,
-                enter = scaleIn() + fadeIn(),
-                exit = scaleOut() + fadeOut(),
-            ) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Sync, above New note, while there is an account to sync with (the desktop's is in the rail).
-                    if (syncFab) SyncFab(syncing = state.isRefreshing, onClick = actions.onRefresh)
-                    val label = stringResource(Res.string.notes_add_note)
-                    FloatingActionButton(onClick = navigation.onCreateNote) {
-                        Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
-                    }
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHost) },
-        containerColor = paneColor(),
-    ) { padding ->
-        // Syncing is the sync button's (pulling the list down no longer syncs).
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            CompositionLocalProvider(LocalOpenTags provides openTags, LocalOpenMove provides openMove) {
-                NoteList(state, actions, navigation, listState, bottomSpace = if (syncFab) 144.dp else 88.dp)
-            }
-            if (desktop && state.isSelecting) SelectionHint()
         }
     }
 
@@ -658,35 +664,37 @@ private fun NotebookBreadcrumb(
 }
 
 /**
- * Where a notebook inside another sits, as a row of chips under the phone's bar: the notebooks above it, each a tap up
- * the tree, then the notebook itself as the last chip, selected. Scrolled to its end so the nearest stay in sight when
- * the path is long.
+ * Where a notebook inside another sits, as chips under the phone's bar: the notebooks above it, each a tap up the
+ * tree, then the notebook itself as the last chip, selected. A long path wraps to another line, so none of it is out
+ * of sight.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NotebookChipRow(
     notebook: NotebookView,
     onOpen: (String) -> Unit,
 ) {
-    val scroll = rememberScrollState()
-    LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 16.dp, vertical = 4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         NotebookMark(Modifier.padding(end = 4.dp), height = 20.dp)
         for (crumb in notebook.ancestors) {
-            AssistChip(
-                onClick = { onOpen(crumb.id) },
-                label = { Text(crumb.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                shape = RoundedCornerShape(8.dp),
-            )
-            Icon(
-                painterResource(Res.drawable.ic_chevron_right),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
+            // A chip and the mark after it wrap together.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AssistChip(
+                    onClick = { onOpen(crumb.id) },
+                    label = { Text(crumb.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    shape = RoundedCornerShape(8.dp),
+                )
+                Icon(
+                    painterResource(Res.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp).size(16.dp),
+                )
+            }
         }
         // Where the list is: not a button, so it is a chip that only shows.
         Surface(
@@ -948,6 +956,7 @@ private fun NotesTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
+        colors = columnTopBarColors(),
         title = {
             Column {
                 val notebook = state.notebook

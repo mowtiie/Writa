@@ -38,9 +38,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
@@ -87,70 +89,72 @@ internal fun TagsPage(
     val order = (state.pickerTags.map(Tags::key) + opened).distinct()
     val choices = TagEntry.inOrder(state.tagChoices, order)
 
-    Scaffold(
-        topBar = {
-            val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            if (searching) {
-                SearchTopBar(
-                    search = state.tagInput,
-                    onChange = actions.onTagInputChange,
-                    onClose = closeSearch,
-                    scrollBehavior = null,
-                    hint = stringResource(Res.string.editor_tags_search),
-                    onSubmit = actions.onTagCommit,
-                    colors = colors,
-                )
-            } else {
-                TopAppBar(
-                    title = { TopBarTitle(stringResource(Res.string.editor_tags_title)) },
-                    navigationIcon = {
-                        val up = stringResource(Res.string.navigate_up)
-                        TooltipIconButton(label = up, onClick = onClose) {
-                            Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
-                        }
-                    },
-                    actions = {
-                        val search = stringResource(Res.string.notes_menu_search)
-                        TooltipIconButton(label = search, onClick = { searching = true }) {
-                            Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
-                        }
-                    },
-                    colors = colors,
-                )
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .fillMaxSize()
-                .imePadding(),
-        ) {
-            LazyColumn(
-                Modifier.weight(1f).testTag(TAG_CHOICES),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
-                // Ticked rows are filled: a small gap keeps them apart, as in a segmented list.
-                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+    ReadableColumn {
+        Scaffold(
+            topBar = {
+                val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+                if (searching) {
+                    SearchTopBar(
+                        search = state.tagInput,
+                        onChange = actions.onTagInputChange,
+                        onClose = closeSearch,
+                        scrollBehavior = null,
+                        hint = stringResource(Res.string.editor_tags_search),
+                        onSubmit = actions.onTagCommit,
+                        colors = colors,
+                    )
+                } else {
+                    TopAppBar(
+                        title = { TopBarTitle(stringResource(Res.string.editor_tags_title)) },
+                        navigationIcon = {
+                            val up = stringResource(Res.string.navigate_up)
+                            TooltipIconButton(label = up, onClick = onClose) {
+                                Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
+                            }
+                        },
+                        actions = {
+                            val search = stringResource(Res.string.notes_menu_search)
+                            TooltipIconButton(label = search, onClick = { searching = true }) {
+                                Icon(painterResource(Res.drawable.ic_search), contentDescription = search)
+                            }
+                        },
+                        colors = colors,
+                    )
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { padding ->
+            Column(
+                Modifier
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .fillMaxSize()
+                    .imePadding(),
             ) {
-                if (creatable != null) {
-                    item(key = "create") {
-                        CreateTagRow(creatable, onClick = actions.onTagCommit)
+                LazyColumn(
+                    Modifier.weight(1f).testTag(TAG_CHOICES),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+                    // Ticked rows are filled: a small gap keeps them apart, as in a segmented list.
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    if (creatable != null) {
+                        item(key = "create") {
+                            CreateTagRow(creatable, onClick = actions.onTagCommit)
+                        }
                     }
-                }
-                items(choices, key = { Tags.key(it) }) { tag ->
-                    val checked = Tags.contains(state.draft.tags, tag)
-                    TagChoiceRow(tag, checked, onToggle = { actions.onTagToggle(tag) })
-                }
-                if (choices.isEmpty() && creatable == null) {
-                    item(key = "empty") {
-                        Text(
-                            text = stringResource(Res.string.editor_tags_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
-                        )
+                    items(choices, key = { Tags.key(it) }) { tag ->
+                        val checked = Tags.contains(state.draft.tags, tag)
+                        TagChoiceRow(tag, checked, onToggle = { actions.onTagToggle(tag) })
+                    }
+                    if (choices.isEmpty() && creatable == null) {
+                        item(key = "empty") {
+                            Text(
+                                text = stringResource(Res.string.editor_tags_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
+                            )
+                        }
                     }
                 }
             }
