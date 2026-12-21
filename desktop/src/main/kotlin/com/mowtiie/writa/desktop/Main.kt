@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -34,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.MainViewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
+import com.mowtiie.writa.core.perf.Trace
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -59,7 +62,10 @@ import java.io.File
 import kotlin.math.roundToInt
 
 fun main(args: Array<String>) {
+    StartupTrace.start()
+    Trace.mark(StartupTrace.MAIN)
     val container = DesktopContainer(DesktopDirs.data)
+    Trace.mark(StartupTrace.CONTAINER)
     // Started with Windows: kept in the tray when it is on, or minimized, rather than opened over what the user does.
     val background = WindowsStartAtLogin.BACKGROUND_ARG in args
     val trayAtStart =
@@ -106,6 +112,8 @@ fun main(args: Array<String>) {
             container.close()
             exitApplication()
         }
+
+        SideEffect { StartupTrace.quit = quit }
 
         // The tray (a setting): while on, the X leaves Writa there, still syncing, until Quit in its menu.
         val keepInTray by remember { container.settingsStore.settings.map { it.keepInTray } }
@@ -154,6 +162,10 @@ fun main(args: Array<String>) {
             state = state,
             icon = appIconPainter,
         ) {
+            LaunchedEffect(Unit) {
+                withFrameNanos {}
+                Trace.mark(StartupTrace.FIRST_FRAME)
+            }
             // Opened from the tray: restored if minimized, and in front of other windows.
             LaunchedEffect(raise) {
                 if (raise > 0) {

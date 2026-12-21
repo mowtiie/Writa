@@ -118,6 +118,24 @@ tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
     )
 }
 
+// Fills a data folder with notes to measure the app with (PerfSeed.kt): -Pargs="<data dir>".
+tasks.register<JavaExec>("perfSeed") {
+    group = "verification"
+    description = "Writes 2,000 notes into a data folder for performance measurements."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.mowtiie.writa.desktop.PerfSeedKt"
+    args(listOfNotNull(project.findProperty("args") as String?))
+}
+
+// The timings in PerfBenchmarkTest, which only run when asked for: ./gradlew :desktop:test -Pperf
+tasks.test {
+    if (project.hasProperty("perf")) {
+        systemProperty("writa.perf", "true")
+        testLogging.showStandardStreams = true
+        outputs.upToDateWhen { false }
+    }
+}
+
 // Draws the icons from icons/*.svg: the window's sizes into the resources and writa.ico for the installer. Run it
 // after changing the artwork, and commit what it writes.
 tasks.register<JavaExec>("generateIcons") {

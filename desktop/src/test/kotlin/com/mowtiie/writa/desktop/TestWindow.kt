@@ -38,6 +38,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import java.io.File
 import javax.imageio.ImageIO
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The app's window content as `main` shows it, with the lifecycle and ViewModel owners a real window provides and an
@@ -77,6 +79,8 @@ internal fun runAppWith(
     dir: File,
     width: Int,
     seed: suspend DesktopContainer.() -> Unit = {},
+    /** For the whole UI part of the test; only the timings need more than the usual minute. */
+    timeout: Duration = 1.minutes,
     checks: ComposeUiTest.(DesktopContainer) -> Unit,
 ) {
     Dispatchers.setMain(Dispatchers.Unconfined)
@@ -86,7 +90,7 @@ internal fun runAppWith(
             warmUpStrings()
             container.seed()
         }
-        runDesktopComposeUiTest(width = width, height = 800) {
+        runDesktopComposeUiTest(width = width, height = 800, testTimeout = timeout) {
             setContent { TestWindowContent(container) }
             waitUntil(timeoutMillis = UI_TIMEOUT_MS) { onAllNodesWithText("Notes").fetchSemanticsNodes().isNotEmpty() }
             waitForIdle()

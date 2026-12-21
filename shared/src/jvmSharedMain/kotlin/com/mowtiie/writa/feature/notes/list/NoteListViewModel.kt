@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mowtiie.writa.core.datastore.SettingsStore
+import com.mowtiie.writa.core.perf.Trace
 import com.mowtiie.writa.feature.notebooks.NewNotebook
 import com.mowtiie.writa.feature.notebooks.Notebook
 import com.mowtiie.writa.feature.notebooks.NotebookRepository
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -270,11 +272,12 @@ class NoteListViewModel(
                 notebook = notebook,
                 notebooks = allNotebooks,
             )
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
-            NoteListUiState(search = search.value, isSearchOpen = searchOpen.value, tag = tag),
-        )
+        }.onEach { Trace.mark(TRACE_NOTES_LISTED) }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+                NoteListUiState(search = search.value, isSearchOpen = searchOpen.value, tag = tag),
+            )
 
     init {
         // Refresh on opening, and again whenever someone signs in: the notes made on this device upload, and the
@@ -604,5 +607,8 @@ class NoteListViewModel(
         /** The tag view's tag: the name [com.mowtiie.writa.navigation.TagRoute] gives it in the saved state. */
         const val KEY_TAG = "tag"
         const val KEY_NOTEBOOK = "notebook"
+
+        /** The [Trace] mark for the list showing what is stored. */
+        const val TRACE_NOTES_LISTED = "notes-listed"
     }
 }
