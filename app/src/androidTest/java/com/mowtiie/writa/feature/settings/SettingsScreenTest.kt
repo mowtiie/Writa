@@ -12,6 +12,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -230,7 +233,8 @@ class SettingsScreenTest {
         show()
 
         rule.onNodeWithText(text(Res.string.settings_contrast)).performClick()
-        rule.onNodeWithText(text(Res.string.settings_contrast_medium)).performClick()
+        // In the menu: other rows are set to "Medium" too.
+        rule.onNode(hasText(text(Res.string.settings_contrast_medium)) and hasAnyAncestor(isPopup())).performClick()
 
         assertEquals(listOf("contrast:contrast_medium"), calls)
     }
@@ -239,9 +243,9 @@ class SettingsScreenTest {
     fun theSwitchesShowAndChangeTheirSetting() {
         show(SettingsUiState(settings = AppSettings(screenPrivacy = true)))
 
-        rule.onNodeWithText(text(Res.string.settings_screen_privacy)).assertIsOn()
+        rule.onNodeWithText(text(Res.string.settings_screen_privacy)).performScrollTo().assertIsOn()
         rule.onNodeWithText(text(Res.string.settings_screen_privacy)).performClick()
-        rule.onNodeWithText(text(Res.string.settings_dynamic_color)).performClick()
+        rule.onNodeWithText(text(Res.string.settings_dynamic_color)).performScrollTo().performClick()
 
         assertEquals(listOf("privacy:false", "dynamic:true"), calls)
     }
