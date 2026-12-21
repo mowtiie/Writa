@@ -145,4 +145,19 @@ class NoteListingTest {
 
         assertEquals(emptyList<Long>(), ids(notes, NoteListQuery(search = "title body")))
     }
+
+    @Test
+    fun aKeptSearchTextFollowsTheNote() {
+        val texts = SearchTextCache()
+
+        fun found(
+            note: Note,
+            search: String,
+        ) = SearchableNotes(listOf(note), texts).apply(NoteListQuery(search)).isNotEmpty()
+
+        assertEquals(true, found(note(1, content = "**pear** tart"), "pear tart"))
+        assertEquals(false, found(note(1, content = "plum tart"), "pear"))
+        assertEquals(true, found(note(1, content = "plum tart", tags = listOf("Baking")), "baking"))
+        assertEquals(true, found(note(1, title = "Jam"), "jam"))
+    }
 }

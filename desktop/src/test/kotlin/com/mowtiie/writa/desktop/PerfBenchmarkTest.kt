@@ -9,6 +9,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
+import com.mowtiie.writa.feature.notes.Note
+import com.mowtiie.writa.feature.notes.NoteListQuery
+import com.mowtiie.writa.feature.notes.SearchableNotes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -26,6 +30,31 @@ import kotlin.time.measureTime
 class PerfBenchmarkTest {
     @get:Rule
     val folder = TemporaryFolder()
+
+    /** The list's steps one by one, without the UI. */
+    @Test
+    fun listPieces() {
+        assumeTrue("only with -Pperf", System.getProperty("writa.perf").toBoolean())
+        val container = DesktopContainer(folder.root)
+        try {
+            runBlocking {
+                container.seedPerfNotes()
+                repeat(3) {
+                    lateinit var notes: List<Note>
+                    report("read and decrypt the notes") {
+                        notes =
+                            runBlocking { container.noteRepository.observeActive().first() }
+                    }
+                    lateinit var searchable: SearchableNotes
+                    report("index them for search") { searchable = SearchableNotes(notes) }
+                    report("search them") { searchable.apply(NoteListQuery("garden")) }
+                    report("snippets for every card") { notes.forEach { MarkdownPlain.snippet(it.content.orEmpty()) } }
+                }
+            }
+        } finally {
+            container.close()
+        }
+    }
 
     @Test
     fun timings() {

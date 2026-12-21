@@ -3,6 +3,7 @@ package com.mowtiie.writa.feature.notes
 import com.mowtiie.writa.core.database.NoteEntity
 import com.mowtiie.writa.core.network.apiJson
 import com.mowtiie.writa.core.security.FakeNoteCrypto
+import com.mowtiie.writa.core.security.NoteCrypto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -123,5 +124,36 @@ class NoteCodecTest {
         val offline: NoteEntity = codec.encode(note.copy(id = -2), position = -1)
 
         assertEquals(SyncState.Pending, codec.decode(offline)?.syncState)
+    }
+
+    @Test
+    fun aRowIsOnlyDecryptedAgainOnceItsTextChangesOrItIsForgotten() {
+        var decrypts = 0
+        val fake = FakeNoteCrypto()
+        val counting =
+            object : NoteCrypto by fake {
+                override fun decrypt(
+                    rowId: Long,
+                    stored: String,
+                ): String? {
+                    decrypts++
+                    return fake.decrypt(rowId, stored)
+                }
+            }
+        val cached = NoteCodec(counting, apiJson)
+        val row = cached.encode(note, position = 0)
+
+        cached.decode(row)
+        assertEquals(false, cached.decode(row.copy(pinned = false))?.pinned)
+        assertEquals(1, decrypts)
+
+        assertEquals("New", cached.decode(cached.encode(note.copy(title = "New"), position = 0))?.title)
+        assertEquals(2, decrypts)
+
+        cached.forget(note.id)
+        cached.decode(row)
+        cached.forgetAll()
+        cached.decode(row)
+        assertEquals(4, decrypts)
     }
 }

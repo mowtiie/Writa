@@ -6,12 +6,27 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.security.GeneralSecurityException
+import java.util.concurrent.ConcurrentHashMap
 
 /** Turns notes into encrypted rows and back. The text never reaches the database in the clear. */
 class NoteCodec(
     private val crypto: NoteCrypto,
     private val json: Json,
 ) {
+    /**
+     * The text of each row read so far, with the ciphertext it came from. The notes are observed in several places
+     * and every change to the table re-reads all of them, so only a row whose text changed is decrypted again.
+     */
+    private val opened = ConcurrentHashMap<Long, Pair<String, NotePayload>>()
+
+    /** Drops the text kept for a row that is gone. */
+    fun forget(id: Long) {
+        opened.remove(id)
+    }
+
+    /** Drops all the text kept, when the notes change hands. */
+    fun forgetAll() = opened.clear()
+
     /** A row in sync with the server; callers `copy` the sync fields they need. Throws if encryption fails. */
     @Throws(GeneralSecurityException::class)
     fun encode(
@@ -34,13 +49,7 @@ class NoteCodec(
 
     /** The note, or null if its text cannot be read any more (the row is then skipped). */
     fun decode(entity: NoteEntity): Note? {
-        val plain = crypto.decrypt(entity.id, entity.payload) ?: return null
-        val payload =
-            try {
-                json.decodeFromString<NotePayload>(plain)
-            } catch (_: SerializationException) {
-                return null
-            }
+        val payload = payloadOf(entity) ?: return null
         return Note(
             id = entity.id,
             title = payload.title,
@@ -54,6 +63,19 @@ class NoteCodec(
             syncState = syncStateOf(entity),
             notebookId = entity.notebookId,
         )
+    }
+
+    private fun payloadOf(entity: NoteEntity): NotePayload? {
+        opened[entity.id]?.let { (cipher, payload) -> if (cipher == entity.payload) return payload }
+        val plain = crypto.decrypt(entity.id, entity.payload) ?: return null
+        val payload =
+            try {
+                json.decodeFromString<NotePayload>(plain)
+            } catch (_: SerializationException) {
+                return null
+            }
+        opened[entity.id] = entity.payload to payload
+        return payload
     }
 
     private fun syncStateOf(entity: NoteEntity): SyncState =

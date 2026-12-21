@@ -14,6 +14,7 @@ import com.mowtiie.writa.feature.notes.NoteListQuery
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.RefreshState
+import com.mowtiie.writa.feature.notes.SearchTextCache
 import com.mowtiie.writa.feature.notes.SearchableNotes
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.feature.notes.SyncState
@@ -168,11 +169,12 @@ class NoteListViewModel(
             Visible(inView.filterNot { it.id in hidden }.map { NoteListItem(keys[it.id] ?: it.id, it) }, pending)
         }
 
-    /** The search text of every note is lowercased once per change of the notes, not once per keystroke. */
+    /** Each note's search text is prepared once, when first searched, and again only if the note changes. */
+    private val searchTexts = SearchTextCache()
     private val indexed: Flow<Indexed> = visible.map(::index).flowOn(defaultDispatcher)
 
     private fun index(visible: Visible) =
-        Indexed(visible.items, SearchableNotes(visible.items.map { it.note }), visible.pendingDelete)
+        Indexed(visible.items, SearchableNotes(visible.items.map { it.note }, searchTexts), visible.pendingDelete)
 
     private val listing: Flow<Listing> =
         combine(indexed, search, sort, filter.choice) { indexed, search, sort, choice ->
@@ -583,6 +585,8 @@ class NoteListViewModel(
     ) {
         val notes: List<Note> get() = items.map { it.note }
 
+        private val byId by lazy { items.associateBy { it.note.id } }
+
         fun shape(
             search: String,
             tagKey: String?,
@@ -590,7 +594,6 @@ class NoteListViewModel(
             choice: TagChoice,
             tagFilter: TagFilterState?,
         ): Listing {
-            val byId = items.associateBy { it.note.id }
             val query = NoteListQuery(search, tagKey, sort, choice.selected, choice.matchAll)
             val shown = searchable.apply(query).map { byId.getValue(it.id) }
             return Listing(shown, items.size, search, sort, pendingDelete, tagFilter)

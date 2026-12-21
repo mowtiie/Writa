@@ -141,7 +141,7 @@ class NoteCache(
 
             transactions.run {
                 reordered.forEach { (id, position) -> dao.setPosition(id, position) }
-                gone.forEach { dao.delete(it) }
+                gone.forEach { delete(it) }
                 dao.insertAll(fresh)
             }
         }
@@ -304,7 +304,7 @@ class NoteCache(
         locked {
             val row = dao.get(resolve(id)) ?: return@locked false
             if (row.isLocalOnly) {
-                dao.delete(row.id)
+                delete(row.id)
             } else {
                 dao.insert(row.copy(pendingDelete = true, syncFailed = false, version = row.version + 1))
             }
@@ -359,7 +359,7 @@ class NoteCache(
             }
         transactions.run {
             if (server.id != id) {
-                dao.delete(id)
+                delete(id)
                 dao.putAlias(IdAlias(oldId = id, newId = server.id))
             }
             dao.insert(row)
@@ -396,7 +396,7 @@ class NoteCache(
     suspend fun retryFailed(id: Long) = locked { dao.setFailed(resolve(id), false) }
 
     /** Forgets a note's local state and the note itself (it is gone on the server, or the user discarded it). */
-    suspend fun syncDropped(id: Long) = locked { dao.delete(resolve(id)) }
+    suspend fun syncDropped(id: Long) = locked { delete(resolve(id)) }
 
     /** Stores a note the server has just created for this device, at the top of the list. */
     suspend fun addServerNote(server: Note) = locked { dao.insert(codec.encode(server, (dao.minPosition() ?: 0) - 1)) }
@@ -409,7 +409,7 @@ class NoteCache(
         val resolved = resolve(id)
         val row = codec.encode(server, dao.positionOf(resolved) ?: 0)
         transactions.run {
-            dao.delete(resolved)
+            delete(resolved)
             dao.insert(row)
         }
     }
@@ -417,6 +417,11 @@ class NoteCache(
     // ---------------------------- internals ----------------------------
 
     private fun decoded(row: NoteEntity): Note = checkNotNull(codec.decode(row)) { "A note just encoded is unreadable" }
+
+    private suspend fun delete(id: Long) {
+        dao.delete(id)
+        codec.forget(id)
+    }
 
     /** Follows the id a note had before the server gave it its real one. */
     private suspend fun resolve(id: Long): Long {
@@ -443,6 +448,7 @@ class NoteCache(
      */
     private suspend fun verify(owner: String) {
         if (owner == verifiedOwner) return
+        codec.forgetAll()
         val stored = dao.meta(OWNER_KEY)
         if (stored != owner) {
             transactions.run {
@@ -482,7 +488,7 @@ class NoteCache(
         if (fromOtherAccount.isEmpty()) return
         var nextId = (dao.lowestUsedId()?.coerceAtMost(NoteIds.NO_NOTE) ?: NoteIds.NO_NOTE) - 1
         for (row in fromOtherAccount) {
-            dao.delete(row.id)
+            delete(row.id)
             if (row.pendingDelete) continue
             val note = codec.decode(row) ?: continue
             val adopted =

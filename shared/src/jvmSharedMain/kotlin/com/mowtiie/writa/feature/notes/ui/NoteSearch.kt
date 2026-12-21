@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.NoteListQuery
+import com.mowtiie.writa.feature.notes.SearchTextCache
 import com.mowtiie.writa.feature.notes.SearchableNotes
 import com.mowtiie.writa.feature.notes.Sort
 import com.mowtiie.writa.shared.generated.resources.Res
@@ -61,12 +62,17 @@ class NoteSearch(
     private val filter = TagFilter(savedState)
     val tagActions = filter.actions
 
-    /**
-     * [notes], searched, filtered by tag and sorted; each note's text is lowercased once per change of the notes, not
-     * per keystroke.
-     */
+    private val searchTexts = SearchTextCache()
+
+    /** [notes], searched, filtered by tag and sorted. */
     fun apply(notes: Flow<List<Note>>): Flow<SearchedNotes> =
-        combine(notes.map { it to SearchableNotes(it) }, state, filter.choice) { (all, searchable), state, choice ->
+        combine(
+            notes.map {
+                it to SearchableNotes(it, searchTexts)
+            },
+            state,
+            filter.choice,
+        ) { (all, searchable), state, choice ->
             val query =
                 NoteListQuery(state.search, sort = state.sort, tags = choice.selected, matchAll = choice.matchAll)
             SearchedNotes(searchable.apply(query), all.size, state, filter.state(all, choice))
