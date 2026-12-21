@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Setup.exe: the same MSI (Writa.wxs) behind one window with the licence, the two options and a Launch button.
+  Built by ./gradlew :desktop:releaseInstaller. Theme.xml is WiX's rtfLicense theme, changed.
+  Never change the UpgradeCode: a newer Setup.exe replaces the installed one by it.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Bundle Name="Writa" Manufacturer="Mowtiie" Version="$(Version)" UpgradeCode="0bd9a968-0706-4c40-8e87-48005d63f1ab"
+          IconSourceFile="$(IconFile)">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="rtfLicense" ThemeFile="Theme.xml" LicenseFile="$(LicenseRtf)"
+          LogoFile="$(Art)\logo.png" LaunchTarget="[LocalAppDataFolder]Writa\Writa.exe" />
+    </BootstrapperApplication>
+
+    <!-- The ticks, as the MSI's properties. An upgrade finds the desktop shortcut it had ticked. -->
+    <Variable Name="DesktopShortcut" Type="numeric" Value="0" bal:Overridable="yes" />
+    <Variable Name="StartWithWindows" Type="numeric" Value="0" bal:Overridable="yes" />
+    <util:RegistrySearch Variable="DesktopShortcut" Root="HKCU" Key="Software\Mowtiie\Writa\Installer"
+                         Value="DesktopShortcut" />
+
+    <Chain>
+      <MsiPackage SourceFile="$(Msi)">
+        <MsiProperty Name="DESKTOPSHORTCUT" Value="[DesktopShortcut]" />
+        <MsiProperty Name="STARTWITHWINDOWS" Value="[StartWithWindows]" />
+      </MsiPackage>
+    </Chain>
+  </Bundle>
+</Wix>

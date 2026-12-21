@@ -9,19 +9,21 @@ The desktop app has the same notes, tags, Markdown and sync as the Android app, 
 
 ## Installing
 
-1. Download `writa-vX.X.msi` from [Releases](https://github.com/mowtiie/Writa/releases), and check it as [VERIFY.md](VERIFY.md) describes.
-2. Open the file. Writa installs for your Windows account only, so it needs no admin rights and asks no questions.
-3. Open Writa from the Start menu.
+1. Download `writa-vX.X-setup.exe` from [Releases](https://github.com/mowtiie/Writa/releases), and check it as [VERIFY.md](VERIFY.md) describes.
+2. Open the file. You can tick **Create a desktop shortcut** and **Start Writa with Windows**, then choose **Install**. Writa installs for your Windows account only, so it needs no admin rights.
+3. Choose **Launch**, or open Writa from the Start menu.
+
+`writa-vX.X.msi` installs the same program, for those who prefer an MSI (for example to install quietly with `msiexec`). Stick to one of the two on a computer: if you move from Setup.exe to the MSI, Installed apps can list Writa twice.
 
 The installer isn't signed with a code-signing certificate, so Windows may show **"Windows protected your PC"** the first time. Choose **More info**, then **Run anyway**. The PGP signature in [VERIFY.md](VERIFY.md) is what confirms the file came from me.
 
 ## Updating
 
-Download the new `.msi` and open it. It replaces the installed version and keeps your notes and settings. An older version can't be installed over a newer one.
+Download the new Setup.exe (or `.msi`) and open it. It replaces the installed version and keeps your notes and settings. An older version can't be installed over a newer one, except the 3.0 `.msi`, which replaces whatever is there.
 
 ## Uninstalling
 
-If **Start with Windows** is on, turn it off in Writa's Settings first. Then go to **Settings → Apps → Installed apps**, find **Writa** and choose **Uninstall**.
+Quit Writa (from its tray icon, if it is there), then go to **Settings → Apps → Installed apps**, find **Writa** and choose **Uninstall**.
 
 Uninstalling removes the program but not your data, so reinstalling picks up where you left off. To remove that too, delete the data folder below. Your notes in Supabase are not affected either way.
 

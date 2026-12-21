@@ -60,7 +60,7 @@ See [docs/SETUP.md](docs/SETUP.md) for the full steps and troubleshooting.
 Get the latest release from [Releases](https://github.com/mowtiie/Writa/releases):
 
 * **Android:** the `.apk`.
-* **Windows:** the `.msi`. [docs/DESKTOP.md](docs/DESKTOP.md) covers installing, updating and where your data is kept.
+* **Windows:** `writa-vX.X-setup.exe` (or the `.msi`). [docs/DESKTOP.md](docs/DESKTOP.md) covers installing, updating and where your data is kept.
 
 To check that a download is genuine, see [docs/VERIFY.md](docs/VERIFY.md).
 

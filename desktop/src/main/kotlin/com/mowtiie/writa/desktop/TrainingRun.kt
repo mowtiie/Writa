@@ -14,7 +14,9 @@ import kotlin.system.exitProcess
  */
 internal object TrainingRun {
     private const val PROPERTY = "compose.aot.training-run"
-    private const val LATEST_MS = 60_000L
+
+    // Far longer than a start takes, even on a busy computer: only there so a build cannot hang.
+    private const val LATEST_MS = 300_000L
 
     val active: Boolean get() = System.getProperty(PROPERTY).toBoolean()
 
@@ -28,6 +30,7 @@ internal object TrainingRun {
         // A build never hangs on a run that fails to start.
         thread(isDaemon = true, name = "training-run-limit") {
             Thread.sleep(LATEST_MS)
+            System.err.println("Training run: the app did not list its notes in ${LATEST_MS / 1_000} s")
             exitProcess(1)
         }
         Runtime.getRuntime().addShutdownHook(Thread { temp.deleteRecursively() })

@@ -1,5 +1,4 @@
 import org.jetbrains.compose.desktop.application.dsl.AotMode
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.security.MessageDigest
 import java.util.Properties
@@ -104,7 +103,7 @@ compose.desktop {
             aot { mode = AotMode.AppCdsPrebuild }
         }
         nativeDistributions {
-            targetFormats(TargetFormat.Msi)
+            // Only the app folder is used (createReleaseDistributable); installer/ makes the MSI and Setup.exe.
             packageName = "Writa"
             packageVersion = desktopVersion
             description = "Notes that sync to your own Supabase"
@@ -116,15 +115,6 @@ compose.desktop {
             windows {
                 // Drawn from icons/*.svg by generateIcons, as are the window's sizes in the resources.
                 iconFile.set(layout.projectDirectory.file("icons/writa.ico"))
-                // For the current user, so installing needs no admin rights.
-                // To %LOCALAPPDATA%\Writa (jpackage's place for it); the data is in %LOCALAPPDATA%\Mowtiie\Writa.
-                perUserInstall = true
-                dirChooser = false
-                menu = true
-                menuGroup = "Writa"
-                shortcut = false
-                // Never change it: Windows knows a new version replaces the installed one by this.
-                upgradeUuid = "1bd699c0-bace-4947-b397-8ce394952515"
             }
         }
     }
@@ -246,7 +236,7 @@ val smokeRelease by tasks.registering {
                     environment()["JAVA_TOOL_OPTIONS"] =
                         "-Dcompose.aot.training-run=true -Dwrita.trace=\"${trace.invariantSeparatorsPath}\""
                 }.start()
-        if (!process.waitFor(90, TimeUnit.SECONDS)) {
+        if (!process.waitFor(300, TimeUnit.SECONDS)) {
             process.descendants().forEach { it.destroyForcibly() }
             process.destroyForcibly()
         }
@@ -256,36 +246,164 @@ val smokeRelease by tasks.registering {
     }
 }
 
-// The files to publish: the installer named as the APK is, and its SHA-256 in sha256sum's format. Signing them with
-// GPG stays a step on the publisher's computer (docs/VERIFY.md shows how they are checked).
-val releaseMsi by tasks.registering(Copy::class) {
-    group = "distribution"
-    description = "Writes $releaseName.msi and its SHA-256 to build/release."
-    dependsOn("packageReleaseMsi", smokeRelease)
-    val out = layout.buildDirectory.dir("release")
-    from(layout.buildDirectory.file("compose/binaries/main-release/msi/Writa-$desktopVersion.msi"))
-    rename { "$releaseName.msi" }
-    into(out)
-    val name = releaseName
+// The installers (installer/): WiX from NuGet, pinned by .config/dotnet-tools.json and needing no admin rights.
+// Never change the upgradeCode: Windows knows by it that a new version replaces the installed one.
+val upgradeCode = "1bd699c0-bace-4947-b397-8ce394952515"
+val wixVersion = "5.0.2"
+val wixExtensions = listOf("UI", "Util", "BootstrapperApplications").map { "WixToolset.$it.wixext" }
+val installer = layout.projectDirectory.dir("installer")
+val installerOut = layout.buildDirectory.dir("installer")
+
+val restoreWix by tasks.registering(Exec::class) {
+    workingDir = rootDir
+    commandLine("dotnet", "tool", "restore")
+}
+
+val addWixExtensions by tasks.registering(Exec::class) {
+    dependsOn(restoreWix)
+    workingDir = installer.asFile
+    commandLine(listOf("dotnet", "wix", "extension", "add") + wixExtensions.map { "$it/$wixVersion" })
+    val cache = installer.dir(".wix/extensions").asFile
+    onlyIf { wixExtensions.any { !cache.resolve("$it/$wixVersion").exists() } }
+}
+
+// The licence as the RTF both installers show, from the copy the app ships.
+val licenseRtf by tasks.registering {
+    val source = rootProject.file("app/src/main/assets/license.txt")
+    val out = installerOut.map { it.file("license.rtf") }
+    inputs.file(source)
+    outputs.file(out)
     doLast {
-        val msi = out.get().file("$name.msi").asFile
-        val digest = MessageDigest.getInstance("SHA-256")
-        msi.inputStream().use { input ->
-            val buffer = ByteArray(1 shl 16)
-            while (true) {
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
+        val body =
+            source.readText().lines().joinToString("\\par\n") { line ->
+                buildString {
+                    for (c in line) {
+                        when {
+                            c == '\\' || c == '{' || c == '}' -> append('\\').append(c)
+                            c.code > 127 -> append("\\u").append(c.code.toShort().toInt()).append('?')
+                            else -> append(c)
+                        }
+                    }
+                }
             }
-        }
-        val hex = digest.digest().joinToString("") { "%02x".format(it) }
-        out
-            .get()
-            .file("$name.msi.sha256")
-            .asFile
-            .writeText("$hex  $name.msi\n")
-        logger.lifecycle("Wrote ${msi.path}\nSHA-256 $hex\nSign it: gpg --armor --detach-sign $name.msi")
+        out.get().asFile.writeText("{\\rtf1\\ansi{\\fonttbl{\\f0 Consolas;}}\\f0\\fs16\n$body}")
     }
+}
+
+fun Exec.wix(
+    source: String,
+    out: String,
+    extensions: List<String>,
+    defines: () -> Map<String, String>,
+) {
+    workingDir = installer.asFile
+    doFirst {
+        val variables =
+            mapOf(
+                "Version" to desktopVersion,
+                "IconFile" to
+                    layout.projectDirectory
+                        .file("icons/writa.ico")
+                        .asFile.path,
+                "Art" to installer.dir("art").asFile.path,
+                "LicenseRtf" to
+                    installerOut
+                        .get()
+                        .file("license.rtf")
+                        .asFile.path,
+            ) + defines()
+        commandLine(
+            listOf(
+                "dotnet",
+                "wix",
+                "build",
+                source,
+                "-arch",
+                "x64",
+                "-o",
+                installerOut
+                    .get()
+                    .file(out)
+                    .asFile.path,
+            ) +
+                extensions.flatMap { listOf("-ext", "WixToolset.$it.wixext") } +
+                variables.flatMap { (name, value) -> listOf("-d", "$name=$value") } +
+                // The launch step's [INSTALLFOLDER] is meant: it is filled in when it runs.
+                listOf("-sw1077"),
+        )
+    }
+}
+
+val buildMsi by tasks.registering(Exec::class) {
+    dependsOn(addWixExtensions, licenseRtf, smokeRelease)
+    val app = layout.buildDirectory.dir("compose/binaries/main-release/app/Writa")
+    wix("Writa.wxs", "writa.msi", listOf("UI", "Util")) {
+        mapOf("UpgradeCode" to upgradeCode, "AppDir" to app.get().asFile.path)
+    }
+}
+
+val buildSetup by tasks.registering(Exec::class) {
+    dependsOn(buildMsi)
+    wix("Bundle.wxs", "writa-setup.exe", listOf("BootstrapperApplications", "Util")) {
+        mapOf(
+            "Msi" to
+                installerOut
+                    .get()
+                    .file("writa.msi")
+                    .asFile.path,
+        )
+    }
+}
+
+// The files to publish: Setup.exe and the MSI, named as the APK is, each with its SHA-256 in sha256sum's format.
+// Signing them with GPG stays a step on the publisher's computer (docs/VERIFY.md shows how they are checked).
+val releaseInstaller by tasks.registering(Copy::class) {
+    group = "distribution"
+    description = "Writes $releaseName-setup.exe, $releaseName.msi and their SHA-256 to build/release."
+    dependsOn(buildSetup)
+    val out = layout.buildDirectory.dir("release")
+    val name = releaseName
+    from(installerOut.map { it.file("writa.msi") }) { rename { "$name.msi" } }
+    from(installerOut.map { it.file("writa-setup.exe") }) { rename { "$name-setup.exe" } }
+    into(out)
+    doLast {
+        for (file in listOf("$name-setup.exe", "$name.msi")) {
+            val target = out.get().file(file).asFile
+            val digest = MessageDigest.getInstance("SHA-256")
+            target.inputStream().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    digest.update(buffer, 0, read)
+                }
+            }
+            val hex = digest.digest().joinToString("") { "%02x".format(it) }
+            out
+                .get()
+                .file("$file.sha256")
+                .asFile
+                .writeText("$hex  $file\n")
+            logger.lifecycle("Wrote ${target.path}\nSHA-256 $hex\nSign it: gpg --armor --detach-sign $file")
+        }
+    }
+}
+
+// Draws the installers' pictures from icons/writa.svg into installer/art. As generateIcons: run it after changing the
+// artwork, and commit what it writes.
+tasks.register<JavaExec>("generateInstallerArt") {
+    group = "build"
+    description = "Draws the installers' artwork from icons/writa.svg."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.mowtiie.writa.desktop.InstallerArtKt"
+    args(
+        layout.projectDirectory
+            .dir("icons")
+            .asFile.absolutePath,
+        layout.projectDirectory
+            .dir("installer/art")
+            .asFile.absolutePath,
+    )
 }
 
 // The desktop side of the two-device sync test (SyncDriver.kt): one command per run, against the server in
