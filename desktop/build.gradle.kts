@@ -14,7 +14,7 @@ plugins {
 }
 
 /** The version the About screen shows and the installer carries. */
-val desktopVersion = "3.0.0"
+val desktopVersion = "4.0.0"
 
 kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
