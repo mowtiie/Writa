@@ -28,20 +28,30 @@ Writa is a simple, open-source notes app for Android and Windows that syncs with
 * **Search and sort:** find notes by title or content, and sort by date or title.
 * **Works offline:** notes are kept on the device (encrypted) and sync when you're back online, or when you tap sync. Edits that clash are kept as dated conflict copies.
 * **Keyboard friendly:** shortcuts for formatting on Windows and with a hardware keyboard on Android.
+* **Markdown in and out:** import files, folders or zips from Joplin, Obsidian, Bear, Notion, Logseq and others, keeping titles, tags, dates and links; export everything as Markdown.
 * **Backup:** export your notes to a JSON file and import them back.
-* **Themes and privacy:** light, dark and dynamic colors, plus a privacy mode that blocks screenshots.
+* **Make it yours:** light, dark, pure black and dynamic colours, accent colours, serif or sans headings, text size, corners and card styles, and choices for how lists and the editor behave.
+* **Privacy:** notes are encrypted on the device, and a privacy mode blocks screenshots.
 
 ## Screenshots
 
-<div align="center">
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-1.png" alt="Notes list on Android" width="30%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-2.png" alt="A note with a table, ready to read" width="30%" />
-  <img src="metadata/en-US/images/phoneScreenshots/screenshot-3.png" alt="Settings in dark theme" width="30%" />
-</div>
+<p align="center">
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-1.jpg"><img width="200" alt="Notes list" src="metadata/en-US/images/phoneScreenshots/screenshot-1.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-2.jpg"><img width="200" alt="Reading a note" src="metadata/en-US/images/phoneScreenshots/screenshot-2.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-3.jpg"><img width="200" alt="Writing with the formatting toolbar" src="metadata/en-US/images/phoneScreenshots/screenshot-3.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-4.jpg"><img width="200" alt="Notebooks" src="metadata/en-US/images/phoneScreenshots/screenshot-4.jpg"></a>
+</p>
 
-<div align="center">
-  <img src="metadata/en-US/images/desktop-screenshot.png" alt="Writa for Windows: the notes beside an open note" width="92%" />
-</div>
+<p align="center">
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-5.jpg"><img width="200" alt="Tags" src="metadata/en-US/images/phoneScreenshots/screenshot-5.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-6.jpg"><img width="200" alt="A note with code" src="metadata/en-US/images/phoneScreenshots/screenshot-6.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-7.jpg"><img width="200" alt="Appearance settings" src="metadata/en-US/images/phoneScreenshots/screenshot-7.jpg"></a>
+  <a href="metadata/en-US/images/phoneScreenshots/screenshot-8.jpg"><img width="200" alt="Dark theme" src="metadata/en-US/images/phoneScreenshots/screenshot-8.jpg"></a>
+</p>
+
+<p align="center">
+  <a href="metadata/en-US/images/desktop-screenshot.png"><img width="92%" alt="Writa for Windows: the notes beside an open note" src="metadata/en-US/images/desktop-screenshot.png"></a>
+</p>
 
 ## Getting started
 
@@ -52,6 +62,8 @@ You need Android 10 or later, or Windows 10 or 11 (64-bit). Writa works without 
 3. In Writa, go to **Settings → Connect a server**, enter the project URL and publishable key, then create an account.
 
 **Only use the publishable (or legacy anon) key.** Never paste a secret or `service_role` key into the app: it bypasses Row Level Security.
+
+**Upgrading?** If you sync, run the latest [`schema.sql`](schema.sql) again after a new version adds to it; it is safe to re-run. Writa also offers it when the server is missing something.
 
 See [docs/SETUP.md](docs/SETUP.md) for the full steps and troubleshooting.
 
@@ -67,3 +79,5 @@ To check that a download is genuine, see [docs/VERIFY.md](docs/VERIFY.md).
 ## License
 
 This project is licensed under the GNU General Public License v3.0. See the [LICENSE](LICENSE) file for details.
+
+Icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, licensed under the Apache License 2.0.
