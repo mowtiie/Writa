@@ -1,7 +1,12 @@
+import org.jetbrains.compose.desktop.application.dsl.AotMode
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -78,6 +83,26 @@ compose.desktop {
         // Turns the Java Access Bridge on for this app, as jabswitch would for every Java app (the bundled runtime has
         // no jabswitch), so NVDA and JAWS can read the window. Narrator doesn't speak to the bridge.
         jvmArgs += "-Djavax.accessibility.assistive_technologies=com.sun.java.accessibility.AccessBridge"
+        // A small heap: unused memory is given back to Windows, also while the app sits idle in the tray.
+        jvmArgs +=
+            listOf(
+                "-XX:G1PeriodicGCInterval=15000",
+                "-XX:MinHeapFreeRatio=10",
+                "-XX:MaxHeapFreeRatio=20",
+                "-XX:+UseStringDeduplication",
+            )
+        buildTypes.release {
+            // Smaller, and only what is used is loaded. The app's own classes are kept whole (proguard-rules.pro).
+            proguard {
+                obfuscate.set(false)
+                // Its rewrites of Compose fail to verify (VerifyError in ListItemKt).
+                optimize.set(false)
+                configurationFiles.from(project.file("proguard-rules.pro"))
+            }
+            // The classes a start loads, saved at packaging time in app.jsa (TrainingRun.kt): later starts read
+            // them from there.
+            aot { mode = AotMode.AppCdsPrebuild }
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "Writa"
@@ -101,6 +126,46 @@ compose.desktop {
                 // Never change it: Windows knows a new version replaces the installed one by this.
                 upgradeUuid = "1bd699c0-bace-4947-b397-8ce394952515"
             }
+        }
+    }
+}
+
+// Smaller downloads, done before app.jsa is made (it only loads for the very jars it was made from). First, the Linux
+// and macOS libraries inside the SQLite and JNA jars, which Windows never loads.
+tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
+    doLast {
+        val foreign =
+            Regex("""natives/(linux|osx)_.*|com/sun/jna/(?!win32-x86-64/)[^/]+-[^/]+/[^/]+\.(so|a|jnilib|dll)""")
+        outputs.files.asFileTree.matching { include("**/*.jar") }.forEach { jar ->
+            val slim = File(jar.path + ".slim")
+            var dropped = false
+            ZipFile(jar).use { zip ->
+                ZipOutputStream(slim.outputStream().buffered()).use { out ->
+                    zip.entries().asSequence().forEach { entry ->
+                        if (foreign.matches(entry.name)) {
+                            dropped = true
+                        } else {
+                            out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                            zip.getInputStream(entry).use { it.copyTo(out) }
+                            out.closeEntry()
+                        }
+                    }
+                }
+            }
+            if (dropped) {
+                slim.copyTo(jar, overwrite = true)
+            }
+            slim.delete()
+        }
+    }
+}
+
+// Second, the JDK's archive for heaps without compressed pointers, which only one over 32 GB would be.
+tasks.matching { it.name.startsWith("create") && it.name.endsWith("RuntimeImage") }.configureEach {
+    doLast {
+        outputs.files.asFileTree.matching { include("**/classes_nocoops.jsa") }.forEach {
+            it.setWritable(true)
+            it.delete()
         }
     }
 }
@@ -159,14 +224,46 @@ tasks.register<JavaExec>("generateIcons") {
 /** The release's name, as the APK's: writa-v3.0 for 3.0.0, writa-v3.0.1 for a patch. */
 val releaseName = "writa-v" + desktopVersion.removeSuffix(".0")
 
+// Starts the shrunk app and waits for it to list its notes: a class ProGuard should have kept only shows when the app
+// runs, and packaging succeeds even when its training run crashes. It runs as that does (TrainingRun.kt), on notes of
+// its own, never this computer's.
+val smokeRelease by tasks.registering {
+    group = "verification"
+    description = "Starts the release app once and checks that it lists its notes."
+    dependsOn("createReleaseDistributable")
+    val exe = layout.buildDirectory.file("compose/binaries/main-release/app/Writa/Writa.exe")
+    val work = layout.buildDirectory.dir("smoke")
+    doLast {
+        val dir = work.get().asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val trace = File(dir, "trace.txt")
+        val process =
+            ProcessBuilder(exe.get().asFile.absolutePath)
+                .redirectErrorStream(true)
+                .redirectOutput(File(dir, "output.txt"))
+                .apply {
+                    environment()["JAVA_TOOL_OPTIONS"] =
+                        "-Dcompose.aot.training-run=true -Dwrita.trace=\"${trace.invariantSeparatorsPath}\""
+                }.start()
+        if (!process.waitFor(90, TimeUnit.SECONDS)) {
+            process.descendants().forEach { it.destroyForcibly() }
+            process.destroyForcibly()
+        }
+        check(trace.exists() && "notes-listed" in trace.readText()) {
+            "The release app did not get as far as listing its notes; see ${dir.path}."
+        }
+    }
+}
+
 // The files to publish: the installer named as the APK is, and its SHA-256 in sha256sum's format. Signing them with
 // GPG stays a step on the publisher's computer (docs/VERIFY.md shows how they are checked).
 val releaseMsi by tasks.registering(Copy::class) {
     group = "distribution"
     description = "Writes $releaseName.msi and its SHA-256 to build/release."
-    dependsOn("packageMsi")
+    dependsOn("packageReleaseMsi", smokeRelease)
     val out = layout.buildDirectory.dir("release")
-    from(layout.buildDirectory.file("compose/binaries/main/msi/Writa-$desktopVersion.msi"))
+    from(layout.buildDirectory.file("compose/binaries/main-release/msi/Writa-$desktopVersion.msi"))
     rename { "$releaseName.msi" }
     into(out)
     val name = releaseName

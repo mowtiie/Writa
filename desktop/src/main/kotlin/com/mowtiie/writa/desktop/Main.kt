@@ -51,6 +51,7 @@ import com.mowtiie.writa.shared.generated.resources.app_name
 import com.mowtiie.writa.shared.generated.resources.tray_new_note
 import com.mowtiie.writa.shared.generated.resources.tray_open
 import com.mowtiie.writa.shared.generated.resources.tray_quit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -59,24 +60,33 @@ import org.jetbrains.compose.resources.stringResource
 import java.awt.Window
 import java.awt.image.BufferedImage
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 fun main(args: Array<String>) {
+    if (TrainingRun.active) TrainingRun.prepare()
     StartupTrace.start()
     Trace.mark(StartupTrace.MAIN)
     val container = DesktopContainer(DesktopDirs.data)
     Trace.mark(StartupTrace.CONTAINER)
     // Started with Windows: kept in the tray when it is on, or minimized, rather than opened over what the user does.
     val background = WindowsStartAtLogin.BACKGROUND_ARG in args
+    // Only a start in the background needs it before the window is made; the others don't wait for the disk.
     val trayAtStart =
-        runBlocking {
-            container.settingsStore.settings
-                .first()
-                .keepInTray
-        }
-    container.applicationScope.launch { container.sessionStore.warmUp() }
-    container.reconnectSync.start()
-    container.desktopSync.start()
+        background &&
+            runBlocking {
+                container.settingsStore.settings
+                    .first()
+                    .keepInTray
+            }
+    if (TrainingRun.active) TrainingRun.seed(container)
+    // The notes' classes, database and keys are got ready off this thread while the window is made.
+    container.applicationScope.launch {
+        container.noteRepository
+        container.notebookRepository
+        container.sessionStore.warmUp()
+    }
+    val services = BackgroundServices(container)
     val shortcuts = Shortcuts()
     // Where the window was last time, if that is still on a screen.
     val boundsStore = WindowBoundsStore(File(DesktopDirs.data, WINDOW_FILE))
@@ -114,6 +124,12 @@ fun main(args: Array<String>) {
         }
 
         SideEffect { StartupTrace.quit = quit }
+
+        // In the tray or minimized, the window may draw nothing for a long while.
+        LaunchedEffect(Unit) {
+            delay(SERVICES_LATEST_MS)
+            services.start()
+        }
 
         // The tray (a setting): while on, the X leaves Writa there, still syncing, until Quit in its menu.
         val keepInTray by remember { container.settingsStore.settings.map { it.keepInTray } }
@@ -165,6 +181,7 @@ fun main(args: Array<String>) {
             LaunchedEffect(Unit) {
                 withFrameNanos {}
                 Trace.mark(StartupTrace.FIRST_FRAME)
+                services.start()
             }
             // Opened from the tray: restored if minimized, and in front of other windows.
             LaunchedEffect(raise) {
@@ -187,6 +204,23 @@ fun main(args: Array<String>) {
         }
     }
 }
+
+/** Syncing, started once the window has drawn so it does not compete with it. */
+private class BackgroundServices(
+    private val container: DesktopContainer,
+) {
+    private val started = AtomicBoolean()
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        container.applicationScope.launch {
+            container.reconnectSync.start()
+            container.desktopSync.start()
+        }
+    }
+}
+
+private const val SERVICES_LATEST_MS = 3_000L
 
 private fun painterOf(image: java.awt.Image): BitmapPainter? =
     (image as? BufferedImage)?.let { BitmapPainter(it.toComposeImageBitmap()) }

@@ -38,11 +38,14 @@ internal object StartupTrace {
             exitIfStarted()
         }
 
+    /** Listens for the marks, if they are to be written or the app is to quit on them. */
     fun start() {
-        val path = System.getProperty(FILE_PROPERTY)?.takeIf { it.isNotBlank() } ?: return
-        out = File(path).also { it.writeText("") }
-        Trace.listener = ::record
+        val path = System.getProperty(FILE_PROPERTY)?.takeIf { it.isNotBlank() }
+        out = path?.let { File(it).apply { writeText("") } }
+        if (path != null || exitsAfterStart) Trace.listener = ::record
     }
+
+    private val exitsAfterStart: Boolean get() = System.getProperty(EXIT_PROPERTY).toBoolean() || TrainingRun.active
 
     private fun record(name: String) {
         // java.base only: the packaged runtime has no java.management.
@@ -55,7 +58,7 @@ internal object StartupTrace {
     }
 
     private fun exitIfStarted() {
-        if (!System.getProperty(EXIT_PROPERTY).toBoolean()) return
+        if (!exitsAfterStart) return
         val quit = quit ?: return
         val ready =
             synchronized(seen) { seen.containsAll(listOf(FIRST_FRAME, NoteListViewModel.TRACE_NOTES_LISTED)) }
