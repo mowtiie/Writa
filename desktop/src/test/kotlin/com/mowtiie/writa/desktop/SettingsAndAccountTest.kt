@@ -50,7 +50,7 @@ class SettingsAndAccountTest {
             choose("About")
 
             onNodeWithText("Source code").performScrollTo().assertIsDisplayed()
-            onNodeWithText("3.0.0").performScrollTo().assertIsDisplayed() // the version
+            onNodeWithText(BuildInfo.VERSION_NAME).performScrollTo().assertIsDisplayed()
             screenshot("settings-about")
         }
 
