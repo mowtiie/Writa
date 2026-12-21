@@ -83,4 +83,20 @@ class TableDocumentTest {
         assertEquals(2, blank.rows.size)
         assertEquals(blank, TableDocument.at(blank.toMarkdown(), 0)!!.table)
     }
+
+    @Test
+    fun aTableFurtherDownKeepsItsPlaceInTheNote() {
+        val long = "# Title\n\nSome text.\n\n```\ncode\n```\n\nA line\n| A | B |\n|---|---|\n| x | y |\n\nAfter"
+        val found = TableDocument.at(long, long.indexOf("x |"))!!
+
+        assertEquals(long.indexOf("| A"), found.start)
+        assertEquals(long.indexOf("\n\nAfter"), found.end)
+    }
+
+    @Test
+    fun aTableWrittenInFencedCodeIsNotOne() {
+        val code = "```\n\n| A | B |\n|---|---|\n| x | y |\n```"
+
+        assertNull(TableDocument.at(code, code.indexOf("x |")))
+    }
 }

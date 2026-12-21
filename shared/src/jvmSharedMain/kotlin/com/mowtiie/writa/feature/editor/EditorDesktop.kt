@@ -492,7 +492,7 @@ internal fun DesktopEditorPages(
                     Row(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) { write() }
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Box(Modifier.weight(1f)) { NotePreview(state, content) }
+                        Box(Modifier.weight(1f)) { NotePreview(state, content, settles = true) }
                     }
                 }
             }

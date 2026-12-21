@@ -256,7 +256,9 @@ import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_message
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import com.mowtiie.writa.shared.generated.resources.table_copied_csv
 import com.mowtiie.writa.shared.generated.resources.table_edit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.DrawableResource
@@ -1598,6 +1600,9 @@ internal fun modeLabel(mode: EditorMode) =
         EditorMode.Split -> Res.string.editor_mode_split
     }
 
+private const val LONG_NOTE_CHARS = 5_000
+private const val PREVIEW_PAUSE_MS = 150L
+
 /**
  * The note as it reads once formatted. The title and tags scroll with it. It shows the content field's own text, so
  * a tapped checkbox's offset matches the text it changes; the change goes through the field like typing, so it can be
@@ -1609,9 +1614,20 @@ internal fun NotePreview(
     content: TextFieldState,
     modifier: Modifier = Modifier,
     onJumped: () -> Unit = {},
+    /** Beside the field being typed in: a long note is formatted again once the typing pauses. */
+    settles: Boolean = false,
 ) {
     val draft = state.draft
-    val text = content.text.toString()
+    var settled by remember(content) { mutableStateOf(content.text.toString()) }
+    if (settles) {
+        LaunchedEffect(content) {
+            snapshotFlow { content.text.toString() }.collectLatest {
+                if (it.length > LONG_NOTE_CHARS) delay(PREVIEW_PAUSE_MS)
+                settled = it
+            }
+        }
+    }
+    val text = if (settles) settled else content.text.toString()
     val openNote = LocalNoteOpener.current
     val chip = !LocalDesktopEditor.current
     // Scrolls behind the navigation bar, with room to read the end of the note above it.
@@ -1620,7 +1636,13 @@ internal fun NotePreview(
         content = text,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + navigationBar),
-        onTaskToggle = content::toggleTask,
+        onTaskToggle = { offset ->
+            // A box of the text as it was is left alone; the tick shows at once.
+            if (content.text.contentEquals(text)) {
+                content.toggleTask(offset)
+                settled = content.text.toString()
+            }
+        },
         footer = { backlinks(state.backlinks) { openNote(it, null) } },
         jumpTo = state.jumpTo,
         onJumped = onJumped,

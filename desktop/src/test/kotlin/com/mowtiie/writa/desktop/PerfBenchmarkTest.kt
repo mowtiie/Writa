@@ -102,6 +102,15 @@ class PerfBenchmarkTest {
             onAllNodesWithText("Split").onFirst().performClick()
             waitForIdle()
             type("type $TYPED characters in Split")
+
+            // The same in a small note: what a keystroke costs whatever the note's size.
+            onAllNodesWithText("Note 2:", substring = true).onFirst().performClick()
+            toWrite()
+            waitForIdle()
+            type("type $TYPED characters in a small note, Write")
+            onAllNodesWithText("Split").onFirst().performClick()
+            waitForIdle()
+            type("type $TYPED characters in a small note, Split")
         }
     }
 

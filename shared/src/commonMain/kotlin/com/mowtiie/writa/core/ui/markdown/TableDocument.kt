@@ -159,9 +159,59 @@ data class TableDocument(
             content: String,
             offset: Int,
         ): LocatedTable? {
-            val node = tables(content).firstOrNull { offset in it.startOffset..it.endOffset } ?: return null
-            return LocatedTable(node.startOffset, node.endOffset, of(content, node))
+            // Only the lines around it are parsed: this runs on every keystroke in a table, and a note can be long.
+            val around = blockAround(content, offset) ?: return null
+            val block = content.substring(around.first, around.last + 1)
+            val inBlock = offset - around.first
+            val node = tables(block).firstOrNull { inBlock in it.startOffset..it.endOffset } ?: return null
+            return LocatedTable(around.first + node.startOffset, around.first + node.endOffset, of(block, node))
         }
+
+        /**
+         * The lines around [offset] up to a blank one either way, which a table cannot cross; null on a blank line
+         * or in fenced code, where there is none.
+         */
+        private fun blockAround(
+            content: String,
+            offset: Int,
+        ): IntRange? {
+            val at = offset.coerceIn(0, content.length)
+            var start = MarkdownFormatting.lineStart(content, at)
+            var end = MarkdownFormatting.lineEnd(content, at)
+            if (content.substring(start, end).isBlank()) return null
+            while (start > 0) {
+                val previous = MarkdownFormatting.lineStart(content, start - 1)
+                if (content.substring(previous, start - 1).isBlank()) break
+                start = previous
+            }
+            while (end < content.length) {
+                val next = MarkdownFormatting.lineEnd(content, end + 1)
+                if (content.substring(end + 1, next).isBlank()) break
+                end = next
+            }
+            return if (inFence(content, start)) null else start until end
+        }
+
+        /** Whether a code fence opened before [position] is still open there. */
+        private fun inFence(
+            content: String,
+            position: Int,
+        ): Boolean {
+            var open: String? = null
+            for (line in content.substring(0, position).lineSequence()) {
+                val marker = fence.find(line) ?: continue
+                val (run, rest) = marker.destructured
+                val opened = open
+                if (opened == null) {
+                    open = run
+                } else if (run[0] == opened[0] && run.length >= opened.length && rest.isBlank()) {
+                    open = null
+                }
+            }
+            return open != null
+        }
+
+        private val fence = Regex("""^ {0,3}(`{3,}|~{3,})(.*)""")
 
         /** The table [node] in [content] as cells. */
         fun of(
