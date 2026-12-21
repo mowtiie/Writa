@@ -50,7 +50,13 @@ Writa is a simple, open-source notes app for Android and Windows that syncs with
 </p>
 
 <p align="center">
-  <a href="metadata/en-US/images/desktop-screenshot.png"><img width="92%" alt="Writa for Windows: the notes beside an open note" src="metadata/en-US/images/desktop-screenshot.png"></a>
+  <a href="metadata/en-US/images/desktopScreenshots/desktop-1.jpg"><img width="410" alt="Writing beside the preview in Split view" src="metadata/en-US/images/desktopScreenshots/desktop-1.jpg"></a>
+  <a href="metadata/en-US/images/desktopScreenshots/desktop-2.jpg"><img width="410" alt="Notebooks on Windows" src="metadata/en-US/images/desktopScreenshots/desktop-2.jpg"></a>
+</p>
+
+<p align="center">
+  <a href="metadata/en-US/images/desktopScreenshots/desktop-3.jpg"><img width="410" alt="The tag dialog" src="metadata/en-US/images/desktopScreenshots/desktop-3.jpg"></a>
+  <a href="metadata/en-US/images/desktopScreenshots/desktop-4.jpg"><img width="410" alt="Settings on Windows" src="metadata/en-US/images/desktopScreenshots/desktop-4.jpg"></a>
 </p>
 
 ## Getting started
