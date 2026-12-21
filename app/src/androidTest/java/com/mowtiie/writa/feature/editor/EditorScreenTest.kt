@@ -85,7 +85,7 @@ import com.mowtiie.writa.shared.generated.resources.editor_preview_empty
 import com.mowtiie.writa.shared.generated.resources.editor_redo
 import com.mowtiie.writa.shared.generated.resources.editor_save_failed
 import com.mowtiie.writa.shared.generated.resources.editor_tags_create
-import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
+import com.mowtiie.writa.shared.generated.resources.editor_tags_none
 import com.mowtiie.writa.shared.generated.resources.editor_tags_search
 import com.mowtiie.writa.shared.generated.resources.editor_tags_title
 import com.mowtiie.writa.shared.generated.resources.editor_unavailable
@@ -98,6 +98,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_search_close
 import com.mowtiie.writa.shared.generated.resources.notes_trash_confirm_title
 import com.mowtiie.writa.shared.generated.resources.table_insert
+import com.mowtiie.writa.shared.generated.resources.tag_new
 import com.mowtiie.writa.text
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -827,7 +828,8 @@ class EditorScreenTest {
         show()
         openTagPicker()
 
-        rule.onNodeWithText(text(Res.string.editor_tags_empty)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.editor_tags_none)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.tag_new)).assertIsDisplayed()
     }
 
     @Test

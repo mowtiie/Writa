@@ -5,6 +5,10 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -12,16 +16,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The desktop editor's tags, edited in place under the title. */
+/** The desktop editor's tags: chips in the footer, and the dialog "+ Tag" opens. */
 @OptIn(ExperimentalTestApi::class)
 class InlineTagsTest {
     @get:Rule
@@ -31,17 +35,33 @@ class InlineTagsTest {
     fun onWindows() = assumeTrue(System.getProperty("os.name").startsWith("Windows"))
 
     @Test
-    fun typingSuggestsTheTagsInUseAndEnterAddsTheMatch() =
+    fun theDialogShowsEveryTagAndAClickTogglesOne() =
+        app {
+            openNote("Holiday plans")
+            onNodeWithText("Tag").performClick()
+            awaitText("#home")
+            screenshot("tag-picker")
+
+            chip("#home").performClick()
+            awaitDescription("Remove #home")
+            chip("#home").performClick()
+            waitUntil("the tag comes off", UI_TIMEOUT_MS) { count("Remove #home") == 0 }
+        }
+
+    @Test
+    fun typingNarrowsTheChipsAndEnterAddsTheMatch() =
         app {
             openNote("Holiday plans")
             onNodeWithText("Tag").performClick()
 
             field().performTextInput("ho")
-            awaitText("#home") // the suggestion
-            screenshot("inline-tags-suggest")
+            waitUntil(
+                "only the match stays",
+                UI_TIMEOUT_MS,
+            ) { onAllNodes(hasText("#food") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().isEmpty() }
+            screenshot("tag-picker-search")
             field().performKeyInput { pressKey(Key.Enter) }
 
-            // The chip, and the field still open for another tag.
             awaitDescription("Remove #home")
             field().assertIsDisplayed()
         }
@@ -54,6 +74,7 @@ class InlineTagsTest {
 
             field().performTextInput("beach")
             awaitText("Create “#beach”")
+            screenshot("tag-picker-create")
             field().performKeyInput { pressKey(Key.Enter) }
 
             awaitDescription("Remove #beach")
@@ -72,34 +93,53 @@ class InlineTagsTest {
         }
 
     @Test
-    fun backspaceInTheEmptyFieldAndTheCrossTakeTagsOff() =
+    fun doneClosesTheDialogAndTheCrossTakesATagOff() =
         app {
             openNote("Groceries") // tagged home and food
             onNodeWithText("Tag").performClick()
 
-            field().performKeyInput { pressKey(Key.Backspace) }
-            waitUntil("the last tag goes", UI_TIMEOUT_MS) { count("Remove #food") == 0 }
+            onNodeWithText("Done").performClick()
+            waitUntil("the dialog closes", UI_TIMEOUT_MS) {
+                onAllNodesWithText("Done").fetchSemanticsNodes().isEmpty()
+            }
+            onNodeWithContentDescription("Title").assertIsDisplayed() // the note stays open
 
             onNodeWithContentDescription("Remove #home").performClick()
-            waitUntil("the other tag goes", UI_TIMEOUT_MS) { count("Remove #home") == 0 }
+            waitUntil("the tag goes", UI_TIMEOUT_MS) { count("Remove #home") == 0 }
         }
 
     @Test
-    fun escClosesTheFieldAndNotTheNote() =
-        app {
+    fun manyTagsScrollUnderTheSearchWhichStaysPut() =
+        runApp(
+            folder.root,
+            width = 1400,
+            seed = {
+                val tags = (1..80).map { "topic-$it" } + "a-rather-long-tag-name-for-one-chip"
+                noteRepository.create("Everything", "All of it", tags, pinned = false)
+                noteRepository.create("Holiday plans", "Beach, then mountains", emptyList(), pinned = false)
+            },
+        ) {
             openNote("Holiday plans")
             onNodeWithText("Tag").performClick()
-            field().performTextInput("half")
+            awaitText("Done")
+            screenshot("tag-picker-many")
 
-            field().performKeyInput { pressKey(Key.Escape) }
+            field().assertIsDisplayed()
+            onNodeWithText("Done").assertIsDisplayed()
+            chip("#topic-9").performScrollTo().assertIsDisplayed()
+            screenshot("tag-picker-many-scrolled")
+            field().assertIsDisplayed()
 
-            waitUntil("the field closes", UI_TIMEOUT_MS) { count("Add a tag") == 0 }
-            onNodeWithText("Tag").assertIsDisplayed()
-            onNodeWithContentDescription("Title").assertIsDisplayed() // the note stays open
-            assertEquals(0, onAllNodesWithText("#half").fetchSemanticsNodes().size)
+            field().performTextInput("topic-7")
+            chip("#topic-7").assertIsDisplayed()
+            screenshot("tag-picker-many-filtered")
         }
 
-    private fun ComposeUiTest.field(): SemanticsNodeInteraction = onNodeWithContentDescription("Add a tag")
+    private fun ComposeUiTest.field(): SemanticsNodeInteraction =
+        onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+
+    private fun ComposeUiTest.chip(text: String): SemanticsNodeInteraction =
+        onNode(hasText(text) and hasAnyAncestor(isDialog()))
 
     private fun ComposeUiTest.count(description: String) =
         onAllNodesWithContentDescription(description).fetchSemanticsNodes().size

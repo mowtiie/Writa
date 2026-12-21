@@ -180,7 +180,7 @@ class FramesTest {
             onNodeWithText("Close").performClick()
 
             onNodeWithText("Tag").performClick()
-            awaitDescription("Add a tag") // the field, in the footer after the chips
+            awaitText("Search or create a tag") // the dialog's search
         }
 
     // ---------------------------- helpers ----------------------------

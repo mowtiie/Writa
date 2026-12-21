@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,12 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -46,16 +50,21 @@ import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.SearchTopBar
+import com.mowtiie.writa.feature.tags.NewTagDialog
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_tags_create
 import com.mowtiie.writa.shared.generated.resources.editor_tags_empty
+import com.mowtiie.writa.shared.generated.resources.editor_tags_none
 import com.mowtiie.writa.shared.generated.resources.editor_tags_search
 import com.mowtiie.writa.shared.generated.resources.editor_tags_title
 import com.mowtiie.writa.shared.generated.resources.ic_add
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
+import com.mowtiie.writa.shared.generated.resources.ic_label
+import com.mowtiie.writa.shared.generated.resources.ic_new_label
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notes_menu_search
+import com.mowtiie.writa.shared.generated.resources.tag_new
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -88,6 +97,18 @@ internal fun TagsPage(
     // Unsaved tags go first (the note's own, then the ones made here) and keep their place whether ticked or not.
     val order = (state.pickerTags.map(Tags::key) + opened).distinct()
     val choices = TagEntry.inOrder(state.tagChoices, order)
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming) {
+        NewTagDialog(
+            existing = state.knownTags,
+            onCreate = { name ->
+                actions.onTagInputChange(name)
+                actions.onTagCommit()
+            },
+            onDismiss = { naming = false },
+            message = null,
+        )
+    }
 
     ReadableColumn {
         Scaffold(
@@ -148,15 +169,46 @@ internal fun TagsPage(
                     }
                     if (choices.isEmpty() && creatable == null) {
                         item(key = "empty") {
-                            Text(
-                                text = stringResource(Res.string.editor_tags_empty),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 12.dp),
-                            )
+                            NoTags(searching, onCreate = { naming = true }, Modifier.fillParentMaxSize())
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * No tag exists yet: said in the middle of the page, with a button that names the first one. While searching, the
+ * search is that way, so only the words show.
+ */
+@Composable
+private fun NoTags(
+    searching: Boolean,
+    onCreate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier.padding(36.dp),
+    ) {
+        Icon(
+            painterResource(Res.drawable.ic_label),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(64.dp),
+        )
+        Text(
+            text = stringResource(if (searching) Res.string.editor_tags_empty else Res.string.editor_tags_none),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        if (!searching) {
+            Button(onClick = onCreate, modifier = Modifier.padding(top = 24.dp)) {
+                Icon(painterResource(Res.drawable.ic_new_label), contentDescription = null, Modifier.size(18.dp))
+                Text(stringResource(Res.string.tag_new), Modifier.padding(start = 8.dp))
             }
         }
     }

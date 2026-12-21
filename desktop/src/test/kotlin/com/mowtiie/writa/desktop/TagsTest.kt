@@ -5,8 +5,10 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -47,7 +49,8 @@ class TagsTest {
             openNote("Holiday plans")
             onNodeWithText("Tag").performClick()
 
-            onNodeWithContentDescription("Add a tag").performTextInput("travel,")
+            onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextInput("travel,")
+            onNodeWithText("Done").performClick()
 
             awaitText("#travel") // the chip
             onNodeWithContentDescription("Save").performClick()

@@ -40,6 +40,7 @@ import com.mowtiie.writa.shared.generated.resources.tag_rename
 import com.mowtiie.writa.shared.generated.resources.tag_rename_label
 import com.mowtiie.writa.shared.generated.resources.tag_rename_title
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -51,6 +52,8 @@ internal fun NewTagDialog(
     existing: List<String>,
     onCreate: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** Said above the field; null where the tag goes straight on a note. */
+    message: StringResource? = Res.string.tag_new_message,
 ) {
     var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
     val name = Tags.clean(field.text)
@@ -68,7 +71,7 @@ internal fun NewTagDialog(
         title = { Text(stringResource(Res.string.tag_new)) },
         text = {
             DialogContent {
-                Text(stringResource(Res.string.tag_new_message))
+                message?.let { Text(stringResource(it)) }
                 OutlinedTextField(
                     value = field,
                     onValueChange = { if (it.text.length <= Tags.MAX_TAG_LENGTH) field = it },

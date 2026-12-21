@@ -167,7 +167,6 @@
     <string name="notes_menu_copy_one_only">Copy text (one note only)</string>
     <string name="notes_selection_hint">Ctrl+click adds a note · Shift+click selects a range</string>
     <string name="editor_add_tag">Tag</string>
-    <string name="editor_tag_field">Add a tag</string>
     <string name="editor_tag_remove">Remove #%1$s</string>
     <string name="editor_status_edited">Edited %1$s</string>
     <string name="editor_status_edited_now">Edited just now</string>
@@ -626,6 +625,7 @@
     <string name="editor_tags_title">Tags</string>
     <string name="editor_tags_search">Search or create a tag</string>
     <string name="editor_tags_create">Create “%1$s”</string>
+    <string name="editor_tags_none">No tags yet</string>
     <string name="editor_tags_empty">No tags yet. Type a name to create one.</string>
     <string name="editor_hint_content">Content</string>
     <string name="editor_content_placeholder">Start writing…</string>
