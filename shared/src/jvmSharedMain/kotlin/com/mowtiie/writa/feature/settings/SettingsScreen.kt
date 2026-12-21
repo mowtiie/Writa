@@ -2,6 +2,7 @@ package com.mowtiie.writa.feature.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,22 +54,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mowtiie.writa.core.datastore.AppSettings
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.di.appViewModel
+import com.mowtiie.writa.core.ui.Accent
 import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.CardDensity
+import com.mowtiie.writa.core.ui.CardStyle
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.CollectEvents
+import com.mowtiie.writa.core.ui.Corners
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.EditorOpenMode
+import com.mowtiie.writa.core.ui.HeadingsFont
+import com.mowtiie.writa.core.ui.InterfaceSize
+import com.mowtiie.writa.core.ui.LineSpacing
 import com.mowtiie.writa.core.ui.ListDetailPanes
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.LocalShowGroupTitles
+import com.mowtiie.writa.core.ui.NoteFont
 import com.mowtiie.writa.core.ui.Preference
 import com.mowtiie.writa.core.ui.PreferenceGroup
+import com.mowtiie.writa.core.ui.PreviewLines
 import com.mowtiie.writa.core.ui.ReadableColumn
+import com.mowtiie.writa.core.ui.StartScreen
+import com.mowtiie.writa.core.ui.TextSize
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.TwoPaneMinWidth
+import com.mowtiie.writa.core.ui.WritingColumn
 import com.mowtiie.writa.core.ui.batterySaverAvailable
 import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
@@ -77,6 +93,7 @@ import com.mowtiie.writa.core.ui.rememberBackupFilePickers
 import com.mowtiie.writa.core.ui.rememberMarkdownPickers
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.about.AboutSection
+import com.mowtiie.writa.feature.notebooks.NotebookTree
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.settings.importer.MarkdownImportOptions
 import com.mowtiie.writa.feature.setup.SetupDialog
@@ -85,34 +102,69 @@ import com.mowtiie.writa.navigation.AuthState
 import com.mowtiie.writa.navigation.SettingsNavigation
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.about_title
+import com.mowtiie.writa.shared.generated.resources.drawer_notebooks
+import com.mowtiie.writa.shared.generated.resources.drawer_notes
+import com.mowtiie.writa.shared.generated.resources.drawer_tags
+import com.mowtiie.writa.shared.generated.resources.editor_mode_preview
+import com.mowtiie.writa.shared.generated.resources.ic_align_center
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_auto_awesome
 import com.mowtiie.writa.shared.generated.resources.ic_cloud_upload
 import com.mowtiie.writa.shared.generated.resources.ic_contrast
 import com.mowtiie.writa.shared.generated.resources.ic_database
+import com.mowtiie.writa.shared.generated.resources.ic_edit
 import com.mowtiie.writa.shared.generated.resources.ic_file_download
 import com.mowtiie.writa.shared.generated.resources.ic_file_upload
+import com.mowtiie.writa.shared.generated.resources.ic_format_bold
+import com.mowtiie.writa.shared.generated.resources.ic_format_h1
 import com.mowtiie.writa.shared.generated.resources.ic_format_heading
+import com.mowtiie.writa.shared.generated.resources.ic_format_list
+import com.mowtiie.writa.shared.generated.resources.ic_format_list_numbered
+import com.mowtiie.writa.shared.generated.resources.ic_format_paragraph
 import com.mowtiie.writa.shared.generated.resources.ic_info
+import com.mowtiie.writa.shared.generated.resources.ic_label
 import com.mowtiie.writa.shared.generated.resources.ic_lock
 import com.mowtiie.writa.shared.generated.resources.ic_login
 import com.mowtiie.writa.shared.generated.resources.ic_logout
 import com.mowtiie.writa.shared.generated.resources.ic_mail
+import com.mowtiie.writa.shared.generated.resources.ic_menu_open
+import com.mowtiie.writa.shared.generated.resources.ic_notebook
 import com.mowtiie.writa.shared.generated.resources.ic_notes
 import com.mowtiie.writa.shared.generated.resources.ic_palette
+import com.mowtiie.writa.shared.generated.resources.ic_pin_outline
 import com.mowtiie.writa.shared.generated.resources.ic_power
+import com.mowtiie.writa.shared.generated.resources.ic_search
+import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.ic_sync
+import com.mowtiie.writa.shared.generated.resources.ic_table
 import com.mowtiie.writa.shared.generated.resources.ic_tray
+import com.mowtiie.writa.shared.generated.resources.ic_visibility
 import com.mowtiie.writa.shared.generated.resources.ic_visibility_off
 import com.mowtiie.writa.shared.generated.resources.markdown_import_failed
 import com.mowtiie.writa.shared.generated.resources.markdown_import_nothing
 import com.mowtiie.writa.shared.generated.resources.markdown_import_reading
 import com.mowtiie.writa.shared.generated.resources.markdown_import_too_large
 import com.mowtiie.writa.shared.generated.resources.navigate_up
+import com.mowtiie.writa.shared.generated.resources.notebook_none
+import com.mowtiie.writa.shared.generated.resources.notebook_path_separator
 import com.mowtiie.writa.shared.generated.resources.notes_confirm_cancel
+import com.mowtiie.writa.shared.generated.resources.settings_accent
+import com.mowtiie.writa.shared.generated.resources.settings_accent_amber
+import com.mowtiie.writa.shared.generated.resources.settings_accent_blue
+import com.mowtiie.writa.shared.generated.resources.settings_accent_green
+import com.mowtiie.writa.shared.generated.resources.settings_accent_purple
+import com.mowtiie.writa.shared.generated.resources.settings_accent_red
 import com.mowtiie.writa.shared.generated.resources.settings_account_summary
 import com.mowtiie.writa.shared.generated.resources.settings_appearance
 import com.mowtiie.writa.shared.generated.resources.settings_backup
+import com.mowtiie.writa.shared.generated.resources.settings_card_date
+import com.mowtiie.writa.shared.generated.resources.settings_card_date_summary
+import com.mowtiie.writa.shared.generated.resources.settings_card_filled
+import com.mowtiie.writa.shared.generated.resources.settings_card_flat
+import com.mowtiie.writa.shared.generated.resources.settings_card_meta
+import com.mowtiie.writa.shared.generated.resources.settings_card_meta_summary
+import com.mowtiie.writa.shared.generated.resources.settings_card_outlined
+import com.mowtiie.writa.shared.generated.resources.settings_card_style
 import com.mowtiie.writa.shared.generated.resources.settings_change_server
 import com.mowtiie.writa.shared.generated.resources.settings_change_server_message
 import com.mowtiie.writa.shared.generated.resources.settings_change_server_summary
@@ -124,6 +176,16 @@ import com.mowtiie.writa.shared.generated.resources.settings_contrast
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_high
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_low
 import com.mowtiie.writa.shared.generated.resources.settings_contrast_medium
+import com.mowtiie.writa.shared.generated.resources.settings_corners
+import com.mowtiie.writa.shared.generated.resources.settings_corners_rounded
+import com.mowtiie.writa.shared.generated.resources.settings_corners_slight
+import com.mowtiie.writa.shared.generated.resources.settings_corners_square
+import com.mowtiie.writa.shared.generated.resources.settings_counts
+import com.mowtiie.writa.shared.generated.resources.settings_counts_summary
+import com.mowtiie.writa.shared.generated.resources.settings_default_notebook
+import com.mowtiie.writa.shared.generated.resources.settings_density
+import com.mowtiie.writa.shared.generated.resources.settings_density_comfortable
+import com.mowtiie.writa.shared.generated.resources.settings_density_compact
 import com.mowtiie.writa.shared.generated.resources.settings_desktop
 import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color
 import com.mowtiie.writa.shared.generated.resources.settings_dynamic_color_summary
@@ -136,6 +198,12 @@ import com.mowtiie.writa.shared.generated.resources.settings_export_option_markd
 import com.mowtiie.writa.shared.generated.resources.settings_export_option_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_export_summary
 import com.mowtiie.writa.shared.generated.resources.settings_exporting
+import com.mowtiie.writa.shared.generated.resources.settings_font_mono
+import com.mowtiie.writa.shared.generated.resources.settings_font_sans
+import com.mowtiie.writa.shared.generated.resources.settings_font_serif
+import com.mowtiie.writa.shared.generated.resources.settings_headings
+import com.mowtiie.writa.shared.generated.resources.settings_headings_font
+import com.mowtiie.writa.shared.generated.resources.settings_headings_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import
 import com.mowtiie.writa.shared.generated.resources.settings_import_done
 import com.mowtiie.writa.shared.generated.resources.settings_import_failed
@@ -151,10 +219,24 @@ import com.mowtiie.writa.shared.generated.resources.settings_import_summary
 import com.mowtiie.writa.shared.generated.resources.settings_import_title
 import com.mowtiie.writa.shared.generated.resources.settings_import_unsupported
 import com.mowtiie.writa.shared.generated.resources.settings_importing
+import com.mowtiie.writa.shared.generated.resources.settings_interface_size
 import com.mowtiie.writa.shared.generated.resources.settings_keep_in_tray
 import com.mowtiie.writa.shared.generated.resources.settings_keep_in_tray_summary
+import com.mowtiie.writa.shared.generated.resources.settings_line_spacing
+import com.mowtiie.writa.shared.generated.resources.settings_lists
+import com.mowtiie.writa.shared.generated.resources.settings_note_font
 import com.mowtiie.writa.shared.generated.resources.settings_notes
 import com.mowtiie.writa.shared.generated.resources.settings_nothing_to_export
+import com.mowtiie.writa.shared.generated.resources.settings_open_last
+import com.mowtiie.writa.shared.generated.resources.settings_open_mode
+import com.mowtiie.writa.shared.generated.resources.settings_open_write
+import com.mowtiie.writa.shared.generated.resources.settings_preview
+import com.mowtiie.writa.shared.generated.resources.settings_preview_none
+import com.mowtiie.writa.shared.generated.resources.settings_preview_one
+import com.mowtiie.writa.shared.generated.resources.settings_preview_three
+import com.mowtiie.writa.shared.generated.resources.settings_preview_two
+import com.mowtiie.writa.shared.generated.resources.settings_pure_black
+import com.mowtiie.writa.shared.generated.resources.settings_pure_black_summary
 import com.mowtiie.writa.shared.generated.resources.settings_render_markdown
 import com.mowtiie.writa.shared.generated.resources.settings_render_markdown_summary
 import com.mowtiie.writa.shared.generated.resources.settings_screen_privacy
@@ -167,6 +249,13 @@ import com.mowtiie.writa.shared.generated.resources.settings_sign_out_message
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out_summary
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out_title
 import com.mowtiie.writa.shared.generated.resources.settings_signed_in
+import com.mowtiie.writa.shared.generated.resources.settings_size_default
+import com.mowtiie.writa.shared.generated.resources.settings_size_large
+import com.mowtiie.writa.shared.generated.resources.settings_size_medium
+import com.mowtiie.writa.shared.generated.resources.settings_size_small
+import com.mowtiie.writa.shared.generated.resources.settings_spacing_normal
+import com.mowtiie.writa.shared.generated.resources.settings_spacing_relaxed
+import com.mowtiie.writa.shared.generated.resources.settings_start
 import com.mowtiie.writa.shared.generated.resources.settings_start_failed
 import com.mowtiie.writa.shared.generated.resources.settings_start_installed_only
 import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows
@@ -175,8 +264,16 @@ import com.mowtiie.writa.shared.generated.resources.settings_start_with_windows_
 import com.mowtiie.writa.shared.generated.resources.settings_status_about
 import com.mowtiie.writa.shared.generated.resources.settings_status_appearance
 import com.mowtiie.writa.shared.generated.resources.settings_status_backup
+import com.mowtiie.writa.shared.generated.resources.settings_status_counts_off
+import com.mowtiie.writa.shared.generated.resources.settings_status_counts_on
+import com.mowtiie.writa.shared.generated.resources.settings_status_lists
 import com.mowtiie.writa.shared.generated.resources.settings_status_markdown_off
 import com.mowtiie.writa.shared.generated.resources.settings_status_markdown_on
+import com.mowtiie.writa.shared.generated.resources.settings_status_open_last
+import com.mowtiie.writa.shared.generated.resources.settings_status_open_preview
+import com.mowtiie.writa.shared.generated.resources.settings_status_open_write
+import com.mowtiie.writa.shared.generated.resources.settings_status_preview
+import com.mowtiie.writa.shared.generated.resources.settings_status_preview_none
 import com.mowtiie.writa.shared.generated.resources.settings_status_privacy_off
 import com.mowtiie.writa.shared.generated.resources.settings_status_privacy_on
 import com.mowtiie.writa.shared.generated.resources.settings_status_sync_off
@@ -194,6 +291,9 @@ import com.mowtiie.writa.shared.generated.resources.settings_sync_now
 import com.mowtiie.writa.shared.generated.resources.settings_sync_pending
 import com.mowtiie.writa.shared.generated.resources.settings_sync_up_to_date
 import com.mowtiie.writa.shared.generated.resources.settings_syncing
+import com.mowtiie.writa.shared.generated.resources.settings_tag_filter
+import com.mowtiie.writa.shared.generated.resources.settings_tag_filter_summary
+import com.mowtiie.writa.shared.generated.resources.settings_text_size
 import com.mowtiie.writa.shared.generated.resources.settings_theme
 import com.mowtiie.writa.shared.generated.resources.settings_theme_battery
 import com.mowtiie.writa.shared.generated.resources.settings_theme_dark
@@ -201,6 +301,11 @@ import com.mowtiie.writa.shared.generated.resources.settings_theme_light
 import com.mowtiie.writa.shared.generated.resources.settings_theme_system
 import com.mowtiie.writa.shared.generated.resources.settings_title
 import com.mowtiie.writa.shared.generated.resources.settings_unsent_changes
+import com.mowtiie.writa.shared.generated.resources.settings_width_narrow
+import com.mowtiie.writa.shared.generated.resources.settings_width_wide
+import com.mowtiie.writa.shared.generated.resources.settings_word_count
+import com.mowtiie.writa.shared.generated.resources.settings_word_count_summary
+import com.mowtiie.writa.shared.generated.resources.settings_writing_width
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
@@ -216,6 +321,7 @@ class SettingsActions(
     val onKeepInTrayChange: (Boolean) -> Unit = {},
     val onStartAtLoginChange: (Boolean) -> Unit = {},
     val onRenderMarkdownChange: (Boolean) -> Unit = {},
+    val onDisplayChange: (DisplayPrefs) -> Unit = {},
     val onExport: () -> Unit = {},
     val onExportMarkdown: () -> Unit = {},
     val onImport: () -> Unit = {},
@@ -252,6 +358,7 @@ fun SettingsDestination(
                 app.applicationScope,
                 app.startAtLogin,
                 app.ioDispatcher,
+                app.notebookRepository,
             )
         },
 ) {
@@ -293,6 +400,7 @@ fun SettingsDestination(
                 onKeepInTrayChange = viewModel::onKeepInTrayChange,
                 onStartAtLoginChange = viewModel::onStartAtLoginChange,
                 onRenderMarkdownChange = viewModel::onRenderMarkdownChange,
+                onDisplayChange = viewModel::onDisplayChange,
                 onExport = viewModel::onExport,
                 onExportMarkdown = viewModel::onExportMarkdown,
                 onImport = files::chooseImportFile,
@@ -475,7 +583,8 @@ private enum class SettingsSection(
     val icon: DrawableResource,
 ) {
     Appearance(Res.string.settings_appearance, Res.drawable.ic_palette),
-    Notes(Res.string.settings_notes, Res.drawable.ic_notes),
+    Lists(Res.string.settings_lists, Res.drawable.ic_format_list),
+    Notes(Res.string.settings_notes, Res.drawable.ic_edit),
     Security(Res.string.settings_security, Res.drawable.ic_lock),
     Desktop(Res.string.settings_desktop, Res.drawable.ic_power),
     Backup(Res.string.settings_backup, Res.drawable.ic_file_upload),
@@ -527,8 +636,12 @@ private fun SettingsGroups(
                 } else {
                     null
                 },
+                *appearanceRows(state.settings, actions.onDisplayChange).toTypedArray(),
             ),
         )
+    }
+    if (section == null || section == SettingsSection.Lists) {
+        ListsGroup(state.settings.display, actions.onDisplayChange)
     }
     if (section == null || section == SettingsSection.Notes) {
         PreferenceGroup(
@@ -541,6 +654,7 @@ private fun SettingsGroups(
                     onCheckedChange = actions.onRenderMarkdownChange,
                     icon = Res.drawable.ic_format_heading,
                 ),
+                *editorRows(state, actions.onDisplayChange).toTypedArray(),
             ),
         )
     }
@@ -619,6 +733,286 @@ private fun SettingsGroups(
     }
     if (section == null || section == SettingsSection.About) about(snackbarHost)
 }
+
+/** How lists are shown, on this device: what a note's card holds, the counts, and where the app opens. */
+@Composable
+private fun ListsGroup(
+    display: DisplayPrefs,
+    onChange: (DisplayPrefs) -> Unit,
+) {
+    val previews = PreviewLines.entries
+    val densities = CardDensity.entries
+    val starts = StartScreen.entries
+    PreferenceGroup(
+        Res.string.settings_lists,
+        listOf(
+            Preference.Choice(
+                title = stringResource(Res.string.settings_preview),
+                options = previews.map { stringResource(previewLabel(it)) },
+                selected = display.previewLines.ordinal,
+                onSelect = { onChange(display.copy(previewLines = previews[it])) },
+                icon = Res.drawable.ic_notes,
+            ),
+            Preference.Choice(
+                title = stringResource(Res.string.settings_density),
+                options = densities.map { stringResource(densityLabel(it)) },
+                selected = display.density.ordinal,
+                onSelect = { onChange(display.copy(density = densities[it])) },
+                icon = Res.drawable.ic_sort,
+            ),
+            Preference.Toggle(
+                title = stringResource(Res.string.settings_card_date),
+                summary = stringResource(Res.string.settings_card_date_summary),
+                checked = display.cardDate,
+                onCheckedChange = { onChange(display.copy(cardDate = it)) },
+                icon = Res.drawable.ic_info,
+            ),
+            Preference.Toggle(
+                title = stringResource(Res.string.settings_card_meta),
+                summary = stringResource(Res.string.settings_card_meta_summary),
+                checked = display.cardMeta,
+                onCheckedChange = { onChange(display.copy(cardMeta = it)) },
+                icon = Res.drawable.ic_label,
+            ),
+            Preference.Toggle(
+                title = stringResource(Res.string.settings_counts),
+                summary = stringResource(Res.string.settings_counts_summary),
+                checked = display.counts,
+                onCheckedChange = { onChange(display.copy(counts = it)) },
+                icon = Res.drawable.ic_format_list_numbered,
+            ),
+            Preference.Toggle(
+                title = stringResource(Res.string.settings_headings),
+                summary = stringResource(Res.string.settings_headings_summary),
+                checked = display.sectionHeadings,
+                onCheckedChange = { onChange(display.copy(sectionHeadings = it)) },
+                icon = Res.drawable.ic_pin_outline,
+            ),
+            Preference.Toggle(
+                title = stringResource(Res.string.settings_tag_filter),
+                summary = stringResource(Res.string.settings_tag_filter_summary),
+                checked = display.tagFilter,
+                onCheckedChange = { onChange(display.copy(tagFilter = it)) },
+                icon = Res.drawable.ic_search,
+            ),
+            Preference.Choice(
+                title = stringResource(Res.string.settings_start),
+                options = starts.map { stringResource(startLabel(it)) },
+                selected = display.startScreen.ordinal,
+                onSelect = { onChange(display.copy(startScreen = starts[it])) },
+                icon = Res.drawable.ic_menu_open,
+            ),
+        ),
+    )
+}
+
+/** The looks chosen on this device: the accent, headings, sizes, corners and cards. */
+@Composable
+private fun appearanceRows(
+    settings: AppSettings,
+    onChange: (DisplayPrefs) -> Unit,
+): List<Preference> {
+    val display = settings.display
+    return listOfNotNull(
+        // The system's colours leave no accent to choose.
+        if (settings.dynamicColor) {
+            null
+        } else {
+            choice(Res.string.settings_accent, Res.drawable.ic_palette, display.accent, ::accentLabel) {
+                onChange(display.copy(accent = it))
+            }
+        },
+        Preference.Toggle(
+            title = stringResource(Res.string.settings_pure_black),
+            summary = stringResource(Res.string.settings_pure_black_summary),
+            checked = display.pureBlack,
+            onCheckedChange = { onChange(display.copy(pureBlack = it)) },
+            icon = Res.drawable.ic_visibility,
+        ),
+        choice(Res.string.settings_headings_font, Res.drawable.ic_format_heading, display.headingsFont, ::fontLabel) {
+            onChange(display.copy(headingsFont = it))
+        },
+        choice(Res.string.settings_interface_size, Res.drawable.ic_format_bold, display.interfaceSize, ::sizeLabel) {
+            onChange(display.copy(interfaceSize = it))
+        },
+        choice(Res.string.settings_corners, Res.drawable.ic_table, display.corners, ::cornersLabel) {
+            onChange(display.copy(corners = it))
+        },
+        choice(Res.string.settings_card_style, Res.drawable.ic_notes, display.cardStyle, ::cardStyleLabel) {
+            onChange(display.copy(cardStyle = it))
+        },
+    )
+}
+
+/** How notes open and how their text is set. */
+@Composable
+private fun editorRows(
+    state: SettingsUiState,
+    onChange: (DisplayPrefs) -> Unit,
+): List<Preference> {
+    val display = state.settings.display
+    val separator = stringResource(Res.string.notebook_path_separator)
+    val notebooks =
+        state.notebooks
+            .map { it.id to (NotebookTree.pathText(state.notebooks, it.id, separator) ?: it.name) }
+            .sortedBy { it.second.lowercase() }
+    // A notebook since deleted reads as none, as it does for a note.
+    val chosen = notebooks.indexOfFirst { it.first == display.defaultNotebook }
+    return listOfNotNull(
+        choice(Res.string.settings_open_mode, Res.drawable.ic_edit, display.openMode, ::openModeLabel) {
+            onChange(display.copy(openMode = it))
+        },
+        Preference.Choice(
+            title = stringResource(Res.string.settings_default_notebook),
+            options = listOf(stringResource(Res.string.notebook_none)) + notebooks.map { it.second },
+            selected = chosen + 1,
+            onSelect = { onChange(display.copy(defaultNotebook = notebooks.getOrNull(it - 1)?.first)) },
+            icon = Res.drawable.ic_notebook,
+        ),
+        choice(Res.string.settings_note_font, Res.drawable.ic_format_paragraph, display.noteFont, ::noteFontLabel) {
+            onChange(display.copy(noteFont = it))
+        },
+        choice(Res.string.settings_text_size, Res.drawable.ic_format_h1, display.textSize, ::textSizeLabel) {
+            onChange(display.copy(textSize = it))
+        },
+        choice(Res.string.settings_line_spacing, Res.drawable.ic_format_list, display.lineSpacing, ::spacingLabel) {
+            onChange(display.copy(lineSpacing = it))
+        },
+        choice(Res.string.settings_writing_width, Res.drawable.ic_align_center, display.writingColumn, ::widthLabel) {
+            onChange(display.copy(writingColumn = it))
+        },
+        // The counts are under the desktop's editor only.
+        if (LocalShortcuts.current != null) {
+            Preference.Toggle(
+                title = stringResource(Res.string.settings_word_count),
+                summary = stringResource(Res.string.settings_word_count_summary),
+                checked = display.wordCount,
+                onCheckedChange = { onChange(display.copy(wordCount = it)) },
+                icon = Res.drawable.ic_info,
+            )
+        } else {
+            null
+        },
+    )
+}
+
+/** A setting that is one of an enum's values, each named by [label]. */
+@Composable
+private inline fun <reified T : Enum<T>> choice(
+    title: StringResource,
+    icon: DrawableResource,
+    selected: T,
+    label: (T) -> StringResource,
+    crossinline onSelect: (T) -> Unit,
+): Preference.Choice {
+    val values = enumValues<T>()
+    return Preference.Choice(
+        title = stringResource(title),
+        options = values.map { stringResource(label(it)) },
+        selected = selected.ordinal,
+        onSelect = { onSelect(values[it]) },
+        icon = icon,
+    )
+}
+
+private fun accentLabel(accent: Accent): StringResource =
+    when (accent) {
+        Accent.Blue -> Res.string.settings_accent_blue
+        Accent.Green -> Res.string.settings_accent_green
+        Accent.Purple -> Res.string.settings_accent_purple
+        Accent.Red -> Res.string.settings_accent_red
+        Accent.Amber -> Res.string.settings_accent_amber
+    }
+
+private fun fontLabel(font: HeadingsFont): StringResource =
+    when (font) {
+        HeadingsFont.Serif -> Res.string.settings_font_serif
+        HeadingsFont.Sans -> Res.string.settings_font_sans
+    }
+
+private fun noteFontLabel(font: NoteFont): StringResource =
+    when (font) {
+        NoteFont.Sans -> Res.string.settings_font_sans
+        NoteFont.Serif -> Res.string.settings_font_serif
+        NoteFont.Mono -> Res.string.settings_font_mono
+    }
+
+private fun sizeLabel(size: InterfaceSize): StringResource =
+    when (size) {
+        InterfaceSize.Small -> Res.string.settings_size_small
+        InterfaceSize.Default -> Res.string.settings_size_default
+        InterfaceSize.Large -> Res.string.settings_size_large
+    }
+
+private fun textSizeLabel(size: TextSize): StringResource =
+    when (size) {
+        TextSize.Small -> Res.string.settings_size_small
+        TextSize.Medium -> Res.string.settings_size_medium
+        TextSize.Large -> Res.string.settings_size_large
+    }
+
+private fun cornersLabel(corners: Corners): StringResource =
+    when (corners) {
+        Corners.Rounded -> Res.string.settings_corners_rounded
+        Corners.Slight -> Res.string.settings_corners_slight
+        Corners.Square -> Res.string.settings_corners_square
+    }
+
+private fun cardStyleLabel(style: CardStyle): StringResource =
+    when (style) {
+        CardStyle.Filled -> Res.string.settings_card_filled
+        CardStyle.Outlined -> Res.string.settings_card_outlined
+        CardStyle.Flat -> Res.string.settings_card_flat
+    }
+
+private fun openModeLabel(mode: EditorOpenMode): StringResource =
+    when (mode) {
+        EditorOpenMode.Preview -> Res.string.editor_mode_preview
+        EditorOpenMode.Write -> Res.string.settings_open_write
+        EditorOpenMode.LastUsed -> Res.string.settings_open_last
+    }
+
+private fun openModeStatus(mode: EditorOpenMode): StringResource =
+    when (mode) {
+        EditorOpenMode.Preview -> Res.string.settings_status_open_preview
+        EditorOpenMode.Write -> Res.string.settings_status_open_write
+        EditorOpenMode.LastUsed -> Res.string.settings_status_open_last
+    }
+
+private fun spacingLabel(spacing: LineSpacing): StringResource =
+    when (spacing) {
+        LineSpacing.Compact -> Res.string.settings_density_compact
+        LineSpacing.Normal -> Res.string.settings_spacing_normal
+        LineSpacing.Relaxed -> Res.string.settings_spacing_relaxed
+    }
+
+private fun widthLabel(column: WritingColumn): StringResource =
+    when (column) {
+        WritingColumn.Narrow -> Res.string.settings_width_narrow
+        WritingColumn.Medium -> Res.string.settings_size_medium
+        WritingColumn.Wide -> Res.string.settings_width_wide
+    }
+
+private fun previewLabel(lines: PreviewLines): StringResource =
+    when (lines) {
+        PreviewLines.None -> Res.string.settings_preview_none
+        PreviewLines.One -> Res.string.settings_preview_one
+        PreviewLines.Two -> Res.string.settings_preview_two
+        PreviewLines.Three -> Res.string.settings_preview_three
+    }
+
+private fun densityLabel(density: CardDensity): StringResource =
+    when (density) {
+        CardDensity.Comfortable -> Res.string.settings_density_comfortable
+        CardDensity.Compact -> Res.string.settings_density_compact
+    }
+
+private fun startLabel(start: StartScreen): StringResource =
+    when (start) {
+        StartScreen.Notes -> Res.string.drawer_notes
+        StartScreen.Notebooks -> Res.string.drawer_notebooks
+        StartScreen.Tags -> Res.string.drawer_tags
+    }
 
 /**
  * The desktop's settings: the categories in the list pane, each with its state as a second line, and the page of the
@@ -734,9 +1128,33 @@ private fun sectionStatus(
             )
         }
 
+        SettingsSection.Lists -> {
+            val display = state.settings.display
+            val lines = display.previewLines.lines
+            val preview =
+                if (lines == 0) {
+                    stringResource(Res.string.settings_status_preview_none)
+                } else {
+                    stringResource(Res.string.settings_status_preview, lines)
+                }
+            val counts =
+                if (display.counts) {
+                    Res.string.settings_status_counts_on
+                } else {
+                    Res.string.settings_status_counts_off
+                }
+            stringResource(Res.string.settings_status_lists, preview, stringResource(counts))
+        }
+
         SettingsSection.Notes -> {
             val on = state.settings.renderMarkdown
-            stringResource(if (on) Res.string.settings_status_markdown_on else Res.string.settings_status_markdown_off)
+            stringResource(
+                Res.string.settings_status_lists,
+                stringResource(
+                    if (on) Res.string.settings_status_markdown_on else Res.string.settings_status_markdown_off,
+                ),
+                stringResource(openModeStatus(state.settings.display.openMode)),
+            )
         }
 
         SettingsSection.Security -> {
@@ -784,26 +1202,38 @@ private fun SettingsPage(
         snackbarHost = { SnackbarHost(snackbarHost) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-            ) {
-                if (twoPane) {
-                    // In line with the text of the rows below.
-                    Spacer(Modifier.width(28.dp))
-                } else {
-                    val up = stringResource(Res.string.navigate_up)
-                    TooltipIconButton(label = up, onClick = onBack) {
-                        Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
+            // Over the column below, so the two stay in line in a wide window.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .widthIn(
+                                max = PageWidth,
+                            ).fillMaxWidth()
+                            .heightIn(min = 64.dp)
+                            .padding(horizontal = 4.dp),
+                ) {
+                    if (twoPane) {
+                        // In line with the text of the rows below.
+                        Spacer(Modifier.width(28.dp))
+                    } else {
+                        val up = stringResource(Res.string.navigate_up)
+                        TooltipIconButton(label = up, onClick = onBack) {
+                            Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = up)
+                        }
+                        Spacer(Modifier.width(8.dp))
                     }
-                    Spacer(Modifier.width(8.dp))
+                    TopBarTitle(stringResource(section.title))
                 }
-                TopBarTitle(stringResource(section.title))
             }
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-            Column(Modifier.widthIn(max = PageWidth)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()),
+        ) {
+            Column(Modifier.widthIn(max = PageWidth).fillMaxWidth()) {
                 CompositionLocalProvider(LocalShowGroupTitles provides false) {
                     Spacer(Modifier.height(8.dp))
                     SettingsGroups(

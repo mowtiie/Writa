@@ -4,6 +4,20 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.mowtiie.writa.core.ui.Accent
+import com.mowtiie.writa.core.ui.CardDensity
+import com.mowtiie.writa.core.ui.CardStyle
+import com.mowtiie.writa.core.ui.Corners
+import com.mowtiie.writa.core.ui.DisplayPrefs
+import com.mowtiie.writa.core.ui.EditorOpenMode
+import com.mowtiie.writa.core.ui.HeadingsFont
+import com.mowtiie.writa.core.ui.InterfaceSize
+import com.mowtiie.writa.core.ui.LineSpacing
+import com.mowtiie.writa.core.ui.NoteFont
+import com.mowtiie.writa.core.ui.PreviewLines
+import com.mowtiie.writa.core.ui.StartScreen
+import com.mowtiie.writa.core.ui.TextSize
+import com.mowtiie.writa.core.ui.WritingColumn
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notes.Sort
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +76,44 @@ class SettingsStoreTest {
                     keepInTray = true,
                 )
             assertEquals(expected, store.settings.first())
+        }
+
+    @Test
+    fun howListsAreShownIsStoredAndReadBack() =
+        runTest {
+            val store = SettingsStore(dataStore())
+            val chosen =
+                DisplayPrefs(
+                    counts = false,
+                    previewLines = PreviewLines.None,
+                    cardDate = false,
+                    cardMeta = false,
+                    sectionHeadings = false,
+                    density = CardDensity.Compact,
+                    tagFilter = false,
+                    startScreen = StartScreen.Tags,
+                    openMode = EditorOpenMode.LastUsed,
+                    lastModeWrite = true,
+                    wordCount = false,
+                    textSize = TextSize.Large,
+                    noteFont = NoteFont.Mono,
+                    lineSpacing = LineSpacing.Relaxed,
+                    writingColumn = WritingColumn.Wide,
+                    defaultNotebook = "a-notebook",
+                    headingsFont = HeadingsFont.Sans,
+                    accent = Accent.Green,
+                    pureBlack = true,
+                    corners = Corners.Square,
+                    cardStyle = CardStyle.Outlined,
+                    interfaceSize = InterfaceSize.Large,
+                )
+
+            store.setDisplay(chosen)
+            assertEquals(chosen, store.settings.first().display)
+
+            // Back to the defaults, which are not kept.
+            store.setDisplay(DisplayPrefs())
+            assertEquals(AppSettings(), store.settings.first())
         }
 
     @Test

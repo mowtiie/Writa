@@ -1,5 +1,6 @@
 package com.mowtiie.writa.core.datastore
 
+import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.notebooks.NotebookSort
 import com.mowtiie.writa.feature.notes.Sort
@@ -51,4 +52,6 @@ data class AppSettings(
     val recentNotebooks: List<String> = emptyList(),
     /** The ids of the notebooks pinned to the top of the navigation on this device, in the order they were pinned. */
     val pinnedNotebooks: List<String> = emptyList(),
+    /** How lists are shown: counts, cards and the rest. */
+    val display: DisplayPrefs = DisplayPrefs(),
 )

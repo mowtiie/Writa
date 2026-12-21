@@ -123,6 +123,9 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.DisplayPrefs
+import com.mowtiie.writa.core.ui.EditorOpenMode
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
@@ -154,6 +157,7 @@ import com.mowtiie.writa.core.ui.plainTextClipEntry
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.tabMovesFocus
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
+import com.mowtiie.writa.core.ui.theme.NoteTextTheme
 import com.mowtiie.writa.core.ui.theme.NotebookMark
 import com.mowtiie.writa.feature.notebooks.NewNotebook
 import com.mowtiie.writa.feature.notebooks.NotebookPickerSheet
@@ -306,17 +310,33 @@ internal val LocalOpenNotebook = staticCompositionLocalOf<() -> Unit> { {} }
 /** How the editor opens another note a link leads to; provided by whatever hosts the editor. */
 val LocalNoteOpener = staticCompositionLocalOf<(Long, String?) -> Unit> { { _, _ -> } }
 
+/** The view a note with text opens in: the chosen one, or the one last used. */
+private fun DisplayPrefs.preferredMode(): EditorMode =
+    when (openMode) {
+        EditorOpenMode.Preview -> EditorMode.Preview
+        EditorOpenMode.Write -> EditorMode.Write
+        EditorOpenMode.LastUsed -> if (lastModeWrite) EditorMode.Write else EditorMode.Preview
+    }
+
 @Composable
 fun EditorDestination(
     onClose: () -> Unit,
     viewModel: EditorViewModel =
         LocalDesktopEditor.current.let { desktop ->
+            val prefs = LocalDisplayPrefs.current
             appViewModel { app ->
                 EditorViewModel(
                     createSavedStateHandle(),
                     app.noteRepository,
                     keepOpenOnSave = desktop,
                     notebookRepository = app.notebookRepository,
+                    preferredMode = prefs.preferredMode(),
+                    onModeChosen = { mode ->
+                        app.applicationScope.launch {
+                            app.settingsStore.setLastModeWrite(mode != EditorMode.Preview)
+                        }
+                    },
+                    defaultNotebook = prefs.defaultNotebook,
                 )
             }
         },
@@ -585,10 +605,12 @@ private fun EditorScaffold(
 
                 EditorLoad.Ready -> {
                     if (content != null) {
-                        if (desktop) {
-                            DesktopEditorPages(state, actions, content, onOpenTags)
-                        } else {
-                            EditorPages(state, actions, content, onOpenTags)
+                        NoteTextTheme {
+                            if (desktop) {
+                                DesktopEditorPages(state, actions, content, onOpenTags)
+                            } else {
+                                EditorPages(state, actions, content, onOpenTags)
+                            }
                         }
                     }
                 }
@@ -725,7 +747,7 @@ private fun EditorPages(
     }
     if (state.mode == EditorMode.Preview) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            NotePreview(state, content, Modifier.widthIn(max = WritingWidth), onJumped = actions.onJumped)
+            NotePreview(state, content, Modifier.widthIn(max = writingWidth()), onJumped = actions.onJumped)
         }
     } else {
         WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
@@ -800,12 +822,12 @@ internal fun WritePage(
     }
 
     if (desktop) {
-        // A column of at most WritingWidth, centred, so long lines stay readable on a wide window.
+        // A column of at most [writingWidth], centred, so long lines stay readable on a wide window.
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .widthIn(max = WritingWidth)
+                    .widthIn(max = writingWidth())
                     .fillMaxWidth()
                     .padding(horizontal = 32.dp, vertical = 24.dp),
             ) {
@@ -850,7 +872,7 @@ internal fun WritePage(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         ) {
-            Column(Modifier.widthIn(max = WritingWidth).fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.widthIn(max = writingWidth()).fillMaxWidth().padding(16.dp)) {
                 val titleError = if (state.titleMissing) stringResource(Res.string.editor_error_empty_title) else null
                 NotebookChip(state, Modifier.align(Alignment.Start))
                 TitleField(state.draft.title, actions.onTitleChange, titleError, Modifier.focusRequester(titleFocus))
@@ -1198,7 +1220,7 @@ private fun LinkSuggestions(
         properties = PopupProperties(focusable = false),
     ) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 3.dp,
             modifier = Modifier.widthIn(min = 200.dp, max = 320.dp),
@@ -1272,7 +1294,7 @@ internal fun NotebookChip(
     val choose = stringResource(Res.string.notebook_choose)
     Surface(
         onClick = open,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1717,7 +1739,7 @@ private fun LazyListScope.backlinks(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable { onOpen(link.id) }
                             .padding(horizontal = 4.dp, vertical = 10.dp),
                 ) {

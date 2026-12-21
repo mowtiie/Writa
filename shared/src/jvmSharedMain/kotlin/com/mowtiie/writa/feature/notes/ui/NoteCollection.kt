@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ReadableColumn
@@ -281,7 +282,8 @@ internal fun NoteCollection(
                         )
                     }
                     // The tag filter, under the search.
-                    if (!selecting && tagFilter != null) {
+                    val filterRow = LocalDisplayPrefs.current.tagFilter || tagFilter?.isActive == true
+                    if (!selecting && tagFilter != null && filterRow) {
                         TagFilterRow(tagFilter, tagFilterActions, Modifier.padding(bottom = 8.dp))
                     }
                 }

@@ -45,6 +45,12 @@ class EditorViewModel(
     /** For the title a note without one gets: the date and time it is saved, in the device's time zone. */
     private val clock: Clock = Clock.systemDefaultZone(),
     private val notebookRepository: NotebookRepository? = null,
+    /** The view a note with text opens in, as chosen in Settings. */
+    private val preferredMode: EditorMode = EditorMode.Preview,
+    /** Told the view each time the user picks one. */
+    private val onModeChosen: (EditorMode) -> Unit = {},
+    /** Where a new note goes when it was not started in a notebook. */
+    private val defaultNotebook: String? = null,
 ) : ViewModel() {
     private var noteId = savedState.get<Long>(EditorRoute.NOTE_ID_KEY) ?: EditorRoute.NEW_NOTE
     private val hasDraft = savedState.get<Boolean>(KEY_EDITED) == true
@@ -64,7 +70,9 @@ class EditorViewModel(
                         },
                     ),
                 ),
-            notebookId = savedState.get<String>(EditorRoute.NOTEBOOK_KEY).takeIf { noteId == EditorRoute.NEW_NOTE },
+            notebookId =
+                (savedState.get<String>(EditorRoute.NOTEBOOK_KEY) ?: defaultNotebook)
+                    .takeIf { noteId == EditorRoute.NEW_NOTE },
         )
 
     private val _state =
@@ -164,7 +172,7 @@ class EditorViewModel(
 
                         draft.content.isBlank() -> EditorMode.Write
 
-                        else -> EditorMode.Preview
+                        else -> preferredMode
                     },
                 jumpTo = heading,
             )
@@ -185,6 +193,7 @@ class EditorViewModel(
     fun onModeChange(mode: EditorMode) {
         _state.update { it.copy(mode = mode) }
         savedState[KEY_MODE] = mode.name
+        onModeChosen(mode)
     }
 
     fun onPinToggle() = edit { it.copy(draft = it.draft.copy(pinned = !it.draft.pinned)) }

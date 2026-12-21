@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ReadableColumn
@@ -221,6 +222,7 @@ private fun NotebookMatchRow(
     count: Int,
     onOpen: () -> Unit,
 ) {
+    val counts = LocalDisplayPrefs.current.counts
     val notes = pluralStringResource(Res.plurals.notebook_notes, count, count)
     val above = match.path.dropLast(1)
     ListItem(
@@ -231,13 +233,20 @@ private fun NotebookMatchRow(
         leadingContent = {
             Icon(painterResource(Res.drawable.ic_notebook), contentDescription = null, tint = notebookColor())
         },
-        trailingContent = { Text(count.toString(), style = MaterialTheme.typography.labelLarge) },
+        trailingContent =
+            if (counts) {
+                { Text(count.toString(), style = MaterialTheme.typography.labelLarge) }
+            } else {
+                null
+            },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier =
             Modifier
                 .clip(MaterialTheme.shapes.large)
                 .clickable(role = Role.Button, onClick = onOpen)
-                .semantics { contentDescription = "${match.pathText()}, $notes" },
+                .semantics {
+                    contentDescription = listOfNotNull(match.pathText(), notes.takeIf { counts }).joinToString(", ")
+                },
     ) {
         Text(match.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

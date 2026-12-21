@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.mowtiie.writa.core.di.LocalAppContainer
 import com.mowtiie.writa.core.ui.AndroidShortcutKeys
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.applyScreenPrivacy
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.rememberBatterySaver
@@ -63,9 +64,17 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 onDispose {}
             }
-            WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
+            WritaTheme(
+                contrast = current.contrast,
+                darkTheme = darkTheme,
+                dynamicColor = current.dynamicColor,
+                display = current.display,
+            ) {
                 CompositionLocalProvider(LocalAppContainer provides container) {
-                    CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
+                    CompositionLocalProvider(
+                        LocalRenderMarkdown provides current.renderMarkdown,
+                        LocalDisplayPrefs provides current.display,
+                    ) {
                         WritaNavHost(authState)
                     }
                     CrashReportHost()

@@ -397,6 +397,37 @@ class EditorViewModelTest {
             )
         }
 
+    // ---------------------------- as chosen in Settings ----------------------------
+
+    @Test
+    fun aNewNoteStartsInTheChosenNotebookAndThatAloneIsNoChange() =
+        runTest {
+            val viewModel = EditorViewModel(route(EditorRoute.NEW_NOTE), repository, defaultNotebook = "work")
+            advanceUntilIdle()
+
+            assertEquals("work", viewModel.state.value.draft.notebookId)
+            assertFalse(viewModel.state.value.hasUnsavedChanges)
+        }
+
+    @Test
+    fun aNoteWithTextOpensInTheChosenViewAndTheViewPickedIsReported() =
+        runTest {
+            val id = repository.create("Title", "Some text", emptyList(), pinned = false).id
+            val picked = mutableListOf<EditorMode>()
+            val viewModel =
+                EditorViewModel(
+                    route(id),
+                    repository,
+                    preferredMode = EditorMode.Write,
+                    onModeChosen = { picked += it },
+                )
+            advanceUntilIdle()
+
+            assertEquals(EditorMode.Write, viewModel.state.value.mode)
+            viewModel.onModeChange(EditorMode.Preview)
+            assertEquals(listOf(EditorMode.Preview), picked)
+        }
+
     // ---------------------------- the desktop: Save keeps the note open ----------------------------
 
     private fun newNoteKeptOpen() = EditorViewModel(route(EditorRoute.NEW_NOTE), repository, keepOpenOnSave = true)

@@ -61,6 +61,7 @@ import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ReadableColumn
@@ -306,8 +307,11 @@ private fun TagRow(
 ) {
     val rename = stringResource(Res.string.tag_rename)
     val delete = stringResource(Res.string.tag_delete)
-    val where = whereText(tag)
-    val count = pluralStringResource(Res.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
+    val counts = LocalDisplayPrefs.current.counts
+    // Where else its notes are is a count too ("1 archived"), so it goes with the counts.
+    val where = whereText(tag)?.takeIf { counts }
+    val withCount = pluralStringResource(Res.plurals.drawer_item_with_count, tag.total, tag.name, tag.total)
+    val count = if (counts) withCount else tag.name
     val description = if (where == null) count else "$count, $where"
     val menu =
         listOf(
@@ -329,7 +333,12 @@ private fun TagRow(
                 colors = noteListItemColors(),
                 leadingContent = { Icon(painterResource(Res.drawable.ic_label), contentDescription = null) },
                 supportingContent = where?.let { { Text(it) } },
-                trailingContent = { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) },
+                trailingContent =
+                    if (counts) {
+                        { Text(tag.total.toString(), style = MaterialTheme.typography.labelLarge) }
+                    } else {
+                        null
+                    },
                 modifier =
                     Modifier
                         .fillMaxWidth()

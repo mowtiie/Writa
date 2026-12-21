@@ -28,12 +28,14 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.allPluralStringResources
 import com.mowtiie.writa.shared.generated.resources.allStringResources
+import com.mowtiie.writa.shared.generated.resources.ic_pin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
 import java.io.File
 import javax.imageio.ImageIO
 
@@ -45,6 +47,9 @@ import javax.imageio.ImageIO
 internal fun TestWindowContent(container: DesktopContainer) {
     val owner = remember { TestOwner() }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    // A list card's pin, loaded before a card needs it: first drawn inside one, offscreen, the UI thread can park on
+    // the load for good, as it can for a string ([warmUpStrings]).
+    painterResource(Res.drawable.ic_pin)
     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
         WritaWindowContent(container)
     }

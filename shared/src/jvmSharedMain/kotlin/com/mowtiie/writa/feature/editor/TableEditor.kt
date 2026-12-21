@@ -291,7 +291,7 @@ private fun Cell(
                 },
         )
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         color = if (header) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.width(CellWidth),

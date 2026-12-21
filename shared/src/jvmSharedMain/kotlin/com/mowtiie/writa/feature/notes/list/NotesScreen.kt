@@ -126,6 +126,7 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -490,7 +491,9 @@ fun NotesScreen(
                                 it.ancestors.isNotEmpty()
                         }?.let { NotebookChipRow(it, navigation.onOpenNotebook) }
                     // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
-                    if (!state.isSelecting && state.tag == null) {
+                    // Hidden in Settings, it still shows while it is filtering, so a filter can be taken off.
+                    val filterRow = LocalDisplayPrefs.current.tagFilter || state.tagFilter.isActive
+                    if (!state.isSelecting && state.tag == null && filterRow) {
                         TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
                     }
                     state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
@@ -686,7 +689,7 @@ private fun NotebookChipRow(
                 AssistChip(
                     onClick = { onOpen(crumb.id) },
                     label = { Text(crumb.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = MaterialTheme.shapes.small,
                 )
                 Icon(
                     painterResource(Res.drawable.ic_chevron_right),
@@ -698,7 +701,7 @@ private fun NotebookChipRow(
         }
         // Where the list is: not a button, so it is a chip that only shows.
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ) {
@@ -931,7 +934,7 @@ private fun ListSearchField(
 private fun SelectionHint() {
     Box(Modifier.fillMaxSize().padding(bottom = 16.dp), contentAlignment = Alignment.BottomCenter) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.inverseSurface,
             contentColor = MaterialTheme.colorScheme.inverseOnSurface,
         ) {
@@ -1263,8 +1266,10 @@ private fun NoteList(
                 }
             }
         }
-    val pinned = remember(state.items) { state.items.filter { it.note.pinned } }
-    val unpinned = remember(state.items) { state.items.filterNot { it.note.pinned } }
+    // Without the headings it is one group; pinned notes still come first, each with its pin.
+    val headings = LocalDisplayPrefs.current.sectionHeadings
+    val pinned = remember(state.items, headings) { state.items.filter { headings && it.note.pinned } }
+    val unpinned = remember(state.items, headings) { state.items.filterNot { headings && it.note.pinned } }
 
     LazyColumn(
         state = listState,
@@ -1562,8 +1567,8 @@ private fun SwipeableNote(
                 onLongClickLabel = stringResource(Res.string.notes_select),
                 selected = selected,
                 notebook = notebook,
-                // The Pinned heading already says it.
-                showPinned = false,
+                // The Pinned heading already says it, where there is one.
+                showPinned = !LocalDisplayPrefs.current.sectionHeadings,
                 modifier =
                     Modifier
                         // The desktop drags the note (or the selection) onto a notebook in the rail.

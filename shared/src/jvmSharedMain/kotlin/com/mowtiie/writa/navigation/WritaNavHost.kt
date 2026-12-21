@@ -29,9 +29,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
 import com.mowtiie.writa.core.di.appViewModel
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalListPaneWidth
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.StartScreen
 import com.mowtiie.writa.feature.archive.ArchiveDestination
 import com.mowtiie.writa.feature.auth.LoginDestination
 import com.mowtiie.writa.feature.auth.LoginDialogContent
@@ -353,6 +355,20 @@ fun WritaNavHost(
                         onSetupRequestHandled = { entry.savedStateHandle[OPEN_SETUP] = false },
                     ),
                 )
+            }
+        }
+
+        // The place chosen in Settings, gone to once as the app opens; Back from it leads to the notes.
+        val start = LocalDisplayPrefs.current.startScreen
+        var openedStart by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (!openedStart) {
+                openedStart = true
+                when (start) {
+                    StartScreen.Notes -> Unit
+                    StartScreen.Notebooks -> navController.open(Place.Notebooks)
+                    StartScreen.Tags -> navController.open(Place.Tags)
+                }
             }
         }
     }

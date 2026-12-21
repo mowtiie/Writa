@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mowtiie.writa.MainViewModel
 import com.mowtiie.writa.core.di.LocalAppContainer
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
@@ -207,7 +208,12 @@ internal fun WritaWindowContent(
 
     // Windows has no battery saver theme switch for apps to follow; "Battery saver" reads as light.
     val darkTheme = current.theme.isDark(isSystemInDarkTheme(), batterySaver = false)
-    WritaTheme(contrast = current.contrast, darkTheme = darkTheme, dynamicColor = current.dynamicColor) {
+    WritaTheme(
+        contrast = current.contrast,
+        darkTheme = darkTheme,
+        dynamicColor = current.dynamicColor,
+        display = current.display,
+    ) {
         // The title bar in the rail's colour, so the window's top runs into it; it follows the theme as it changes.
         if (window != null) {
             val colors = MaterialTheme.colorScheme
@@ -219,7 +225,10 @@ internal fun WritaWindowContent(
             LocalAppContainer provides container,
             LocalShortcuts provides shortcuts,
         ) {
-            CompositionLocalProvider(LocalRenderMarkdown provides current.renderMarkdown) {
+            CompositionLocalProvider(
+                LocalRenderMarkdown provides current.renderMarkdown,
+                LocalDisplayPrefs provides current.display,
+            ) {
                 // Most keys are seen before the focused field gets them, so Ctrl+S and Esc work while typing. Ctrl+A and
                 // Delete go to a focused text field first, and come here only if it didn't use them.
                 Box(

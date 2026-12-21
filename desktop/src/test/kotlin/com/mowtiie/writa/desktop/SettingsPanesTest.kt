@@ -32,7 +32,7 @@ class SettingsPanesTest {
             openSettings()
 
             onNodeWithText("System default · Low contrast").assertIsDisplayed()
-            onNodeWithText("Shown formatted").assertIsDisplayed()
+            onNodeWithText("Shown formatted · opens in Preview").assertIsDisplayed()
             onNodeWithText("Screenshots allowed").assertIsDisplayed()
             onNodeWithText("Closes with the window").assertIsDisplayed()
             onNodeWithText("Not connected").assertIsDisplayed()
@@ -72,7 +72,7 @@ class SettingsPanesTest {
 
             onNodeWithContentDescription("Navigate up").performClick()
             waitUntil("the list again", UI_TIMEOUT_MS) { onAllNodesWithText("Theme").fetchSemanticsNodes().isEmpty() }
-            onNodeWithText("Shown formatted").assertIsDisplayed()
+            onNodeWithText("Shown formatted · opens in Preview").assertIsDisplayed()
         }
 
     private fun ComposeUiTest.openSettings() {

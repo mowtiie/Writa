@@ -7,8 +7,11 @@ import com.mowtiie.writa.core.datastore.ConnectionStore
 import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.datastore.Theme
 import com.mowtiie.writa.core.security.SessionStore
+import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.theme.Contrast
 import com.mowtiie.writa.feature.auth.AuthRepository
+import com.mowtiie.writa.feature.notebooks.Notebook
+import com.mowtiie.writa.feature.notebooks.NotebookRepository
 import com.mowtiie.writa.feature.notes.NoteRepository
 import com.mowtiie.writa.feature.notes.RefreshFailure
 import com.mowtiie.writa.feature.notes.RefreshState
@@ -37,6 +40,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -100,6 +104,7 @@ sealed interface SettingsEvent {
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
+    val notebooks: List<Notebook> = emptyList(),
     /** Notes with changes the server does not have yet. */
     val pendingChanges: Int = 0,
     val busy: Busy? = null,
@@ -147,6 +152,8 @@ class SettingsViewModel(
     private val applicationScope: CoroutineScope,
     private val startAtLogin: StartAtLogin? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** For the notebooks a new note can be set to go in. */
+    notebookRepository: NotebookRepository? = null,
 ) : ViewModel() {
     private val local = MutableStateFlow(Local())
     private var chosenBackup: List<BackupNote> = emptyList()
@@ -184,6 +191,8 @@ class SettingsViewModel(
                 startAtLoginAvailable = startAtLogin?.available == true,
                 startAtLogin = local.startAtLogin,
             )
+        }.combine(notebookRepository?.observeNotebooks() ?: flowOf(emptyList())) { state, notebooks ->
+            state.copy(notebooks = notebooks.filter { it.deletedAt == null })
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
     fun onThemeChange(theme: Theme) = write { settingsStore.setTheme(theme) }
@@ -197,6 +206,8 @@ class SettingsViewModel(
     fun onKeepInTrayChange(enabled: Boolean) = write { settingsStore.setKeepInTray(enabled) }
 
     fun onRenderMarkdownChange(enabled: Boolean) = write { settingsStore.setRenderMarkdown(enabled) }
+
+    fun onDisplayChange(display: DisplayPrefs) = write { settingsStore.setDisplay(display) }
 
     // What the system says, read once the settings open: it can change outside Writa.
     init {

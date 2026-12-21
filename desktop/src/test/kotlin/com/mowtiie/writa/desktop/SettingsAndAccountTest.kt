@@ -80,7 +80,7 @@ class SettingsAndAccountTest {
     fun turningMarkdownOffShowsNotesAsPlainText() =
         app {
             openSettings()
-            choose("Notes")
+            choose("Editor")
             onNodeWithText("Render Markdown").performScrollTo().performClick()
             waitForIdle()
 

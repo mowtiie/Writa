@@ -89,7 +89,7 @@ fun SyncCard(
         }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         // A card of its own in the expanded rail; in the icon-only one, part of the rail like its items.
         color =
             if (expanded) {

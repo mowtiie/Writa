@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TextMenuItem
@@ -140,8 +141,9 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 
-/** The writing column's widest: long lines stay readable on a wide window (frame 00). */
-internal val WritingWidth = 720.dp
+/** The writing column's widest: long lines stay readable on a wide window (frame 00). Chosen in Settings. */
+@Composable
+internal fun writingWidth(): Dp = LocalDisplayPrefs.current.writingColumn.dp.dp
 
 /**
  * The line under the desktop's editor, in the editor's colour with a line above it: the note's tags at the start (chips,
@@ -230,7 +232,10 @@ internal fun EditorStatusLine(
                 }
                 Spacer(Modifier.width(16.dp))
                 val counts = "$words · $characters"
-                if (edited != null) {
+                if (!LocalDisplayPrefs.current.wordCount) {
+                    // Without the counts there is nothing to point at, so when it was edited is written out.
+                    edited?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                } else if (edited != null) {
                     // When it was edited is for whoever asks: pointed at, and to a screen reader as the state.
                     TooltipBox(
                         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -479,7 +484,7 @@ internal fun DesktopEditorPages(
 
                 EditorMode.Preview -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        NotePreview(state, content, Modifier.widthIn(max = WritingWidth))
+                        NotePreview(state, content, Modifier.widthIn(max = writingWidth()))
                     }
                 }
 

@@ -75,6 +75,7 @@ import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
@@ -509,12 +510,14 @@ private fun NotebookRow(
                 modifier = Modifier.padding(start = 8.dp).size(16.dp),
             )
         }
-        Text(
-            text = node.subtreeCount.toString(),
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        if (LocalDisplayPrefs.current.counts) {
+            Text(
+                text = node.subtreeCount.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
         Chevron(node, onToggle)
     }
 }
@@ -563,8 +566,10 @@ private fun Chevron(
 private fun notebookDescription(node: NotebookNode): String {
     val state = stringResource(if (node.isOpen) Res.string.notebook_state_open else Res.string.notebook_state_closed)
     val base = stringResource(Res.string.notebook_row_description, node.depth + 1)
-    val notes = pluralStringResource(Res.plurals.notebook_notes, node.subtreeCount, node.subtreeCount)
-    return if (node.hasChildren) "$base, $state, $notes" else "$base, $notes"
+    val count = pluralStringResource(Res.plurals.notebook_notes, node.subtreeCount, node.subtreeCount)
+    // Not said when the counts are not shown.
+    val notes = count.takeIf { LocalDisplayPrefs.current.counts }
+    return listOfNotNull(base, state.takeIf { node.hasChildren }, notes).joinToString(", ")
 }
 
 // ---------------------------- the dialog ----------------------------

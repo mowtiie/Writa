@@ -98,13 +98,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.CardDensity
+import com.mowtiie.writa.core.ui.CardStyle
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalPaneColor
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.MarkdownPlain
+import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.feature.notes.RefreshFailure
@@ -171,13 +175,18 @@ fun NoteListItem(
     notebook: String? = null,
 ) {
     val renderMarkdown = LocalRenderMarkdown.current
+    val display = LocalDisplayPrefs.current
+    val compact = display.density == CardDensity.Compact
+    val cardPadding =
+        if (compact) PaddingValues(horizontal = 16.dp, vertical = 4.dp) else ListItemDefaults.ContentPadding
+    val footer = footerOf(note, dates, showDate = display.cardDate)
     val snippet =
         remember(note.content, renderMarkdown) {
             val content = note.content.orEmpty()
             if (renderMarkdown) MarkdownPlain.snippet(content) else content
         }
     val overline: (@Composable () -> Unit)? =
-        if (note.tags.isNotEmpty() || notebook != null) {
+        if (display.cardMeta && (note.tags.isNotEmpty() || notebook != null)) {
             {
                 // The notebook, quieter, then the tags in the accent colour.
                 val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -202,21 +211,23 @@ fun NoteListItem(
         }
     val supporting: @Composable () -> Unit = {
         Column {
-            if (snippet.isNotEmpty()) {
+            if (snippet.isNotEmpty() && display.previewLines.lines > 0) {
                 Text(
                     text = snippet,
                     fontFamily = LocalSerifFont.current,
-                    maxLines = SNIPPET_LINES,
+                    maxLines = display.previewLines.lines,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             // Regular weight and a step quieter than the text, so the title and the text lead.
-            Text(
-                text = footerOf(note, dates),
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            if (footer.isNotEmpty()) {
+                Text(
+                    text = footer,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = if (compact) 0.dp else 4.dp),
+                )
+            }
         }
     }
     val trailing: (@Composable () -> Unit)? =
@@ -247,9 +258,10 @@ fun NoteListItem(
             onLongClick = onLongClick,
             onLongClickLabel = onLongClickLabel,
             shapes = shapes,
-            colors = if (open) openNoteListItemColors() else noteListItemColors(),
+            contentPadding = cardPadding,
+            colors = if (open) openNoteListItemColors() else cardColors(display.cardStyle),
             modifier =
-                modifier.fillMaxWidth().then(
+                modifier.fillMaxWidth().cardEdge(display.cardStyle, shapes).then(
                     if (open) {
                         Modifier.openMark(MaterialTheme.colorScheme.primary).semantics { this.selected = true }
                     } else {
@@ -268,8 +280,9 @@ fun NoteListItem(
             onLongClick = onLongClick,
             onLongClickLabel = onLongClickLabel,
             shapes = shapes,
-            colors = noteListItemColors(),
-            modifier = modifier.fillMaxWidth(),
+            contentPadding = cardPadding,
+            colors = cardColors(display.cardStyle),
+            modifier = modifier.fillMaxWidth().cardEdge(display.cardStyle, shapes),
             leadingContent = { SelectionMark(selected) },
             overlineContent = overline,
             supportingContent = supporting,
@@ -315,6 +328,44 @@ internal fun noteListItemColors() =
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
     )
 
+/** A note card's colours: filled, or for the outlined and flat styles the page's own colour behind it. */
+@Composable
+private fun cardColors(style: CardStyle) =
+    if (style == CardStyle.Filled) {
+        noteListItemColors()
+    } else {
+        ListItemDefaults.segmentedColors(
+            containerColor = paneColor(),
+            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        )
+    }
+
+/** What sets a card apart without a fill: a line around it, or, flat, one under it. */
+@Composable
+private fun Modifier.cardEdge(
+    style: CardStyle,
+    shapes: ListItemShapes,
+): Modifier {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    return when (style) {
+        CardStyle.Filled -> {
+            this
+        }
+
+        CardStyle.Outlined -> {
+            border(1.dp, line, shapes.shape)
+        }
+
+        CardStyle.Flat -> {
+            drawWithContent {
+                drawContent()
+                val y = size.height - 0.5.dp.toPx()
+                drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+        }
+    }
+}
+
 /**
  * The open note's mark: a short bar in [color] at the item's start, so the note beside the list is plain to see in
  * light themes too, where its container is close to the others'.
@@ -346,8 +397,6 @@ internal fun openNoteListItemColors() =
 /** The space between a list of notes and the screen's edges, as in the settings. */
 internal val NoteListMargin = 16.dp
 
-private const val SNIPPET_LINES = 2
-
 private val PinSize = 20.dp
 
 @Composable
@@ -363,6 +412,7 @@ private const val MAX_TAGS_SHOWN = 3
 private fun footerOf(
     note: Note,
     dates: NoteDates,
+    showDate: Boolean,
 ): String {
     val edited = stringResource(Res.string.notes_edited, dates.format(note.updatedAt).orEmpty())
     val date = if (note.isEdited) edited else dates.format(note.createdAt).orEmpty()
@@ -372,5 +422,5 @@ private fun footerOf(
             SyncState.Pending -> stringResource(Res.string.notes_sync_pending)
             SyncState.Failed -> stringResource(Res.string.notes_sync_failed)
         }
-    return listOfNotNull(date.takeIf { it.isNotEmpty() }, sync).joinToString(" · ")
+    return listOfNotNull(date.takeIf { showDate && it.isNotEmpty() }, sync).joinToString(" · ")
 }
