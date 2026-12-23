@@ -145,6 +145,10 @@
     <string name="notes_menu_more">More options</string>
     <string name="notes_menu_sort">Sort</string>
     <string name="notes_add_note">New note</string>
+    <string name="notes_new_note_item">Note</string>
+    <string name="notes_new_checklist_item">Checklist</string>
+    <string name="notes_new_notebook_item">Notebook</string>
+    <string name="notes_new_close">Close menu</string>
     <string name="notes_sort_newest">Newest first</string>
     <string name="notes_sort_oldest">Oldest first</string>
     <string name="notes_sort_title_az">Title (A-Z)</string>

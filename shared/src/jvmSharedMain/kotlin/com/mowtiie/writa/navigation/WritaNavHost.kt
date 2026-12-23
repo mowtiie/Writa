@@ -154,6 +154,10 @@ fun WritaNavHost(
     ) = NotesNavigation(
         onOpenNote = { navController.navigate(EditorRoute(it)) },
         onCreateNote = { navController.navigate(EditorRoute(tag = tag, notebook = notebook)) },
+        onCreateChecklist = {
+            navController.navigate(EditorRoute(tag = tag, notebook = notebook, checklist = true))
+        },
+        onNewNotebook = { creatingIn = NewNotebookIn(notebook) },
         onOpenDrawer = openDrawer,
         onBack = { navController.popBackStack() },
         // From a notebook's path too: the Notebooks screen stays below, so Back goes there.

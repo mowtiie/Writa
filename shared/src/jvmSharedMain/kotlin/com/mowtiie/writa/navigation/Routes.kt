@@ -33,6 +33,8 @@ data class EditorRoute(
     val heading: String? = null,
     /** For a new note, the notebook it is filed in: the notebook view it was made from. Ignored for an existing note. */
     val notebook: String? = null,
+    /** For a new note, whether it starts as a checklist with one empty item. Ignored for an existing note. */
+    val checklist: Boolean = false,
 ) {
     companion object {
         /** The editor's "no note yet": a new note. Real ids are never -1. */
@@ -49,6 +51,9 @@ data class EditorRoute(
 
         /** The name the starting notebook has in the saved state. */
         val NOTEBOOK_KEY: String = serializer().descriptor.getElementName(3)
+
+        /** The name of the checklist start in the saved state. */
+        val CHECKLIST_KEY: String = serializer().descriptor.getElementName(4)
     }
 }
 

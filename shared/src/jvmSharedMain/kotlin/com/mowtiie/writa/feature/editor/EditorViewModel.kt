@@ -56,11 +56,17 @@ class EditorViewModel(
     private val hasDraft = savedState.get<Boolean>(KEY_EDITED) == true
 
     /**
-     * What a new note starts as: empty, or with the tag of the tag view it was made from. It is also the note's
+     * What a new note starts as: empty (a checklist: one empty item), with the tag of the tag view it was made from. It is also the note's
      * starting point, so leaving it untouched doesn't ask to discard anything.
      */
     private val blank =
         NoteDraft(
+            content =
+                if (noteId == EditorRoute.NEW_NOTE && savedState.get<Boolean>(EditorRoute.CHECKLIST_KEY) == true) {
+                    CHECKLIST_START
+                } else {
+                    ""
+                },
             tags =
                 Tags.normalize(
                     listOfNotNull(
@@ -87,8 +93,9 @@ class EditorViewModel(
                 archived = savedState[KEY_ARCHIVED] ?: false,
                 contentSelection =
                     TextRange(
-                        savedState[KEY_SELECTION_START] ?: 0,
-                        savedState[KEY_SELECTION_END] ?: 0,
+                        // A new checklist is typed into after its box.
+                        savedState[KEY_SELECTION_START] ?: blank.content.length,
+                        savedState[KEY_SELECTION_END] ?: blank.content.length,
                     ),
                 mode = savedState.get<String>(KEY_MODE)?.let(EditorMode::valueOf) ?: EditorMode.Write,
             ),
@@ -326,7 +333,8 @@ class EditorViewModel(
         var draft = current.draft
         if (draft.title.isBlank()) {
             // A note with text but no title is named for when it was saved; one with neither has nothing to save.
-            if (draft.content.isBlank()) {
+            // Nor does a new checklist whose empty item is all there is.
+            if (draft.content.isBlank() || (current.isNew && draft.content == blank.content)) {
                 _state.update { it.copy(titleMissing = true) }
                 return
             }
@@ -432,6 +440,7 @@ class EditorViewModel(
     private fun Note.toDraft() = NoteDraft(title, content.orEmpty(), tags, pinned, notebookId)
 
     private companion object {
+        const val CHECKLIST_START = "- [ ] "
         const val KEY_EDITED = "edited"
         const val KEY_TITLE = "title"
         const val KEY_CONTENT = "content"

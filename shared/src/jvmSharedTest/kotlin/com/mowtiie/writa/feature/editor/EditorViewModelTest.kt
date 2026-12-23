@@ -233,6 +233,35 @@ class EditorViewModelTest {
 
     // ---------------------------- a new note ----------------------------
 
+    private fun newChecklist() =
+        newNote(
+            SavedStateHandle(
+                mapOf(EditorRoute.NOTE_ID_KEY to EditorRoute.NEW_NOTE, EditorRoute.CHECKLIST_KEY to true),
+            ),
+        )
+
+    @Test
+    fun aNewChecklistStartsWithOneEmptyItemAndNothingUnsaved() =
+        runTest {
+            val state = newChecklist().state.value
+
+            assertEquals("- [ ] ", state.draft.content)
+            assertEquals(TextRange(6), state.contentSelection)
+            assertFalse(state.hasUnsavedChanges)
+        }
+
+    @Test
+    fun savingAnUntouchedChecklistSavesNothingAndAsksForATitle() =
+        runTest {
+            val viewModel = newChecklist()
+
+            viewModel.onSave()
+            scheduler.advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.titleMissing)
+            assertEquals(emptyList<Note>(), repository.observeActive().first())
+        }
+
     @Test
     fun aNewNoteStartsEmptyAndReady() =
         runTest {

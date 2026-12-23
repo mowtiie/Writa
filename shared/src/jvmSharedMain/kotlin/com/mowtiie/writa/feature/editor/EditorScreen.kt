@@ -45,6 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LocalContentColor
@@ -1379,52 +1380,56 @@ private fun FormatToolbar(
     context: @Composable RowScope.() -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // Icons in the same colour as the top bar's actions. The surface runs behind the navigation bar; the buttons stay
-    // above it (with the keyboard open, the keyboard already covers that inset).
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
+    // A pill floating over the foot of the page (a prototype), clear of the navigation bar when the keyboard is closed.
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 4.dp)
-                    .semantics { isTraversalGroup = true },
+        HorizontalFloatingToolbar(
+            expanded = true,
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            modifier = Modifier.semantics { isTraversalGroup = true },
         ) {
-            fixed()
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            ) {
-                context()
-                for ((index, group) in FormatButton.groups.withIndex()) {
-                    if (index > 0) ToolbarDivider()
-                    for (button in group) {
-                        if (button == FormatButton.Heading) {
-                            HeadingButton(headingLevel, onClick = { onAction(button.action) })
-                        } else {
-                            val icon: @Composable () -> Unit = {
-                                Icon(painterResource(button.icon), contentDescription = stringResource(button.label))
-                            }
-                            val on = checked(button)
-                            if (on != null) {
-                                IconToggleButton(
-                                    checked = on,
-                                    onCheckedChange = { onAction(button.action) },
-                                    enabled = enabled(button),
-                                    colors = formatToggleColors(),
-                                    content = icon,
-                                )
+            // The toolbar's own row doesn't centre its children, which leaves a divider at the top.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                fixed()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+                ) {
+                    context()
+                    for ((index, group) in FormatButton.groups.withIndex()) {
+                        if (index > 0) ToolbarDivider()
+                        for (button in group) {
+                            if (button == FormatButton.Heading) {
+                                HeadingButton(headingLevel, onClick = { onAction(button.action) })
                             } else {
-                                IconButton(
-                                    onClick = { onAction(button.action) },
-                                    enabled = enabled(button),
-                                    content = icon,
-                                )
+                                val icon: @Composable () -> Unit = {
+                                    Icon(
+                                        painterResource(button.icon),
+                                        contentDescription = stringResource(button.label),
+                                    )
+                                }
+                                val on = checked(button)
+                                if (on != null) {
+                                    IconToggleButton(
+                                        checked = on,
+                                        onCheckedChange = { onAction(button.action) },
+                                        enabled = enabled(button),
+                                        colors = formatToggleColors(),
+                                        content = icon,
+                                    )
+                                } else {
+                                    IconButton(
+                                        onClick = { onAction(button.action) },
+                                        enabled = enabled(button),
+                                        content = icon,
+                                    )
+                                }
                             }
                         }
                     }

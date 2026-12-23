@@ -85,6 +85,9 @@ import com.mowtiie.writa.shared.generated.resources.notes_loading
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import com.mowtiie.writa.shared.generated.resources.notes_more_tags
+import com.mowtiie.writa.shared.generated.resources.notes_new_checklist_item
+import com.mowtiie.writa.shared.generated.resources.notes_new_note_item
+import com.mowtiie.writa.shared.generated.resources.notes_new_notebook_item
 import com.mowtiie.writa.shared.generated.resources.notes_pinned
 import com.mowtiie.writa.shared.generated.resources.notes_retry
 import com.mowtiie.writa.shared.generated.resources.notes_search_close
@@ -168,6 +171,8 @@ class NotesScreenTest {
         NotesNavigation(
             onOpenNote = { calls += "open:$it" },
             onCreateNote = { calls += "create" },
+            onCreateChecklist = { calls += "checklist" },
+            onNewNotebook = { calls += "notebook" },
             onOpenDrawer = { calls += "drawer" },
             onBack = { calls += "back" },
         )
@@ -312,12 +317,32 @@ class NotesScreenTest {
     }
 
     @Test
-    fun theAddButtonCreatesANote() {
+    fun theAddButtonsMenuCreatesANoteAChecklistOrANotebook() {
         show()
 
+        for (item in listOf(
+            Res.string.notes_new_note_item,
+            Res.string.notes_new_checklist_item,
+            Res.string.notes_new_notebook_item,
+        )) {
+            rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).performClick()
+            rule.onNodeWithText(text(item)).performClick()
+            rule.waitForIdle()
+        }
+
+        assertEquals(listOf("create", "checklist", "notebook"), calls)
+    }
+
+    @Test
+    fun backClosesTheAddMenu() {
+        show()
         rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).performClick()
 
-        assertEquals(listOf("create"), calls)
+        pressBack()
+
+        rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(Res.string.notes_new_checklist_item)).assertCountEquals(0)
+        assertEquals(emptyList<String>(), calls)
     }
 
     // ---------------------------- empty and loading ----------------------------
@@ -1078,6 +1103,7 @@ class NotesScreenTest {
 
         rule.onNodeWithText(text(Res.string.notes_search_hint)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).assertIsDisplayed().performClick()
+        rule.onNodeWithText(text(Res.string.notes_new_note_item)).performClick()
         rule.onNodeWithText("A fairly long note title", substring = true).performClick()
 
         assertEquals(listOf("create", "open:1"), calls)

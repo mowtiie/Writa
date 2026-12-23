@@ -267,6 +267,9 @@ import org.jetbrains.compose.resources.stringResource
 class NotesNavigation(
     val onOpenNote: (Long) -> Unit = {},
     val onCreateNote: () -> Unit = {},
+    /** The phone's New note menu: a note that starts as a checklist, and a notebook (inside the one in view). */
+    val onCreateChecklist: () -> Unit = {},
+    val onNewNotebook: () -> Unit = {},
     val onOpenDrawer: () -> Unit = {},
     /** Leaves a tag view, back to the Tags screen it was opened from. */
     val onBack: () -> Unit = {},
@@ -429,103 +432,121 @@ fun NotesScreen(
     // All the notes (not a tag's or a notebook's): the phone's bar is the search field itself.
     val searchInBar = !desktop && state.tag == null && state.notebook == null
     BackHandler(enabled = searchInBar && state.isSearchOpen && !state.isSelecting, onBack = actions.onSearchClose)
+    var newMenuOpen by rememberSaveable { mutableStateOf(false) }
+    // Selecting takes the button away, and its menu with it.
+    if (state.isSelecting) newMenuOpen = false
+    BackHandler(enabled = newMenuOpen, onBack = { newMenuOpen = false })
     ReadableColumn {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
-                Column {
-                    FadeBetween(state, key = { it.isSelecting }) { shown ->
-                        when {
-                            shown.isSelecting -> {
-                                SelectionTopBar(
-                                    count = shown.selected.size,
-                                    actions =
-                                        selectionActions(
-                                            state = shown,
-                                            actions = actions,
-                                            onShare = if (noteText.canShare) noteText::share else null,
-                                            onCopy = { note ->
-                                                if (noteText.copy(note)) {
-                                                    scope.launch { snackbarHost.showSnackbar(copied) }
-                                                }
-                                            },
-                                            onDiscard = { confirmDiscard = true },
-                                            onTags = {
-                                                openTagging(shown.selectedNotes.map { it.id })
-                                                actions.onClearSelection()
-                                            },
-                                            onMove = { openMove(null) },
-                                        ),
-                                    onAction = { it.run() },
-                                    onClose = actions.onClearSelection,
-                                    scrollBehavior = scrollBehavior,
-                                )
-                            }
+                CloseOnTap(newMenuOpen, onClose = { newMenuOpen = false }) {
+                    Column {
+                        FadeBetween(state, key = { it.isSelecting }) { shown ->
+                            when {
+                                shown.isSelecting -> {
+                                    SelectionTopBar(
+                                        count = shown.selected.size,
+                                        actions =
+                                            selectionActions(
+                                                state = shown,
+                                                actions = actions,
+                                                onShare = if (noteText.canShare) noteText::share else null,
+                                                onCopy = { note ->
+                                                    if (noteText.copy(note)) {
+                                                        scope.launch { snackbarHost.showSnackbar(copied) }
+                                                    }
+                                                },
+                                                onDiscard = { confirmDiscard = true },
+                                                onTags = {
+                                                    openTagging(shown.selectedNotes.map { it.id })
+                                                    actions.onClearSelection()
+                                                },
+                                                onMove = { openMove(null) },
+                                            ),
+                                        onAction = { it.run() },
+                                        onClose = actions.onClearSelection,
+                                        scrollBehavior = scrollBehavior,
+                                    )
+                                }
 
-                            // The desktop's search is typed in the header's field, not a bar of its own.
-                            desktop -> {
-                                DesktopNotesHeader(
-                                    title = viewTitle(shown),
-                                    search = shown.search,
-                                    searchOpen = shown.isSearchOpen,
-                                    state = shown,
-                                    actions = actions,
-                                    navigation = navigation,
-                                )
-                            }
+                                // The desktop's search is typed in the header's field, not a bar of its own.
+                                desktop -> {
+                                    DesktopNotesHeader(
+                                        title = viewTitle(shown),
+                                        search = shown.search,
+                                        searchOpen = shown.isSearchOpen,
+                                        state = shown,
+                                        actions = actions,
+                                        navigation = navigation,
+                                    )
+                                }
 
-                            !desktop && shown.tag == null && shown.notebook == null -> {
-                                NotesSearchBar(shown, actions, navigation, scrollBehavior)
-                            }
+                                !desktop && shown.tag == null && shown.notebook == null -> {
+                                    NotesSearchBar(shown, actions, navigation, scrollBehavior)
+                                }
 
-                            shown.isSearchOpen -> {
-                                SearchTopBar(
-                                    shown.search,
-                                    actions.onSearchChange,
-                                    actions.onSearchClose,
-                                    scrollBehavior,
-                                )
-                            }
+                                shown.isSearchOpen -> {
+                                    SearchTopBar(
+                                        shown.search,
+                                        actions.onSearchChange,
+                                        actions.onSearchClose,
+                                        scrollBehavior,
+                                    )
+                                }
 
-                            else -> {
-                                NotesTopBar(
-                                    title = viewTitle(shown),
-                                    onSearch = actions.onSearchOpen,
-                                    state = shown,
-                                    actions = actions,
-                                    navigation = navigation,
-                                    scrollBehavior = scrollBehavior,
-                                )
+                                else -> {
+                                    NotesTopBar(
+                                        title = viewTitle(shown),
+                                        onSearch = actions.onSearchOpen,
+                                        state = shown,
+                                        actions = actions,
+                                        navigation = navigation,
+                                        scrollBehavior = scrollBehavior,
+                                    )
+                                }
                             }
                         }
+                        // A notebook inside another, on the phone: where it sits, as chips under the bar,
+                        // each a tap up the tree.
+                        state.notebook
+                            ?.takeIf {
+                                !desktop && !state.isSelecting && !state.isSearchOpen &&
+                                    it.ancestors.isNotEmpty()
+                            }?.let { NotebookChipRow(it, navigation.onOpenNotebook) }
+                        // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
+                        // Hidden in Settings, it still shows while it is filtering, so a filter can be taken off.
+                        val filterRow = LocalDisplayPrefs.current.tagFilter || state.tagFilter.isActive
+                        if (!state.isSelecting && state.tag == null && filterRow) {
+                            TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
+                        }
+                        state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
                     }
-                    // A notebook inside another, on the phone: where it sits, as chips under the bar,
-                    // each a tap up the tree.
-                    state.notebook
-                        ?.takeIf {
-                            !desktop && !state.isSelecting && !state.isSearchOpen &&
-                                it.ancestors.isNotEmpty()
-                        }?.let { NotebookChipRow(it, navigation.onOpenNotebook) }
-                    // The tag filter, under the search (not while selecting, nor in a tag view, already one tag's).
-                    // Hidden in Settings, it still shows while it is filtering, so a filter can be taken off.
-                    val filterRow = LocalDisplayPrefs.current.tagFilter || state.tagFilter.isActive
-                    if (!state.isSelecting && state.tag == null && filterRow) {
-                        TagFilterRow(state.tagFilter, actions.tagFilter, Modifier.padding(bottom = 8.dp))
-                    }
-                    state.banner?.let { SavedNotesBanner(it, actions.onRefresh) }
                 }
             },
             floatingActionButton = {
                 val motion = MaterialTheme.motionScheme
                 // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
                 AnimatedVisibility(
-                    visible = !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) && fabVisible,
+                    visible =
+                        !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) &&
+                            (fabVisible || newMenuOpen),
                     enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
                     exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
                 ) {
-                    val label = stringResource(Res.string.notes_add_note)
-                    FloatingActionButton(onClick = navigation.onCreateNote) {
-                        Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
+                    if (desktop) {
+                        val label = stringResource(Res.string.notes_add_note)
+                        FloatingActionButton(onClick = navigation.onCreateNote) {
+                            Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
+                        }
+                    } else {
+                        NewNoteMenu(
+                            expanded = newMenuOpen,
+                            onExpandedChange = { newMenuOpen = it },
+                            onNote = navigation.onCreateNote,
+                            onChecklist = navigation.onCreateChecklist,
+                            onNotebook = navigation.onNewNotebook,
+                        )
                     }
                 }
             },
@@ -542,6 +563,7 @@ fun NotesScreen(
                     NoteList(state, actions, navigation, listState, bottomSpace = 88.dp)
                 }
                 if (desktop && state.isSelecting) SelectionHint()
+                if (newMenuOpen) TapCatcher(onTap = { newMenuOpen = false })
             }
         }
     }
