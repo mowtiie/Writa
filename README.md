@@ -31,7 +31,7 @@ Writa is a simple, open-source notes app for Android and Windows that syncs with
 * **Markdown in and out:** import files, folders or zips from Joplin, Obsidian, Bear, Notion, Logseq and others, keeping titles, tags, dates and links; export everything as Markdown.
 * **Backup:** export your notes to a JSON file and import them back.
 * **Make it yours:** light, dark, pure black and dynamic colours, accent colours, serif or sans headings, text size, corners and card styles, and choices for how lists and the editor behave.
-* **Privacy:** notes are encrypted on the device, and a privacy mode blocks screenshots.
+* **Privacy:** notes are encrypted on the device, and a privacy mode blocks screenshots. See the [privacy policy](PRIVACY.md).
 
 ## Screenshots
 
