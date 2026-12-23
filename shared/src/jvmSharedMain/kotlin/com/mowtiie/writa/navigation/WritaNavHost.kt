@@ -1,6 +1,8 @@
 package com.mowtiie.writa.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberWideNavigationRailState
@@ -14,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -249,6 +252,9 @@ fun WritaNavHost(
         NavHost(
             navController = navController,
             startDestination = NotesRoute,
+            // Behind both screens while one fades into the other: each is partly see-through then, and the window
+            // behind them is white.
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
             enterTransition = moves.enter,
             exitTransition = moves.exit,
             popEnterTransition = moves.popEnter,
