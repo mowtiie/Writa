@@ -358,6 +358,8 @@
     <string name="about_license">License</string>
     <string name="about_license_name">GNU General Public License v3.0</string>
     <string name="about_license_unreadable">The license text could not be read.</string>
+    <string name="about_privacy">Privacy policy</string>
+    <string name="about_privacy_summary">What Writa keeps and where it goes</string>
     <string name="about_source_code">Source code</string>
     <string name="about_source_code_summary">Check the GitHub repository and the README</string>
     <string name="about_support">Support the developer</string>

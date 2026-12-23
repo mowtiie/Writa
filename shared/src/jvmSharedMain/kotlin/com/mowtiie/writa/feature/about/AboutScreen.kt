@@ -26,6 +26,8 @@ import com.mowtiie.writa.shared.generated.resources.about_easter_egg
 import com.mowtiie.writa.shared.generated.resources.about_license
 import com.mowtiie.writa.shared.generated.resources.about_license_name
 import com.mowtiie.writa.shared.generated.resources.about_license_unreadable
+import com.mowtiie.writa.shared.generated.resources.about_privacy
+import com.mowtiie.writa.shared.generated.resources.about_privacy_summary
 import com.mowtiie.writa.shared.generated.resources.about_source_code
 import com.mowtiie.writa.shared.generated.resources.about_source_code_summary
 import com.mowtiie.writa.shared.generated.resources.about_support
@@ -36,8 +38,10 @@ import com.mowtiie.writa.shared.generated.resources.ic_author
 import com.mowtiie.writa.shared.generated.resources.ic_donate
 import com.mowtiie.writa.shared.generated.resources.ic_info
 import com.mowtiie.writa.shared.generated.resources.ic_license
+import com.mowtiie.writa.shared.generated.resources.ic_lock
 import com.mowtiie.writa.shared.generated.resources.ic_source_code
 import com.mowtiie.writa.shared.generated.resources.url_author
+import com.mowtiie.writa.shared.generated.resources.url_privacy
 import com.mowtiie.writa.shared.generated.resources.url_source_code
 import com.mowtiie.writa.shared.generated.resources.url_support
 import org.jetbrains.compose.resources.painterResource
@@ -77,7 +81,8 @@ fun AboutSection(
 }
 
 /**
- * The About group: the licence (opened in a dialog), the source code, support and the author (opened in the browser),
+ * The About group: the licence (opened in a dialog), the privacy policy, the source code, support and the author
+ * (opened in the browser),
  * and the version, which hides an easter egg for those who tap it enough.
  */
 @Composable
@@ -95,6 +100,7 @@ fun AboutGroup(
         }
     }
 
+    val privacy = stringResource(Res.string.url_privacy)
     val sourceCode = stringResource(Res.string.url_source_code)
     val support = stringResource(Res.string.url_support)
     val author = stringResource(Res.string.url_author)
@@ -107,6 +113,12 @@ fun AboutGroup(
                     summary = stringResource(Res.string.about_license_name),
                     onClick = actions.onLicenseOpen,
                     icon = Res.drawable.ic_license,
+                ),
+                Preference.Action(
+                    title = stringResource(Res.string.about_privacy),
+                    summary = stringResource(Res.string.about_privacy_summary),
+                    onClick = { actions.onOpenLink(privacy) },
+                    icon = Res.drawable.ic_lock,
                 ),
                 Preference.Action(
                     title = stringResource(Res.string.about_source_code),

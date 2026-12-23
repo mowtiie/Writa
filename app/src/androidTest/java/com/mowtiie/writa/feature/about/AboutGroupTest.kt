@@ -27,6 +27,8 @@ import com.mowtiie.writa.shared.generated.resources.about_easter_egg
 import com.mowtiie.writa.shared.generated.resources.about_license
 import com.mowtiie.writa.shared.generated.resources.about_license_name
 import com.mowtiie.writa.shared.generated.resources.about_license_unreadable
+import com.mowtiie.writa.shared.generated.resources.about_privacy
+import com.mowtiie.writa.shared.generated.resources.about_privacy_summary
 import com.mowtiie.writa.shared.generated.resources.about_source_code
 import com.mowtiie.writa.shared.generated.resources.about_source_code_summary
 import com.mowtiie.writa.shared.generated.resources.about_support
@@ -34,6 +36,7 @@ import com.mowtiie.writa.shared.generated.resources.about_support_summary
 import com.mowtiie.writa.shared.generated.resources.about_title
 import com.mowtiie.writa.shared.generated.resources.about_version
 import com.mowtiie.writa.shared.generated.resources.url_author
+import com.mowtiie.writa.shared.generated.resources.url_privacy
 import com.mowtiie.writa.shared.generated.resources.url_source_code
 import com.mowtiie.writa.shared.generated.resources.url_support
 import com.mowtiie.writa.text
@@ -87,6 +90,8 @@ class AboutGroupTest {
         listOf(
             Res.string.about_license,
             Res.string.about_license_name,
+            Res.string.about_privacy,
+            Res.string.about_privacy_summary,
             Res.string.about_source_code,
             Res.string.about_source_code_summary,
             Res.string.about_support,
@@ -120,12 +125,14 @@ class AboutGroupTest {
     fun theLinksOpenTheirAddresses() {
         show()
 
+        rule.onNodeWithText(text(Res.string.about_privacy)).performClick()
         rule.onNodeWithText(text(Res.string.about_source_code)).performClick()
         rule.onNodeWithText(text(Res.string.about_support)).performClick()
         rule.onNodeWithText(text(Res.string.about_author)).performClick()
 
         assertEquals(
             listOf(
+                "link:${text(Res.string.url_privacy)}",
                 "link:${text(Res.string.url_source_code)}",
                 "link:${text(Res.string.url_support)}",
                 "link:${text(Res.string.url_author)}",
@@ -136,7 +143,12 @@ class AboutGroupTest {
 
     @Test
     fun theLinksPointToHttpsAddresses() {
-        for (id in listOf(Res.string.url_source_code, Res.string.url_support, Res.string.url_author)) {
+        for (id in listOf(
+            Res.string.url_privacy,
+            Res.string.url_source_code,
+            Res.string.url_support,
+            Res.string.url_author,
+        )) {
             assertTrue("${text(id)} is not https", text(id).startsWith("https://"))
         }
     }
