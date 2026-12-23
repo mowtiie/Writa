@@ -2,23 +2,15 @@ package com.mowtiie.writa.core.ui.markdown
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -33,9 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
-import com.mikepenz.markdown.compose.LocalMarkdownAlertIcons
 import com.mikepenz.markdown.compose.LocalMarkdownColors
-import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.model.MarkdownAnnotator
@@ -55,6 +45,7 @@ import org.intellij.markdown.flavours.gfm.GFMElementTypes
 internal data class InlineColors(
     val quiet: Color,
     val tint: Color,
+    val highlight: Color,
 )
 
 /**
@@ -177,7 +168,7 @@ private fun spanOf(
         HtmlSubset.Style.Strikethrough -> SpanStyle(textDecoration = TextDecoration.LineThrough)
         HtmlSubset.Style.Superscript -> SpanStyle(baselineShift = BaselineShift.Superscript, fontSize = 0.75.em)
         HtmlSubset.Style.Subscript -> SpanStyle(baselineShift = BaselineShift.Subscript, fontSize = 0.75.em)
-        HtmlSubset.Style.Highlight -> SpanStyle(background = colors.tint)
+        HtmlSubset.Style.Highlight -> SpanStyle(background = colors.highlight)
         HtmlSubset.Style.Keyboard -> SpanStyle(fontFamily = FontFamily.Monospace, background = colors.tint)
     }
 
@@ -192,7 +183,7 @@ internal fun PropertiesBox(properties: String) {
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
                 .padding(12.dp),
     )
 }
@@ -244,7 +235,7 @@ internal fun FootnoteDefinitions(
 }
 
 /**
- * An Obsidian callout: a bar, a title and what the quote holds, in the look of GitHub's alerts. [first] is the
+ * An Obsidian callout: a title and what the quote holds, in the same block as GitHub's alerts. [first] is the
  * quote's first paragraph, whose first line is the marker.
  */
 @Composable
@@ -255,23 +246,9 @@ internal fun Callout(
     components: MarkdownComponents,
 ) {
     val accent = LocalMarkdownColors.current.alert.colorFor(head.type)
-    val icon = LocalMarkdownAlertIcons.current.iconFor(head.type)
     val settings = annotatorSettings()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .drawBehind {
-                val x = 2.dp.toPx()
-                drawLine(accent, Offset(x, 0f), Offset(x, size.height), strokeWidth = 4.dp.toPx())
-            }.padding(start = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(MarkdownPlain.strip(head.title), style = model.typography.paragraph, color = accent)
-        }
+    TintedBlock(accent, calloutFill(accent)) {
+        CalloutTitle(head.type, MarkdownPlain.strip(head.title))
         val rest = first.children.dropWhile { it.type != MarkdownTokenTypes.EOL }.dropWhile(::isSpace)
         if (rest.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
@@ -280,12 +257,11 @@ internal fun Callout(
                 style = model.typography.paragraph,
             )
         }
-        model.node.children
-            .filter { it.startOffset >= first.endOffset && !isSpace(it) }
-            .forEach { child ->
-                Spacer(Modifier.height(4.dp))
-                MarkdownElement(child, components, model.content, includeSpacer = false)
-            }
+        val after = model.node.children.filter { it.startOffset >= first.endOffset && !isSpace(it) }
+        if (after.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Blocks(after, components, model.content)
+        }
     }
 }
 

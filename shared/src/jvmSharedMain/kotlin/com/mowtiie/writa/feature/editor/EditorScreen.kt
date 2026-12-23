@@ -1014,7 +1014,7 @@ private fun TitleField(
     modifier: Modifier = Modifier,
 ) {
     val label = stringResource(Res.string.editor_hint_title)
-    val style = MaterialTheme.typography.headlineSmall.copy(fontFamily = LocalSerifFont.current)
+    val style = MaterialTheme.typography.headlineMedium.copy(fontFamily = LocalSerifFont.current)
     val focus = LocalFocusManager.current
     BasicTextField(
         value = title,
@@ -1654,7 +1654,7 @@ internal fun NotePreview(
                 Text(
                     text = draft.title,
                     // As Write's title field sets it.
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontFamily = LocalSerifFont.current,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -1680,7 +1680,7 @@ internal fun NotePreview(
                 )
             }
         } else {
-            item(contentType = "gap") { Spacer(Modifier.height(8.dp)) }
+            item(contentType = "gap") { Spacer(Modifier.height(16.dp)) }
         }
     }
 }

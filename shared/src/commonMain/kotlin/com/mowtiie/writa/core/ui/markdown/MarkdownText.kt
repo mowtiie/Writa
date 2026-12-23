@@ -1,14 +1,19 @@
 package com.mowtiie.writa.core.ui.markdown
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -34,28 +39,38 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.compose.MarkdownElement
-import com.mikepenz.markdown.compose.MarkdownSuccess
 import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
-import com.mikepenz.markdown.compose.elements.MarkdownBlockQuote
+import com.mikepenz.markdown.compose.elements.MarkdownBulletList
+import com.mikepenz.markdown.compose.elements.MarkdownOrderedList
 import com.mikepenz.markdown.compose.elements.MarkdownParagraph
+import com.mikepenz.markdown.compose.elements.listDepth
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.utils.resolveImageAlt
+import com.mowtiie.writa.core.ui.LocalDisplayPrefs
+import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.markdown_shown_as_plain_text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
 import org.jetbrains.compose.resources.stringResource
 
 /*
@@ -86,7 +101,7 @@ fun MarkdownText(
         onTaskToggle,
         onLinkBlocked,
     ) { state, components, successModifier ->
-        MarkdownSuccess(state, components, successModifier)
+        Column(successModifier) { Blocks(state.node.children, components, state.content) }
     }
 }
 
@@ -164,16 +179,21 @@ fun MarkdownPreview(
                                 properties
                         }
                     }
+                val gaps = remember(blocks) { gapsAbove(blocks) }
                 LazyColumn(successModifier, state = list, contentPadding = contentPadding) {
                     rowsAbove[0] = countingRows(header)
                     if (properties > 0) {
                         item(contentType = "properties") { PropertiesBox(FrontMatter.properties(content)) }
                     }
-                    items(
+                    // One row per block, the gap above it inside the row: a jump to a heading counts rows.
+                    itemsIndexed(
                         items = blocks,
-                        key = { it.startOffset },
-                        contentType = { it.type },
-                    ) { node -> MarkdownElement(node, components, state.content) }
+                        key = { _, node -> node.startOffset },
+                        contentType = { _, node -> node.type },
+                    ) { index, node ->
+                        Spacer(Modifier.height(scaled(gaps[index])))
+                        MarkdownElement(node, components, state.content, includeSpacer = false)
+                    }
                     footer()
                 }
             }
@@ -262,12 +282,27 @@ private fun RenderMarkdown(
     val prepared = remember(content) { Footnotes.prepare(NoteLinks.prepare(content)) }
     val components = remember(onTaskToggle) { writaComponents(onTaskToggle) }
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val tint = MaterialTheme.colorScheme.secondaryContainer
-    val annotator = remember(quiet, tint) { writaAnnotator(InlineColors(quiet, tint)) }
+    val tint = MaterialTheme.colorScheme.surfaceContainerHighest
+    val highlight = MaterialTheme.colorScheme.secondaryContainer
+    val annotator = remember(quiet, tint, highlight) { writaAnnotator(InlineColors(quiet, tint, highlight)) }
     CompositionLocalProvider(LocalUriHandler provides safeHandler) {
         Markdown(
             content = prepared,
             typography = writaTypography(),
+            colors =
+                markdownColor(
+                    codeBackground = MaterialTheme.colorScheme.surfaceContainer,
+                    inlineCodeBackground = tint,
+                ),
+            // No space of the renderer's own between blocks: [gapsAbove] says what goes there.
+            padding =
+                markdownPadding(
+                    block = 0.dp,
+                    list = 0.dp,
+                    listItemTop = 2.dp,
+                    listItemBottom = 2.dp,
+                    listIndent = 0.dp,
+                ),
             imageTransformer = NoOpImageTransformerImpl(),
             annotator = annotator,
             components = components,
@@ -279,28 +314,76 @@ private fun RenderMarkdown(
 }
 
 /**
- * Note headings step down from just below the note's own title to body size, instead of the library's display sizes.
- * Each level is smaller than or as large as the one above; the lowest ones differ by weight and colour.
+ * Headings in the titles' type, stepping down from just below the note's own title to body size; the lowest levels
+ * differ by weight and colour. [quiet] is for what a quote holds.
  */
 @Composable
-private fun writaTypography() =
-    with(MaterialTheme.typography) {
+internal fun writaTypography(quiet: Boolean = false): MarkdownTypography {
+    val serif = LocalSerifFont.current
+    val size = LocalDisplayPrefs.current.textSize.scale
+    val colors = MaterialTheme.colorScheme
+    return with(MaterialTheme.typography) {
         val semiBold = FontWeight.SemiBold
+        val text = if (quiet) bodyLarge.copy(color = colors.onSurfaceVariant) else bodyLarge
+        val marker = bodyLarge.copy(color = colors.primary)
         markdownTypography(
-            h1 = headlineSmall,
-            h2 = titleLarge,
-            h3 = titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = semiBold),
+            h1 = headlineSmall.copy(fontFamily = serif),
+            h2 = titleLarge.copy(fontFamily = serif, fontSize = 20.sp * size, lineHeight = 26.sp * size),
+            h3 =
+                titleLarge.copy(
+                    fontFamily = serif,
+                    fontSize = 18.sp * size,
+                    lineHeight = 24.sp * size,
+                    fontWeight = FontWeight.Medium,
+                ),
             h4 = bodyLarge.copy(fontWeight = semiBold),
             h5 = bodyMedium.copy(fontWeight = semiBold),
-            h6 = bodyMedium.copy(fontWeight = semiBold, color = MaterialTheme.colorScheme.onSurfaceVariant),
+            h6 = bodyMedium.copy(fontWeight = semiBold, color = colors.onSurfaceVariant),
+            text = text,
+            paragraph = text,
+            list = text,
+            table = bodyLarge,
+            ordered = marker,
+            bullet = marker,
+            textLink =
+                TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)),
         )
     }
+}
 
 private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownComponents {
     // Callouts and custom blocks render their children with these same components.
     lateinit var components: MarkdownComponents
     components =
         markdownComponents(
+            heading1 = { Heading(it, 1) },
+            heading2 = { Heading(it, 2) },
+            heading3 = { Heading(it, 3) },
+            heading4 = { Heading(it, 4) },
+            heading5 = { Heading(it, 5) },
+            heading6 = { Heading(it, 6) },
+            setextHeading1 = { Heading(it, 1, MarkdownTokenTypes.SETEXT_CONTENT) },
+            setextHeading2 = { Heading(it, 2, MarkdownTokenTypes.SETEXT_CONTENT) },
+            horizontalRule = { Rule() },
+            // Markers in a column of their own, so a list's lines hang at the same place.
+            orderedList = { model ->
+                MarkdownOrderedList(
+                    model.content,
+                    model.node,
+                    style = model.typography.ordered,
+                    depth = model.listDepth,
+                    markerModifier = { Modifier.widthIn(min = MARKER_WIDTH) },
+                )
+            },
+            unorderedList = { model ->
+                MarkdownBulletList(
+                    model.content,
+                    model.node,
+                    style = model.typography.bullet,
+                    depth = model.listDepth,
+                    markerModifier = { Modifier.widthIn(min = MARKER_WIDTH) },
+                )
+            },
             checkbox = { model ->
                 val offset = model.node.startOffset
                 TaskCheckbox(
@@ -310,6 +393,7 @@ private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownCom
             },
             // Coloured by the fence's language, in the app's colours; plain without one.
             codeFence = { model -> MarkdownCodeFenceBlock(model.content, model.node, model.typography.code) },
+            codeBlock = { model -> MarkdownIndentedCodeBlock(model.content, model.node, model.typography.code) },
             // Writa's own table: columns sized to their content, scrolling sideways, aligned as written.
             table = { model -> MarkdownTableBlock(model.content, model.node) },
             // Only images the renderer lays out as blocks get here; the annotator handles the rest.
@@ -344,9 +428,10 @@ private fun writaComponents(onTaskToggle: ((offset: Int) -> Unit)?): MarkdownCom
                 if (first != null && head != null) {
                     Callout(model, head, first, components)
                 } else {
-                    MarkdownBlockQuote(model.content, model.node, style = model.typography.quote)
+                    Quote(model, components)
                 }
             },
+            alert = { model -> Alert(model, components) },
             // Every node the renderer has no component for comes here, so the rest still show their children.
             custom = { type, model ->
                 if (type == MarkdownElementTypes.HTML_BLOCK) {
@@ -398,3 +483,6 @@ private fun TaskCheckbox(
 
 /** A Material checkbox without its minimum touch size: the 20 dp box and its padding. */
 private val CHECKBOX_SIZE = 24.dp
+
+/** The least width of a bullet or number, and so how far a list's text hangs. */
+private val MARKER_WIDTH = 24.dp

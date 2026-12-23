@@ -35,6 +35,7 @@ fun NoteTextTheme(content: @Composable () -> Unit) {
     val base = MaterialTheme.typography
     val typography: Typography =
         base.copy(
+            headlineMedium = base.headlineMedium.heading(),
             headlineSmall = base.headlineSmall.heading(),
             titleLarge = base.titleLarge.heading(),
             titleMedium = base.titleMedium.heading(),

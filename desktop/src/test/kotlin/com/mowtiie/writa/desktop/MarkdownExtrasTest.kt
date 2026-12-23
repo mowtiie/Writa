@@ -61,6 +61,14 @@ class MarkdownExtrasTest {
         }
 
     @Test
+    fun everyElementIsSetApart() =
+        app {
+            openPreview("Everything")
+            awaitText("Three days in Kyoto")
+            screenshot("markdown-elements")
+        }
+
+    @Test
     fun aNoteLinkShowsAsALink() =
         app {
             openPreview("Plans")
@@ -264,6 +272,18 @@ class MarkdownExtrasTest {
                 "Snippets",
                 "Kotlin:\n\n```kotlin\n// Adds two numbers\nfun total(a: Int, b: Int): Int = a + b * 2 // \"sum\"\n" +
                     "val name = \"Writa\"\n```\n\nNo language:\n\n```\njust text, if (not) code\n```\n",
+                emptyList(),
+                pinned = false,
+            )
+            noteRepository.create(
+                "Everything",
+                "## Three days in Kyoto\n\nFly in on Friday, with `JR Pass` and [a map](https://example.com).\n\n" +
+                    "### Before I go\n\n- [x] Book the ryokan\n- [ ] Pocket Wi-Fi\n\n" +
+                    "> Bring cash: many small shops don't take cards.\n\n" +
+                    "> [!TIP]\n> Go to Fushimi Inari at sunrise.\n\n" +
+                    "## Budget\n\n1. Rail\n2. Food\n   - Lunch\n   - Dinner\n\n" +
+                    "```kotlin\nval total = 900 + 300 // yen\n```\n\n" +
+                    "| Item | Yen |\n|---|---:|\n| Rail | 900 |\n\n---\n\nLast words.\n",
                 emptyList(),
                 pinned = false,
             )

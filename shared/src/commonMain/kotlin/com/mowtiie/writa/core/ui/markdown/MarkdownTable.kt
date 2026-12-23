@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -159,7 +158,6 @@ internal fun MarkdownTableBlock(
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
             .hoverable(hover)
             .then(
                 if (edit != null && !desktop) {
@@ -169,7 +167,7 @@ internal fun MarkdownTableBlock(
                 },
             ),
     ) {
-        val shape = RoundedCornerShape(12.dp)
+        val shape = MaterialTheme.shapes.medium
         val fill = maxWidth
         Box(
             Modifier
