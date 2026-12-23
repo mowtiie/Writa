@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,6 +60,7 @@ import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.EmptyIcon
 import com.mowtiie.writa.core.ui.FilledTonalButton
 import com.mowtiie.writa.core.ui.IconButton
+import com.mowtiie.writa.core.ui.LargeTopBar
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -70,8 +70,6 @@ import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TooltipIconButton
-import com.mowtiie.writa.core.ui.TopBarTitle
-import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.feature.notes.Tags
@@ -182,9 +180,12 @@ fun TagsScreen(
     OnShortcut(Shortcut.Search, enabled = !state.isSearchOpen) { actions.onSearchOpen() }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // The large title folds as the list scrolls; search and selection keep the pinned bar's behaviour.
+    val largeScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val largeShown = !desktop && !state.isSearchOpen
     ReadableColumn {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = Modifier.nestedScroll((if (largeShown) largeScroll else scrollBehavior).nestedScrollConnection),
             topBar = {
                 Column {
                     if (desktop) {
@@ -215,9 +216,8 @@ fun TagsScreen(
                             hint = stringResource(Res.string.tags_search_hint),
                         )
                     } else {
-                        TopAppBar(
-                            colors = columnTopBarColors(),
-                            title = { TopBarTitle(stringResource(Res.string.tags_title)) },
+                        LargeTopBar(
+                            title = stringResource(Res.string.tags_title),
                             navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                             actions = {
                                 val search = stringResource(Res.string.notes_menu_search)
@@ -226,7 +226,7 @@ fun TagsScreen(
                                 }
                                 SortMenuButton(TagSort.entries, state.sort, ::sortLabel, actions.onSortSelected)
                             },
-                            scrollBehavior = scrollBehavior,
+                            scrollBehavior = largeScroll,
                         )
                     }
                 }

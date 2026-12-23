@@ -1,11 +1,6 @@
 package com.mowtiie.writa.feature.notes.list
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -58,7 +53,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -84,7 +78,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -130,6 +123,7 @@ import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.PullToSync
 import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
@@ -146,6 +140,7 @@ import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
+import com.mowtiie.writa.core.ui.syncAction
 import com.mowtiie.writa.core.ui.theme.NotebookMark
 import com.mowtiie.writa.feature.notebooks.NewNotebook
 import com.mowtiie.writa.feature.notebooks.NotebookPickerDialog
@@ -192,7 +187,6 @@ import com.mowtiie.writa.shared.generated.resources.ic_plus
 import com.mowtiie.writa.shared.generated.resources.ic_search
 import com.mowtiie.writa.shared.generated.resources.ic_share
 import com.mowtiie.writa.shared.generated.resources.ic_sort
-import com.mowtiie.writa.shared.generated.resources.ic_sync
 import com.mowtiie.writa.shared.generated.resources.navigate_up
 import com.mowtiie.writa.shared.generated.resources.notebook_delete
 import com.mowtiie.writa.shared.generated.resources.notebook_empty_inside
@@ -430,7 +424,11 @@ fun NotesScreen(
     val fabVisible by remember(listState) {
         derivedStateOf { !listState.canScrollBackward || listState.lastScrolledBackward }
     }
-    val syncFab = !desktop && state.isSyncing
+    // The phone syncs by pulling the list down, while there is an account to sync with (the desktop's is in the rail).
+    val canSync = !desktop && state.isSyncing
+    // All the notes (not a tag's or a notebook's): the phone's bar is the search field itself.
+    val searchInBar = !desktop && state.tag == null && state.notebook == null
+    BackHandler(enabled = searchInBar && state.isSearchOpen && !state.isSelecting, onBack = actions.onSearchClose)
     ReadableColumn {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -474,6 +472,10 @@ fun NotesScreen(
                                     actions = actions,
                                     navigation = navigation,
                                 )
+                            }
+
+                            !desktop && shown.tag == null && shown.notebook == null -> {
+                                NotesSearchBar(shown, actions, navigation, scrollBehavior)
                             }
 
                             shown.isSearchOpen -> {
@@ -521,23 +523,23 @@ fun NotesScreen(
                     enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
                     exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
                 ) {
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        // Sync, above New note, while there is an account to sync with (the desktop's is in the rail).
-                        if (syncFab) SyncFab(syncing = state.isRefreshing, onClick = actions.onRefresh)
-                        val label = stringResource(Res.string.notes_add_note)
-                        FloatingActionButton(onClick = navigation.onCreateNote) {
-                            Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
-                        }
+                    val label = stringResource(Res.string.notes_add_note)
+                    FloatingActionButton(onClick = navigation.onCreateNote) {
+                        Icon(painterResource(Res.drawable.ic_edit_square), contentDescription = label)
                     }
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHost) },
             containerColor = paneColor(),
         ) { padding ->
-            // Syncing is the sync button's (pulling the list down no longer syncs).
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            PullToSync(
+                enabled = canSync && !state.isSelecting,
+                syncing = state.isRefreshing,
+                onSync = actions.onRefresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
                 CompositionLocalProvider(LocalOpenTags provides openTags, LocalOpenMove provides openMove) {
-                    NoteList(state, actions, navigation, listState, bottomSpace = if (syncFab) 144.dp else 88.dp)
+                    NoteList(state, actions, navigation, listState, bottomSpace = 88.dp)
                 }
                 if (desktop && state.isSelecting) SelectionHint()
             }
@@ -964,7 +966,9 @@ private fun NotesTopBar(
     TopAppBar(
         colors = columnTopBarColors(),
         title = {
-            Column {
+            val syncNow = stringResource(Res.string.settings_sync_now)
+            val canSync = LocalShortcuts.current == null && state.isSyncing
+            Column(Modifier.syncAction(syncNow, actions.onRefresh.takeIf { canSync })) {
                 val notebook = state.notebook
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // At the top level there is no path to carry the colour: it sits beside the name.
@@ -1058,6 +1062,96 @@ private fun selectionActions(
             add(NoteAction(stringResource(Res.string.notes_action_discard), run = onDiscard))
         }
     }
+}
+
+/**
+ * The phone's bar over all the notes: ☰, the search field and Sort. The list filters as you type; while searching,
+ * ☰ is ← and closes the search.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NotesSearchBar(
+    state: NoteListUiState,
+    actions: NotesActions,
+    navigation: NotesNavigation,
+    scrollBehavior: TopAppBarScrollBehavior,
+) {
+    val focus = LocalFocusManager.current
+    // The cursor belongs at the end of what was typed, also when the text comes back after a rotation.
+    var field by remember { mutableStateOf(TextFieldValue(state.search, TextRange(state.search.length))) }
+    if (field.text != state.search) field = TextFieldValue(state.search, TextRange(state.search.length))
+    // However the search closes (←, Back), the cursor leaves the field.
+    var wasOpen by remember { mutableStateOf(state.isSearchOpen) }
+    LaunchedEffect(state.isSearchOpen) {
+        if (wasOpen && !state.isSearchOpen) focus.clearFocus()
+        wasOpen = state.isSearchOpen
+    }
+    TopAppBar(
+        colors = columnTopBarColors(),
+        navigationIcon = {
+            if (state.isSearchOpen) {
+                val close = stringResource(Res.string.notes_search_close)
+                TooltipIconButton(label = close, onClick = actions.onSearchClose) {
+                    Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = close)
+                }
+            } else {
+                DrawerButton(navigation.onOpenDrawer)
+            }
+        },
+        title = {
+            val syncNow = stringResource(Res.string.settings_sync_now)
+            // No title to see, but screen readers still find the screen by its heading.
+            val heading = stringResource(Res.string.notes_title)
+            Box(
+                Modifier.semantics {
+                    heading()
+                    contentDescription = heading
+                },
+            ) {
+                WithoutPersonalizedLearning {
+                    TextField(
+                        value = field,
+                        onValueChange = {
+                            field = it
+                            if (it.text != state.search) actions.onSearchChange(it.text)
+                        },
+                        placeholder = { Text(stringResource(Res.string.notes_search_hint)) },
+                        leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
+                        trailingIcon =
+                            if (state.search.isEmpty()) {
+                                null
+                            } else {
+                                {
+                                    val clear = stringResource(Res.string.notes_search_clear)
+                                    TooltipIconButton(label = clear, onClick = { actions.onSearchChange("") }) {
+                                        Icon(painterResource(Res.drawable.ic_close), contentDescription = clear)
+                                    }
+                                }
+                            },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = CircleShape,
+                        colors =
+                            TextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (it.isFocused && !state.isSearchOpen) actions.onSearchOpen() }
+                                .syncAction(syncNow, actions.onRefresh.takeIf { state.isSyncing }),
+                    )
+                }
+            }
+        },
+        actions = { SortMenuButton(Sort.entries, state.sort, ::sortLabel, actions.onSortSelected) },
+        scrollBehavior = scrollBehavior,
+    )
 }
 
 /**
@@ -1632,33 +1726,6 @@ private fun SwipeableNote(
                 actions.onDiscardFailed(note.id)
             },
             onDismiss = { confirmDiscard = false },
-        )
-    }
-}
-
-/** The small button over New note that syncs now; its arrows turn while a sync runs. */
-@Composable
-private fun SyncFab(
-    syncing: Boolean,
-    onClick: () -> Unit,
-) {
-    val label = stringResource(Res.string.settings_sync_now)
-    val turning = rememberInfiniteTransition(label = "sync")
-    val angle by turning.animateFloat(
-        initialValue = 0f,
-        targetValue = if (syncing) -360f else 0f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 1_000, easing = LinearEasing)),
-        label = "sync angle",
-    )
-    SmallFloatingActionButton(
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-    ) {
-        Icon(
-            painterResource(Res.drawable.ic_sync),
-            contentDescription = label,
-            modifier = Modifier.rotate(if (syncing) angle else 0f),
         )
     }
 }

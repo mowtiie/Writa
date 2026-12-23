@@ -18,7 +18,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +42,7 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.EmptyIcon
 import com.mowtiie.writa.core.ui.FadeBetween
+import com.mowtiie.writa.core.ui.LargeTopBar
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -51,8 +51,6 @@ import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
-import com.mowtiie.writa.core.ui.TopBarTitle
-import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
@@ -204,9 +202,12 @@ internal fun NoteCollection(
     val copied = stringResource(Res.string.notes_copied)
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // The large title folds as the list scrolls; search and selection keep the pinned bar's behaviour.
+    val largeScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val largeShown = !desktop && !selecting && !searchOpen
     ReadableColumn {
         Scaffold(
-            modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = modifier.nestedScroll((if (largeShown) largeScroll else scrollBehavior).nestedScrollConnection),
             topBar = {
                 Column {
                     FadeBetween(selected, key = { it.isNotEmpty() }) { picked ->
@@ -273,9 +274,8 @@ internal fun NoteCollection(
                         } else if (search != null && search.isSearchOpen) {
                             SearchTopBar(search.search, searchActions.onChange, searchActions.onClose, scrollBehavior)
                         } else {
-                            TopAppBar(
-                                colors = columnTopBarColors(),
-                                title = { TopBarTitle(title) },
+                            LargeTopBar(
+                                title = title,
                                 navigationIcon = { DrawerButton(onOpenDrawer) },
                                 actions = {
                                     if (search != null) {
@@ -295,7 +295,7 @@ internal fun NoteCollection(
                                     }
                                     topBarActions()
                                 },
-                                scrollBehavior = scrollBehavior,
+                                scrollBehavior = largeScroll,
                             )
                         }
                     }

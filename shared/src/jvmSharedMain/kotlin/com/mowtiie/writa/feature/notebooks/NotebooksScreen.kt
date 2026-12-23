@@ -17,7 +17,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,14 +38,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.EmptyIcon
+import com.mowtiie.writa.core.ui.LargeTopBar
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
-import com.mowtiie.writa.core.ui.TopBarTitle
-import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.theme.notebookColor
@@ -116,9 +114,12 @@ fun NotebooksScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    // The large title folds as the list scrolls; search and selection keep the pinned bar's behaviour.
+    val largeScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val largeShown = !desktop && !searchOpen
     ReadableColumn {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            modifier = Modifier.nestedScroll((if (largeShown) largeScroll else scrollBehavior).nestedScrollConnection),
             topBar = {
                 if (desktop) {
                     // As Notes, Archive, Trash and Tags: the title, sort and New notebook, the search field under them.
@@ -147,9 +148,8 @@ fun NotebooksScreen(
                         hint = hint,
                     )
                 } else {
-                    TopAppBar(
-                        colors = columnTopBarColors(),
-                        title = { TopBarTitle(stringResource(Res.string.notebooks_title)) },
+                    LargeTopBar(
+                        title = stringResource(Res.string.notebooks_title),
                         navigationIcon = { DrawerButton(navigation.onOpenDrawer) },
                         actions = {
                             val searchLabel = stringResource(Res.string.notes_menu_search)
@@ -158,7 +158,7 @@ fun NotebooksScreen(
                             }
                             SortMenuButton(NotebookSort.entries, state.sort, ::sortLabel, state.onSort)
                         },
-                        scrollBehavior = scrollBehavior,
+                        scrollBehavior = largeScroll,
                     )
                 }
             },

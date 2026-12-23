@@ -83,7 +83,6 @@ import com.mowtiie.writa.shared.generated.resources.notes_empty_search
 import com.mowtiie.writa.shared.generated.resources.notes_empty_tag
 import com.mowtiie.writa.shared.generated.resources.notes_loading
 import com.mowtiie.writa.shared.generated.resources.notes_menu_more
-import com.mowtiie.writa.shared.generated.resources.notes_menu_search
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import com.mowtiie.writa.shared.generated.resources.notes_more_tags
 import com.mowtiie.writa.shared.generated.resources.notes_pinned
@@ -384,7 +383,7 @@ class NotesScreenTest {
         show()
 
         rule.onNodeWithContentDescription(text(Res.string.drawer_open)).assertIsDisplayed()
-        rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_search_hint)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(Res.string.notes_menu_sort)).assertIsDisplayed()
         rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_more)).assertCountEquals(0)
     }
@@ -494,10 +493,10 @@ class NotesScreenTest {
     // ---------------------------- search ----------------------------
 
     @Test
-    fun theSearchIconOpensTheSearch() {
+    fun tappingTheSearchFieldOpensTheSearch() {
         show()
 
-        rule.onNodeWithContentDescription(text(Res.string.notes_menu_search)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_search_hint)).performClick()
 
         assertEquals(listOf("searchOpen"), calls)
     }
@@ -532,13 +531,19 @@ class NotesScreenTest {
     // ---------------------------- menus ----------------------------
 
     @Test
-    fun theTitleIsAHeading() {
+    fun theSearchBarCarriesTheNotesHeading() {
         show()
 
         rule
-            .onNodeWithText(
-                text(Res.string.notes_title),
-            ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .onNodeWithContentDescription(text(Res.string.notes_title))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun aTagViewsTitleIsAHeading() {
+        show(NoteListUiState(isLoaded = true, tag = "work"))
+
+        rule.onNodeWithText("#work").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test
@@ -566,10 +571,10 @@ class NotesScreenTest {
     }
 
     @Test
-    fun withoutAnAccountThereIsNoSyncButtonAndPullingDownDoesNothing() {
+    fun withoutAnAccountPullingDownDoesNothingAndThereIsNoSyncAction() {
         show(stateWith(note(1), note(2)) { it.copy(isSyncing = false) })
 
-        rule.onAllNodesWithContentDescription(text(Res.string.settings_sync_now)).assertCountEquals(0)
+        rule.onNode(hasSetTextAction()).assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.85f) }
         rule.waitForIdle()
 
@@ -577,14 +582,28 @@ class NotesScreenTest {
     }
 
     @Test
-    fun withAnAccountTheSyncButtonSyncsAndPullingDownNoLongerDoes() {
+    fun withAnAccountPullingDownSyncs() {
         show(stateWith(note(1), note(2)))
 
         rule.onRoot().performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.85f) }
         rule.waitForIdle()
-        assertTrue(calls.none { it == "refresh" })
 
-        rule.onNodeWithContentDescription(text(Res.string.settings_sync_now)).performClick()
+        assertTrue(calls.contains("refresh"))
+    }
+
+    @Test
+    fun aScreenReaderCanSyncFromTheSearchField() {
+        show(stateWith(note(1), note(2)))
+
+        val action =
+            rule
+                .onNode(hasSetTextAction())
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .single()
+        rule.runOnUiThread { action.action() }
+
+        assertEquals(text(Res.string.settings_sync_now), action.label)
         assertTrue(calls.contains("refresh"))
     }
 
@@ -729,7 +748,7 @@ class NotesScreenTest {
         rule.onNodeWithContentDescription(text(Res.string.notes_action_share)).assertIsDisplayed()
         rule.onAllNodesWithContentDescription(text(Res.string.notes_action_archive)).assertCountEquals(0)
         rule.onAllNodesWithContentDescription(text(Res.string.notes_add_note)).assertCountEquals(0)
-        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_search)).assertCountEquals(0)
+        rule.onAllNodesWithText(text(Res.string.notes_search_hint)).assertCountEquals(0)
         rule.onNodeWithText("Note 2").assertIsOn()
         rule.onNodeWithText("Note 1").assertIsOff()
     }
@@ -1057,7 +1076,7 @@ class NotesScreenTest {
             }
         }
 
-        rule.onNodeWithText(text(Res.string.notes_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(Res.string.notes_search_hint)).assertIsDisplayed()
         rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).assertIsDisplayed().performClick()
         rule.onNodeWithText("A fairly long note title", substring = true).performClick()
 
@@ -1068,7 +1087,7 @@ class NotesScreenTest {
     fun theIconsHaveDescriptions() {
         show()
 
-        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_search)).onFirst().assertIsDisplayed()
+        rule.onAllNodesWithContentDescription(text(Res.string.notes_menu_sort)).onFirst().assertIsDisplayed()
         rule.onAllNodesWithContentDescription(text(Res.string.drawer_open)).onFirst().assertIsDisplayed()
         rule.onAllNodesWithContentDescription(text(Res.string.notes_add_note)).onFirst().assertIsDisplayed()
     }

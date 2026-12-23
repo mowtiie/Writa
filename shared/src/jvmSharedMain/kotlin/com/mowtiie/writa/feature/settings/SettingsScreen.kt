@@ -32,7 +32,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,6 +67,7 @@ import com.mowtiie.writa.core.ui.EditorOpenMode
 import com.mowtiie.writa.core.ui.HeadingsFont
 import com.mowtiie.writa.core.ui.IconButton
 import com.mowtiie.writa.core.ui.InterfaceSize
+import com.mowtiie.writa.core.ui.LargeTopBar
 import com.mowtiie.writa.core.ui.LineSpacing
 import com.mowtiie.writa.core.ui.ListDetailPanes
 import com.mowtiie.writa.core.ui.Loading
@@ -86,7 +86,6 @@ import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.TwoPaneMinWidth
 import com.mowtiie.writa.core.ui.WritingColumn
 import com.mowtiie.writa.core.ui.batterySaverAvailable
-import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.dynamicColorAvailable
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberBackupFilePickers
@@ -459,21 +458,20 @@ fun SettingsScreen(
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     // "Battery saver" only where there is one to follow.
     val themes = Theme.entries.filter { it != Theme.Battery || batterySaverAvailable }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val desktop = LocalShortcuts.current != null
     val onDialog: (SettingsDialog) -> Unit = { dialog = it }
     if (desktop) {
         SettingsPanes(state, actions, dynamicColorAvailable, themes, snackbarHost, onOpenDrawer, onDialog, about)
     } else {
+        val largeScroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         ReadableColumn {
             Scaffold(
-                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+                modifier = Modifier.nestedScroll(largeScroll.nestedScrollConnection),
                 topBar = {
-                    TopAppBar(
-                        colors = columnTopBarColors(),
-                        title = { TopBarTitle(stringResource(Res.string.settings_title)) },
+                    LargeTopBar(
+                        title = stringResource(Res.string.settings_title),
+                        scrollBehavior = largeScroll,
                         navigationIcon = { DrawerButton(onOpenDrawer) },
-                        scrollBehavior = scrollBehavior,
                     )
                 },
                 snackbarHost = { SnackbarHost(snackbarHost) },
