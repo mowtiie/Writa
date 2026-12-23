@@ -22,14 +22,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,7 +45,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,10 +70,15 @@ import com.mowtiie.writa.core.datastore.SettingsStore
 import com.mowtiie.writa.core.di.appViewModel
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
+import com.mowtiie.writa.core.ui.IconButton
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.core.ui.WritaMenu
+import com.mowtiie.writa.core.ui.menuItemIcon
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.core.ui.theme.notebookColor
 import com.mowtiie.writa.feature.notebooks.DeleteMode
@@ -385,18 +385,21 @@ internal fun NotebookTreeRow(
         ) {
             NotebookRow(node = node, onOpen = onOpen, onToggle = onToggle, description = description)
             // The phone's long press: the same actions, in a menu under the row.
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                for (action in NotebookAction.entries) {
-                    DropdownMenuItem(
-                        text = { Text(labels.getValue(action)) },
-                        leadingIcon = { Icon(painterResource(actionIcon(action, pinned)), contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onAction(action)
-                        },
-                    )
-                }
-            }
+            WritaMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+                groups =
+                    {
+                        listOf(
+                            NotebookAction.entries.map { action ->
+                                MenuEntry(labels.getValue(action), menuItemIcon(actionIcon(action, pinned))) {
+                                    menuOpen = false
+                                    onAction(action)
+                                }
+                            },
+                        )
+                    },
+            )
         }
     }
 }

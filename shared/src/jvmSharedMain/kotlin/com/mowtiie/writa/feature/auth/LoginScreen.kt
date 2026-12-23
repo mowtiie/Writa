@@ -13,9 +13,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -23,7 +21,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,12 +54,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.core.di.appViewModel
+import com.mowtiie.writa.core.ui.Button
 import com.mowtiie.writa.core.ui.CenteredForm
 import com.mowtiie.writa.core.ui.ClearTextButton
 import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.FilterObscuredTouches
 import com.mowtiie.writa.core.ui.FormProgress
+import com.mowtiie.writa.core.ui.IconButton
 import com.mowtiie.writa.core.ui.NavigateUpButton
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
 import com.mowtiie.writa.core.ui.theme.LocalSerifFont
 import com.mowtiie.writa.shared.generated.resources.Res

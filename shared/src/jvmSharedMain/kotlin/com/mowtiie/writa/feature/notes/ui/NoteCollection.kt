@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.EmptyIcon
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -398,19 +399,14 @@ private fun EmptyLabel(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxSize().padding(36.dp),
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(64.dp),
-        )
+        EmptyIcon(icon)
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 16.dp),
         )
     }
 }

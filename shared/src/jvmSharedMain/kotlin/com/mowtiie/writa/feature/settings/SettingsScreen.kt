@@ -21,10 +21,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +32,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -69,9 +66,11 @@ import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.EditorOpenMode
 import com.mowtiie.writa.core.ui.HeadingsFont
+import com.mowtiie.writa.core.ui.IconButton
 import com.mowtiie.writa.core.ui.InterfaceSize
 import com.mowtiie.writa.core.ui.LineSpacing
 import com.mowtiie.writa.core.ui.ListDetailPanes
+import com.mowtiie.writa.core.ui.Loading
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.LocalShowGroupTitles
 import com.mowtiie.writa.core.ui.NoteFont
@@ -80,6 +79,7 @@ import com.mowtiie.writa.core.ui.PreferenceGroup
 import com.mowtiie.writa.core.ui.PreviewLines
 import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.StartScreen
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TextSize
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
@@ -1475,7 +1475,7 @@ private fun ProgressDialog(busy: Busy) {
         confirmButton = {},
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator()
+                Loading()
                 Text(message, modifier = Modifier.padding(start = 24.dp))
             }
         },

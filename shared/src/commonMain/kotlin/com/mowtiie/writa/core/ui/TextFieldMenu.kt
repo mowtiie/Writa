@@ -1,16 +1,16 @@
 package com.mowtiie.writa.core.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -36,7 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_chevron_right
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -79,7 +79,7 @@ fun TextMenuPopup(
     offset: DpOffset,
     onDismiss: () -> Unit,
 ) {
-    DropdownMenu(
+    MenuSurface(
         expanded = true,
         onDismissRequest = onDismiss,
         offset = offset,
@@ -91,6 +91,7 @@ fun TextMenuPopup(
 
 /** Rows as compact as a desktop menu's, so the whole menu fits beside the pointer. */
 private val MenuRowHeight = 36.dp
+private val MenuRowPadding = PaddingValues(horizontal = 12.dp)
 
 /** Handles [closeKey] (on its press) by [close]; true for that key's press and release. */
 private fun closeOn(
@@ -113,45 +114,45 @@ private fun MenuGroups(
     // At most one submenu is open: the one of the item last hovered or chosen.
     var openSubmenu by remember { mutableStateOf<TextMenuItem?>(null) }
     for ((index, group) in groups.withIndex()) {
-        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        for (item in group) {
-            val submenu = item.submenu
-            if (submenu != null) {
-                SubmenuItem(
-                    item = item,
-                    groups = submenu,
-                    open = openSubmenu == item,
-                    onOpenChange = { open -> openSubmenu = if (open) item else null },
-                    onChosen = onChosen,
-                )
-            } else {
-                DropdownMenuItem(
-                    text = {
-                        Text(
+        MenuGroup(index, groups.size) {
+            group.forEachIndexed { row, item ->
+                val submenu = item.submenu
+                if (submenu != null) {
+                    SubmenuItem(
+                        item = item,
+                        shape = MenuDefaults.itemShape(row, group.size).shape,
+                        groups = submenu,
+                        open = openSubmenu == item,
+                        onOpenChange = { open -> openSubmenu = if (open) item else null },
+                        onChosen = onChosen,
+                    )
+                } else {
+                    MenuRow(
+                        MenuEntry(
                             item.label,
-                            color =
-                                if (item.checked &&
-                                    !ticks
-                                ) {
+                            leadingIcon = { ItemFront(item, ticks) },
+                            trailingIcon = menuItemKeys(item.keys),
+                            enabled = item.enabled,
+                            contentPadding = MenuRowPadding,
+                            textColor =
+                                if (item.checked && !ticks) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     Color.Unspecified
                                 },
-                        )
-                    },
-                    leadingIcon = { ItemFront(item, ticks) },
-                    trailingIcon = menuItemKeys(item.keys),
-                    enabled = item.enabled,
-                    onClick = {
-                        onChosen()
-                        item.onClick()
-                    },
-                    modifier =
-                        Modifier
-                            .height(MenuRowHeight)
-                            .hovered { openSubmenu = null }
-                            .semantics { if (item.checked) selected = true },
-                )
+                            modifier =
+                                Modifier
+                                    .height(MenuRowHeight)
+                                    .hovered { openSubmenu = null }
+                                    .semantics { if (item.checked) selected = true },
+                        ) {
+                            onChosen()
+                            item.onClick()
+                        },
+                        row,
+                        group.size,
+                    )
+                }
             }
         }
     }
@@ -174,6 +175,7 @@ private fun ItemFront(
 @Composable
 private fun SubmenuItem(
     item: TextMenuItem,
+    shape: Shape,
     groups: List<List<TextMenuItem>>,
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
@@ -188,9 +190,11 @@ private fun SubmenuItem(
         },
     ) {
         DropdownMenuItem(
+            shape = shape,
+            contentPadding = MenuRowPadding,
             text = { Text(item.label) },
             leadingIcon = { ItemFront(item, ticks = false) },
-            trailingIcon = {
+            trailingContent = {
                 Icon(painterResource(Res.drawable.ic_chevron_right), contentDescription = null)
             },
             enabled = item.enabled,
@@ -205,7 +209,7 @@ private fun SubmenuItem(
         )
         // Beside the item, its top at the item's top (a menu opens below its anchor).
         val offset = with(LocalDensity.current) { DpOffset(width.toDp(), -height.toDp()) }
-        DropdownMenu(
+        MenuSurface(
             expanded = open,
             onDismissRequest = { onOpenChange(false) },
             offset = offset,

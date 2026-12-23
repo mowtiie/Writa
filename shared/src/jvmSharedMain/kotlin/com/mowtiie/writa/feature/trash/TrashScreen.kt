@@ -1,10 +1,7 @@
 package com.mowtiie.writa.feature.trash
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,7 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import com.mowtiie.writa.core.di.appViewModel
+import com.mowtiie.writa.core.ui.IconButton
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.feature.editor.LocalDesktopEditor
 import com.mowtiie.writa.feature.notes.ui.ConfirmDialog
 import com.mowtiie.writa.feature.notes.ui.Confirmation
@@ -133,16 +133,24 @@ fun TrashScreen(
                 TooltipIconButton(label = more, onClick = { menuOpen = true }) {
                     Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.trash_menu_empty)) },
-                        enabled = state.notes.isNotEmpty(),
-                        onClick = {
-                            menuOpen = false
-                            confirmEmpty = true
+                WritaMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    groups =
+                        {
+                            listOf(
+                                listOf(
+                                    MenuEntry(
+                                        stringResource(Res.string.trash_menu_empty),
+                                        enabled = state.notes.isNotEmpty(),
+                                    ) {
+                                        menuOpen = false
+                                        confirmEmpty = true
+                                    },
+                                ),
+                            )
                         },
-                    )
-                }
+                )
             }
         },
     )

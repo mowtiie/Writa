@@ -18,16 +18,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,12 +40,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mowtiie.writa.core.ui.AlertDialog
+import com.mowtiie.writa.core.ui.Button
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.OnShortcut
+import com.mowtiie.writa.core.ui.OutlinedButton
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.core.ui.markdown.ColumnAlignment
 import com.mowtiie.writa.core.ui.markdown.TableDocument
 import com.mowtiie.writa.core.ui.menuItemIcon
@@ -324,36 +324,39 @@ private fun ColumnMenu(
         TooltipIconButton(label = label, onClick = { open = true }, modifier = Modifier.size(32.dp)) {
             Icon(painterResource(Res.drawable.ic_more_horiz), contentDescription = label)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            fun pick(change: TableDocument) {
-                open = false
-                onChange(change)
-            }
-            for ((alignment, name) in listOf(
+
+        fun pick(change: TableDocument) {
+            open = false
+            onChange(change)
+        }
+        val alignments =
+            listOf(
                 ColumnAlignment.Start to Res.string.table_align_start,
                 ColumnAlignment.Center to Res.string.table_align_center,
                 ColumnAlignment.End to Res.string.table_align_end,
-            )) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(name)) },
-                    leadingIcon = menuItemTick(table.alignments[column] == alignment),
-                    onClick = { pick(table.withAlignment(column, alignment)) },
-                )
+            ).map { (alignment, name) ->
+                MenuEntry(stringResource(name), selected = table.alignments[column] == alignment) {
+                    pick(table.withAlignment(column, alignment))
+                }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MenuAction(Res.string.table_insert_left, icon = true) { pick(table.withColumnAt(column)) }
-            MenuAction(Res.string.table_insert_right, icon = true) { pick(table.withColumnAt(column + 1)) }
-            MenuAction(Res.string.table_move_left, enabled = column > 0) {
-                pick(table.withColumnMoved(column, column - 1))
-            }
-            MenuAction(Res.string.table_move_right, enabled = column < table.columns - 1) {
-                pick(table.withColumnMoved(column, column + 1))
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MenuAction(Res.string.table_delete_column, delete = true, enabled = table.columns > 1) {
-                pick(table.withoutColumn(column))
-            }
-        }
+        val moves =
+            listOf(
+                menuAction(Res.string.table_insert_left, icon = true) { pick(table.withColumnAt(column)) },
+                menuAction(Res.string.table_insert_right, icon = true) { pick(table.withColumnAt(column + 1)) },
+                menuAction(Res.string.table_move_left, enabled = column > 0) {
+                    pick(table.withColumnMoved(column, column - 1))
+                },
+                menuAction(Res.string.table_move_right, enabled = column < table.columns - 1) {
+                    pick(table.withColumnMoved(column, column + 1))
+                },
+            )
+        val removal =
+            listOf(
+                menuAction(Res.string.table_delete_column, delete = true, enabled = table.columns > 1) {
+                    pick(table.withoutColumn(column))
+                },
+            )
+        WritaMenu(expanded = open, onDismissRequest = { open = false }, groups = { listOf(alignments, moves, removal) })
     }
 }
 
@@ -370,34 +373,36 @@ private fun RowMenu(
         TooltipIconButton(label = label, onClick = { open = true }, modifier = Modifier.size(32.dp)) {
             Icon(painterResource(Res.drawable.ic_more_horiz), contentDescription = label)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            fun pick(change: TableDocument) {
-                open = false
-                onChange(change)
-            }
-            MenuAction(Res.string.table_insert_above, icon = true) { pick(table.withRowAt(row)) }
-            MenuAction(Res.string.table_insert_below, icon = true) { pick(table.withRowAt(row + 1)) }
-            MenuAction(Res.string.table_move_up, enabled = row > 0) { pick(table.withRowMoved(row, row - 1)) }
-            MenuAction(Res.string.table_move_down, enabled = row < table.rows.size - 1) {
-                pick(table.withRowMoved(row, row + 1))
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            MenuAction(Res.string.table_delete_row, delete = true) { pick(table.withoutRow(row)) }
+
+        fun pick(change: TableDocument) {
+            open = false
+            onChange(change)
         }
+        val moves =
+            listOf(
+                menuAction(Res.string.table_insert_above, icon = true) { pick(table.withRowAt(row)) },
+                menuAction(Res.string.table_insert_below, icon = true) { pick(table.withRowAt(row + 1)) },
+                menuAction(Res.string.table_move_up, enabled = row > 0) { pick(table.withRowMoved(row, row - 1)) },
+                menuAction(Res.string.table_move_down, enabled = row < table.rows.size - 1) {
+                    pick(table.withRowMoved(row, row + 1))
+                },
+            )
+        val removal = listOf(menuAction(Res.string.table_delete_row, delete = true) { pick(table.withoutRow(row)) })
+        WritaMenu(expanded = open, onDismissRequest = { open = false }, groups = { listOf(moves, removal) })
     }
 }
 
-/** A menu item, with the add or delete icon in front, or the same space left blank so the names line up. */
+/** A menu row, with the add or delete icon in front, or the same space left blank so the names line up. */
 @Composable
-private fun MenuAction(
+private fun menuAction(
     name: org.jetbrains.compose.resources.StringResource,
     icon: Boolean = false,
     delete: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = { Text(stringResource(name)) },
+): MenuEntry =
+    MenuEntry(
+        stringResource(name),
         leadingIcon =
             when {
                 delete -> menuItemIcon(Res.drawable.ic_delete)
@@ -407,4 +412,3 @@ private fun MenuAction(
         enabled = enabled,
         onClick = onClick,
     )
-}

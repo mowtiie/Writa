@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.EmptyIcon
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
 import com.mowtiie.writa.core.ui.OnShortcut
@@ -266,12 +266,7 @@ private fun EmptyNotebooks(text: String) {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxSize().padding(36.dp),
     ) {
-        Icon(
-            painterResource(Res.drawable.ic_notebook),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(64.dp),
-        )
+        EmptyIcon(Res.drawable.ic_notebook)
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,

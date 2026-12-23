@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -195,19 +193,21 @@ private fun ChoiceItem(
                     Text(current, style = MaterialTheme.typography.labelLarge)
                     Icon(painterResource(Res.drawable.ic_arrow_drop_down), contentDescription = null)
                 }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    item.options.forEachIndexed { index, option ->
-                        DropdownMenuItem(
-                            text = { Text(option) },
-                            leadingIcon = menuItemTick(index == item.selected),
-                            onClick = {
-                                open = false
-                                item.onSelect(index)
-                            },
-                            modifier = Modifier.semantics { selected = index == item.selected },
-                        )
-                    }
-                }
+                WritaMenu(
+                    expanded = open,
+                    onDismissRequest = { open = false },
+                    groups =
+                        {
+                            listOf(
+                                item.options.mapIndexed { index, option ->
+                                    MenuEntry(option, selected = index == item.selected) {
+                                        open = false
+                                        item.onSelect(index)
+                                    }
+                                },
+                            )
+                        },
+                )
             }
         },
         modifier =

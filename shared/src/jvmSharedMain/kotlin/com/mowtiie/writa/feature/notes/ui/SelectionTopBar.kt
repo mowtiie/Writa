@@ -1,8 +1,6 @@
 package com.mowtiie.writa.feature.notes.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +18,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_close
@@ -83,17 +83,21 @@ internal fun SelectionTopBar(
                     TooltipIconButton(label = more, onClick = { menuOpen = true }) {
                         Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        for (action in menu) {
-                            DropdownMenuItem(
-                                text = { Text(action.label) },
-                                onClick = {
-                                    menuOpen = false
-                                    onAction(action)
-                                },
-                            )
-                        }
-                    }
+                    WritaMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        groups =
+                            {
+                                listOf(
+                                    menu.map { action ->
+                                        MenuEntry(action.label) {
+                                            menuOpen = false
+                                            onAction(action)
+                                        }
+                                    },
+                                )
+                            },
+                    )
                 }
             }
         },

@@ -21,7 +21,6 @@ import androidx.compose.material3.ScrollField
 import androidx.compose.material3.ScrollFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberScrollFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.AlertDialog
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.ic_add

@@ -267,6 +267,8 @@
     <string name="tag_filter_more">More (%1$d)</string>
     <string name="tag_filter_match_all">Match all</string>
     <string name="tag_filter_match_any">Match any</string>
+    <string name="tag_filter_all">All</string>
+    <string name="tag_filter_any">Any</string>
     <string name="notes_tag_title">#%1$s</string>
     <string name="notes_loading">Loading notes…</string>
     <string name="notes_pinned">Pinned</string>

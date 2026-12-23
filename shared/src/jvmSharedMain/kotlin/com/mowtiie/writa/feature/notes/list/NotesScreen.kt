@@ -48,15 +48,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +65,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -126,19 +120,27 @@ import com.mowtiie.writa.core.ui.BackHandler
 import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
+import com.mowtiie.writa.core.ui.EmptyIcon
+import com.mowtiie.writa.core.ui.FilledTonalButton
+import com.mowtiie.writa.core.ui.IconButton
+import com.mowtiie.writa.core.ui.Loading
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalDrawerAlwaysShown
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.ReadableColumn
 import com.mowtiie.writa.core.ui.RightClickItem
 import com.mowtiie.writa.core.ui.RightClickMenu
 import com.mowtiie.writa.core.ui.ScrollToTopWhenFirstItemChanges
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.core.ui.columnTopBarColors
+import com.mowtiie.writa.core.ui.menuItemIcon
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -736,30 +738,24 @@ private fun NotebookMenuButton(
         TooltipIconButton(label = more, onClick = { open = true }) {
             Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val items =
-                listOf(
-                    Triple(NotebookAction.NewInside, Res.string.notebook_new_sub, Res.drawable.ic_plus),
-                    Triple(
-                        NotebookAction.TogglePin,
-                        if (notebook.pinned) Res.string.notebook_unpin else Res.string.notebook_pin,
-                        if (notebook.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
-                    ),
-                    Triple(NotebookAction.Rename, Res.string.notebook_rename, Res.drawable.ic_edit),
-                    Triple(NotebookAction.Move, Res.string.notebook_move_notebook, Res.drawable.ic_notebook),
-                    Triple(NotebookAction.Delete, Res.string.notebook_delete, Res.drawable.ic_delete),
-                )
-            for ((action, label, icon) in items) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-                    onClick = {
-                        open = false
-                        navigation.onNotebookAction(notebook.id, action)
-                    },
-                )
+        val entries =
+            listOf(
+                Triple(NotebookAction.NewInside, Res.string.notebook_new_sub, Res.drawable.ic_plus),
+                Triple(
+                    NotebookAction.TogglePin,
+                    if (notebook.pinned) Res.string.notebook_unpin else Res.string.notebook_pin,
+                    if (notebook.pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
+                ),
+                Triple(NotebookAction.Rename, Res.string.notebook_rename, Res.drawable.ic_edit),
+                Triple(NotebookAction.Move, Res.string.notebook_move_notebook, Res.drawable.ic_notebook),
+                Triple(NotebookAction.Delete, Res.string.notebook_delete, Res.drawable.ic_delete),
+            ).map { (action, label, icon) ->
+                MenuEntry(stringResource(label), menuItemIcon(icon)) {
+                    open = false
+                    navigation.onNotebookAction(notebook.id, action)
+                }
             }
-        }
+        WritaMenu(expanded = open, onDismissRequest = { open = false }, groups = { listOf(entries) })
     }
 }
 
@@ -775,23 +771,17 @@ private fun TagMenuButton(
         TooltipIconButton(label = more, onClick = { open = true }) {
             Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val items =
-                listOf(
-                    Triple(TagAction.Rename, Res.string.tag_rename, Res.drawable.ic_edit),
-                    Triple(TagAction.Delete, Res.string.tag_delete, Res.drawable.ic_delete),
-                )
-            for ((action, label, icon) in items) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-                    onClick = {
-                        open = false
-                        navigation.onTagAction(tag, action)
-                    },
-                )
+        val entries =
+            listOf(
+                Triple(TagAction.Rename, Res.string.tag_rename, Res.drawable.ic_edit),
+                Triple(TagAction.Delete, Res.string.tag_delete, Res.drawable.ic_delete),
+            ).map { (action, label, icon) ->
+                MenuEntry(stringResource(label), menuItemIcon(icon)) {
+                    open = false
+                    navigation.onTagAction(tag, action)
+                }
             }
-        }
+        WritaMenu(expanded = open, onDismissRequest = { open = false }, groups = { listOf(entries) })
     }
 }
 
@@ -1355,7 +1345,7 @@ private fun LoadingState() {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxSize().semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        CircularProgressIndicator()
+        Loading()
         Text(
             text = stringResource(Res.string.notes_loading),
             style = MaterialTheme.typography.bodyLarge,
@@ -1408,19 +1398,14 @@ private fun EmptyState(
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxSize(),
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(EMPTY_ICON_SIZE),
-        )
+        EmptyIcon(icon)
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(start = 36.dp, top = 8.dp, end = 36.dp),
+            modifier = Modifier.padding(start = 36.dp, top = 16.dp, end = 36.dp),
         )
         if (reason == EmptyReason.LoadFailed) {
             FilledTonalButton(onClick = onRetry, modifier = Modifier.padding(top = 16.dp)) {
@@ -1429,8 +1414,6 @@ private fun EmptyState(
         }
     }
 }
-
-private val EMPTY_ICON_SIZE = 125.dp
 
 /**
  * A note in the list that swipes open to Pin, Archive and Trash. A long press selects it; while the list is selecting

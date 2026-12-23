@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assume.assumeTrue
@@ -36,7 +37,7 @@ class TagFilterTest {
             waitUntil("only notes with both", UI_TIMEOUT_MS) { shows("Report").not() }
             screenshot("tag-filter")
 
-            onNodeWithText("Match all").performClick()
+            onNodeWithContentDescription("Match any").performClick()
             waitUntil("notes with either", UI_TIMEOUT_MS) { shows("Report") && shows("Recipes") }
 
             onNodeWithText("Clear").performClick()

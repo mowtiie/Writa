@@ -1,8 +1,6 @@
 package com.mowtiie.writa.feature.notes.ui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,9 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.TooltipIconButton
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.shared.generated.resources.Res
-import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_sort
 import com.mowtiie.writa.shared.generated.resources.notes_menu_sort
 import org.jetbrains.compose.resources.StringResource
@@ -41,21 +40,20 @@ internal fun <T> SortMenuButton(
         TooltipIconButton(label = sort, onClick = { open = true }) {
             Icon(painterResource(Res.drawable.ic_sort), contentDescription = sort)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (option in options) {
-                val checked = option == current
-                DropdownMenuItem(
-                    text = { Text(stringResource(label(option))) },
-                    trailingIcon = {
-                        if (checked) Icon(painterResource(Res.drawable.ic_check), contentDescription = null)
-                    },
-                    onClick = {
-                        open = false
-                        onSelected(option)
-                    },
-                    modifier = Modifier.semantics { selected = checked },
-                )
-            }
-        }
+        WritaMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            groups =
+                {
+                    listOf(
+                        options.map { option ->
+                            MenuEntry(stringResource(label(option)), selected = option == current) {
+                                open = false
+                                onSelected(option)
+                            }
+                        },
+                    )
+                },
+        )
     }
 }

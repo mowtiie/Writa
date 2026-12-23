@@ -109,7 +109,7 @@ import com.mowtiie.writa.shared.generated.resources.notes_undo
 import com.mowtiie.writa.shared.generated.resources.settings_sign_out
 import com.mowtiie.writa.shared.generated.resources.settings_sync_now
 import com.mowtiie.writa.shared.generated.resources.tag_filter_clear
-import com.mowtiie.writa.shared.generated.resources.tag_filter_match_all
+import com.mowtiie.writa.shared.generated.resources.tag_filter_match_any
 import com.mowtiie.writa.shared.generated.resources.tags_dialog_done
 import com.mowtiie.writa.text
 import org.junit.Assert.assertEquals
@@ -184,7 +184,7 @@ class NotesScreenTest {
         show(NoteListUiState(isLoaded = true, isSyncing = true, tagFilter = filter))
 
         rule.onNodeWithText("#home").performClick()
-        rule.onNodeWithText(text(Res.string.tag_filter_match_all)).performClick()
+        rule.onNodeWithContentDescription(text(Res.string.tag_filter_match_any)).performClick()
         rule.onNodeWithText(text(Res.string.tag_filter_clear)).performClick()
 
         assertEquals(listOf("tag:home", "matchAll:false", "clearTags"), calls)

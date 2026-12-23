@@ -20,17 +20,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -75,12 +70,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mowtiie.writa.core.ui.Button
+import com.mowtiie.writa.core.ui.IconButton
+import com.mowtiie.writa.core.ui.IconToggleButton
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TextMenuItem
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LocalRenderMarkdown
 import com.mowtiie.writa.core.ui.markdown.LocalTableEdit
@@ -92,7 +92,6 @@ import com.mowtiie.writa.core.ui.markdown.setHeading
 import com.mowtiie.writa.core.ui.markdown.tableAction
 import com.mowtiie.writa.core.ui.menuItemIcon
 import com.mowtiie.writa.core.ui.menuItemKeys
-import com.mowtiie.writa.core.ui.menuItemTick
 import com.mowtiie.writa.feature.notes.list.NoteDates
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.editor_add_tag
@@ -119,7 +118,6 @@ import com.mowtiie.writa.shared.generated.resources.editor_undo
 import com.mowtiie.writa.shared.generated.resources.editor_view
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_back
 import com.mowtiie.writa.shared.generated.resources.ic_arrow_drop_down
-import com.mowtiie.writa.shared.generated.resources.ic_check
 import com.mowtiie.writa.shared.generated.resources.ic_check_circle
 import com.mowtiie.writa.shared.generated.resources.ic_copy
 import com.mowtiie.writa.shared.generated.resources.ic_edit
@@ -796,20 +794,26 @@ private fun TextStyleMenu(
                 }
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for (choice in TextStyles) {
-                DropdownMenuItem(
-                    text = { Text(styleName(choice), style = styleTypography(choice)) },
-                    leadingIcon = menuItemTick(choice == level),
-                    trailingIcon = menuItemKeys(Shortcut.TextStyles[choice].keys),
-                    onClick = {
-                        open = false
-                        onPick(choice)
-                    },
-                    modifier = Modifier.semantics { selected = choice == level },
-                )
-            }
-        }
+        WritaMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            groups =
+                {
+                    listOf(
+                        TextStyles.map { choice ->
+                            MenuEntry(
+                                styleName(choice),
+                                trailingIcon = menuItemKeys(Shortcut.TextStyles[choice].keys),
+                                selected = choice == level,
+                                textStyle = styleTypography(choice),
+                            ) {
+                                open = false
+                                onPick(choice)
+                            }
+                        },
+                    )
+                },
+        )
     }
 }
 
@@ -869,30 +873,27 @@ private fun OverflowButton(groups: List<List<BarItem>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         BarButton(BarItem(stringResource(Res.string.editor_format_more), Res.drawable.ic_more_horiz) { open = true })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            for ((index, group) in groups.withIndex()) {
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                for (item in group) {
-                    val on = item.checked == true
-                    DropdownMenuItem(
-                        text = {
-                            Text(
+        WritaMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            groups =
+                {
+                    groups.map { group ->
+                        group.map { item ->
+                            MenuEntry(
                                 item.label,
-                                color = if (on) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                            )
-                        },
-                        leadingIcon = menuItemIcon(item.icon),
-                        trailingIcon = menuItemKeys(item.shortcut),
-                        enabled = item.enabled,
-                        onClick = {
-                            open = false
-                            item.onClick()
-                        },
-                        modifier = Modifier.semantics { if (item.checked != null) selected = on },
-                    )
-                }
-            }
-        }
+                                leadingIcon = menuItemIcon(item.icon),
+                                trailingIcon = menuItemKeys(item.shortcut),
+                                enabled = item.enabled,
+                                selected = item.checked,
+                            ) {
+                                open = false
+                                item.onClick()
+                            }
+                        }
+                    }
+                },
+        )
     }
 }
 

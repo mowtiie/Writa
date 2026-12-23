@@ -41,16 +41,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.UndoState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +57,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
@@ -125,13 +119,19 @@ import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.EditorOpenMode
+import com.mowtiie.writa.core.ui.IconButton
+import com.mowtiie.writa.core.ui.IconToggleButton
+import com.mowtiie.writa.core.ui.Loading
 import com.mowtiie.writa.core.ui.LocalDisplayPrefs
 import com.mowtiie.writa.core.ui.LocalShortcuts
+import com.mowtiie.writa.core.ui.MenuEntry
 import com.mowtiie.writa.core.ui.OnShortcut
 import com.mowtiie.writa.core.ui.Shortcut
+import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TextFieldMenu
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
+import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.core.ui.markdown.FormatAction
 import com.mowtiie.writa.core.ui.markdown.LinkQuery
 import com.mowtiie.writa.core.ui.markdown.ListContinuationInput
@@ -690,47 +690,47 @@ internal fun EditorMoreMenu(
         TooltipIconButton(label = more, onClick = { menuOpen = true }) {
             Icon(painterResource(Res.drawable.ic_more_vert), contentDescription = more)
         }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            val pinned = state.draft.pinned
-            MenuItem(
-                label = stringResource(pinToggleLabel(pinned)),
-                // Filled when pinned, outlined when not, as in the list.
-                icon = if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline,
-                onClick = {
+        val pinned = state.draft.pinned
+        val note =
+            listOf(
+                MenuEntry(
+                    stringResource(pinToggleLabel(pinned)),
+                    // Filled when pinned, outlined when not, as in the list.
+                    leadingIcon = menuItemIcon(if (pinned) Res.drawable.ic_pin else Res.drawable.ic_pin_outline),
+                ) {
                     menuOpen = false
                     actions.onPinToggle()
                 },
-            )
-            MenuItem(
-                label = stringResource(Res.string.editor_menu_tags),
-                icon = Res.drawable.ic_label,
-                onClick = {
+                MenuEntry(stringResource(Res.string.editor_menu_tags), menuItemIcon(Res.drawable.ic_label)) {
                     menuOpen = false
                     onOpenTags()
                 },
             )
-            // Only a saved note can be archived or moved to the trash.
-            if (!state.isNew) {
-                MenuItem(
-                    label = stringResource(archiveToggleLabel(state.archived)),
-                    icon = Res.drawable.ic_archive,
-                    enabled = !state.isSaving,
-                    onClick = {
+        // Only a saved note can be archived or moved to the trash.
+        val filing =
+            if (state.isNew) {
+                emptyList()
+            } else {
+                listOf(
+                    MenuEntry(
+                        stringResource(archiveToggleLabel(state.archived)),
+                        leadingIcon = menuItemIcon(Res.drawable.ic_archive),
+                        enabled = !state.isSaving,
+                    ) {
                         menuOpen = false
                         actions.onArchiveToggle()
                     },
-                )
-                MenuItem(
-                    label = stringResource(Res.string.editor_menu_delete),
-                    icon = Res.drawable.ic_delete,
-                    enabled = !state.isSaving,
-                    onClick = {
+                    MenuEntry(
+                        stringResource(Res.string.editor_menu_delete),
+                        leadingIcon = menuItemIcon(Res.drawable.ic_delete),
+                        enabled = !state.isSaving,
+                    ) {
                         menuOpen = false
                         onTrash()
                     },
                 )
             }
-        }
+        WritaMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, groups = { listOf(note, filing) })
     }
 }
 
@@ -1692,7 +1692,7 @@ private fun LoadingNote() {
         verticalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxSize(),
     ) {
-        CircularProgressIndicator()
+        Loading()
         Text(
             text = stringResource(Res.string.editor_loading),
             style = MaterialTheme.typography.bodyLarge,
@@ -1825,19 +1825,3 @@ val LocalTableInsert = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Copies the table at an offset in the note as CSV, and says so; provided by the editor. */
 val LocalTableCopy = staticCompositionLocalOf<((Int) -> Unit)?> { null }
-
-/** An item of the editor's ⋮ menu, its icon in front. */
-@Composable
-private fun MenuItem(
-    label: String,
-    icon: DrawableResource,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    DropdownMenuItem(
-        text = { Text(label) },
-        leadingIcon = menuItemIcon(icon),
-        enabled = enabled,
-        onClick = onClick,
-    )
-}
