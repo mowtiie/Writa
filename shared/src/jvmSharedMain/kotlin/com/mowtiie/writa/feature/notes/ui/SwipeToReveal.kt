@@ -89,7 +89,8 @@ internal fun SwipeToReveal(
     val swipes = enabled && LocalShortcuts.current == null
     val state = remember { AnchoredDraggableState(RevealValue.Closed) }
     val scope = rememberCoroutineScope()
-    val close: () -> Unit = { scope.launch { state.animateTo(RevealValue.Closed) } }
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val close: () -> Unit = { scope.launch { state.animateTo(RevealValue.Closed, spring) } }
     val toStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
     // The buttons are pills as tall as the item, with a width set by PILL_RATIO.
     var itemHeight by remember { mutableIntStateOf(0) }
@@ -114,7 +115,7 @@ internal fun SwipeToReveal(
     LaunchedEffect(closeRequested) {
         snapshotFlow { closeRequested && state.settledValue == RevealValue.Open }
             .filter { it }
-            .collect { state.animateTo(RevealValue.Closed) }
+            .collect { state.animateTo(RevealValue.Closed, spring) }
     }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -198,7 +199,7 @@ internal fun SwipeToReveal(
                     state = state,
                     orientation = Orientation.Horizontal,
                     enabled = swipes,
-                    flingBehavior = AnchoredDraggableDefaults.flingBehavior(state),
+                    flingBehavior = AnchoredDraggableDefaults.flingBehavior(state, animationSpec = spring),
                 ),
         ) { content(moved, close) }
     }

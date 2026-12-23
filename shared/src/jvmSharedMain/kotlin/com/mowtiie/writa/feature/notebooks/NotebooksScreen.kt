@@ -47,6 +47,7 @@ import com.mowtiie.writa.core.ui.Shortcut
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.columnTopBarColors
+import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.theme.notebookColor
 import com.mowtiie.writa.feature.notes.list.DesktopListHeader
@@ -179,12 +180,14 @@ fun NotebooksScreen(
                 ) {
                     if (query.isEmpty()) {
                         items(state.rows, key = { it.id }) { node ->
-                            NotebookTreeRow(
-                                node = node,
-                                onOpen = { navigation.onOpenNotebook(node.id) },
-                                onToggle = { open -> state.onToggle(node.id, open) },
-                                onAction = { action -> navigation.onAction(node.id, action) },
-                            )
+                            Box(movingItem()) {
+                                NotebookTreeRow(
+                                    node = node,
+                                    onOpen = { navigation.onOpenNotebook(node.id) },
+                                    onToggle = { open -> state.onToggle(node.id, open) },
+                                    onAction = { action -> navigation.onAction(node.id, action) },
+                                )
+                            }
                         }
                         // Shown while a notebook is dragged: dropped on it, the notebook goes to the top level.
                         item(key = "top-level-strip") { LocalNotebookDrag.current?.let { TopLevelDropStrip(it) } }
@@ -193,11 +196,13 @@ fun NotebooksScreen(
                             val total =
                                 (state.counts[match.id] ?: 0) +
                                     NotebookTree.descendantIds(state.all, match.id).sumOf { state.counts[it] ?: 0 }
-                            NotebookMatchRow(
-                                match = match,
-                                count = total,
-                                onOpen = { navigation.onOpenNotebook(match.id) },
-                            )
+                            Box(movingItem()) {
+                                NotebookMatchRow(
+                                    match = match,
+                                    count = total,
+                                    onOpen = { navigation.onOpenNotebook(match.id) },
+                                )
+                            }
                         }
                     }
                 }

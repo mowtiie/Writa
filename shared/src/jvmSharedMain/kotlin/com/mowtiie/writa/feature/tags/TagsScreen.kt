@@ -72,6 +72,7 @@ import com.mowtiie.writa.core.ui.TextButton
 import com.mowtiie.writa.core.ui.TooltipIconButton
 import com.mowtiie.writa.core.ui.TopBarTitle
 import com.mowtiie.writa.core.ui.columnTopBarColors
+import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.feature.notes.Tags
 import com.mowtiie.writa.feature.notes.list.DesktopListHeader
@@ -250,21 +251,23 @@ fun TagsScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     itemsIndexed(state.tags, key = { _, tag -> tag.name.lowercase() }) { index, tag ->
-                        TagRow(
-                            tag = tag,
-                            shapes = ListItemDefaults.segmentedShapes(index = index, count = state.tags.size),
-                            closeRequested = openTag != tag.name,
-                            onOpened = { openTag = tag.name },
-                            onOpen = { navigation.onOpenTag(tag.name) },
-                            onRename = {
-                                openTag = null
-                                renaming = tag.name
-                            },
-                            onDelete = {
-                                openTag = null
-                                deleting = tag.name
-                            },
-                        )
+                        Box(movingItem()) {
+                            TagRow(
+                                tag = tag,
+                                shapes = ListItemDefaults.segmentedShapes(index = index, count = state.tags.size),
+                                closeRequested = openTag != tag.name,
+                                onOpened = { openTag = tag.name },
+                                onOpen = { navigation.onOpenTag(tag.name) },
+                                onRename = {
+                                    openTag = null
+                                    renaming = tag.name
+                                },
+                                onDelete = {
+                                    openTag = null
+                                    deleting = tag.name
+                                },
+                            )
+                        }
                     }
                 }
                 state.empty?.let { EmptyTags(it) }

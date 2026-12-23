@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -419,9 +420,11 @@ private fun SideSheet(
                     onClick = onDismiss,
                 ),
         ) {
+            // An effects spring, which does not overshoot: an overshoot would show a gap at the window's edge.
+            val slide = MaterialTheme.motionScheme.defaultEffectsSpec<IntOffset>()
             AnimatedVisibility(
                 visibleState = shown,
-                enter = slideInHorizontally { it },
+                enter = slideInHorizontally(slide) { it },
                 modifier = Modifier.align(Alignment.CenterEnd),
             ) {
                 Surface(

@@ -245,7 +245,15 @@ fun WritaNavHost(
     }
 
     val screens: @Composable () -> Unit = {
-        NavHost(navController = navController, startDestination = NotesRoute) {
+        val moves = navMotion(fadesOnly = style == NavigationStyle.Rail)
+        NavHost(
+            navController = navController,
+            startDestination = NotesRoute,
+            enterTransition = moves.enter,
+            exitTransition = moves.exit,
+            popEnterTransition = moves.popEnter,
+            popExitTransition = moves.popExit,
+        ) {
             when (style) {
                 NavigationStyle.Drawer -> {
                     composable<LoginRoute> { login { navController.popBackStack() } }

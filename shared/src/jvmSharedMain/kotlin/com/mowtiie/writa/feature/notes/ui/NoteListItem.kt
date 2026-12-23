@@ -1,5 +1,10 @@
 package com.mowtiie.writa.feature.notes.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -295,20 +300,30 @@ fun NoteListItem(
 /** A filled check when selected, an empty ring when not. The item's own semantics say which, so it has no label. */
 @Composable
 private fun SelectionMark(selected: Boolean) {
-    if (selected) {
-        Icon(
-            painterResource(Res.drawable.ic_check_circle),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(SelectionMarkSize),
-        )
-    } else {
-        Box(
-            Modifier
-                .size(SelectionMarkSize)
-                .padding(2.dp)
-                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
-        )
+    val motion = MaterialTheme.motionScheme
+    // The tick pops in as a note is picked.
+    AnimatedContent(
+        targetState = selected,
+        transitionSpec = {
+            scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()) togetherWith
+                fadeOut(motion.fastEffectsSpec())
+        },
+    ) { ticked ->
+        if (ticked) {
+            Icon(
+                painterResource(Res.drawable.ic_check_circle),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(SelectionMarkSize),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(SelectionMarkSize)
+                    .padding(2.dp)
+                    .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape),
+            )
+        }
     }
 }
 

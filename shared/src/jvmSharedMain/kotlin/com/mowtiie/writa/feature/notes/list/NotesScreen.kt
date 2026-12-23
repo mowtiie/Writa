@@ -121,6 +121,7 @@ import com.mowtiie.writa.core.ui.ChoiceRow
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DrawerButton
 import com.mowtiie.writa.core.ui.EmptyIcon
+import com.mowtiie.writa.core.ui.FadeBetween
 import com.mowtiie.writa.core.ui.FilledTonalButton
 import com.mowtiie.writa.core.ui.IconButton
 import com.mowtiie.writa.core.ui.Loading
@@ -141,6 +142,7 @@ import com.mowtiie.writa.core.ui.WithoutPersonalizedLearning
 import com.mowtiie.writa.core.ui.WritaMenu
 import com.mowtiie.writa.core.ui.columnTopBarColors
 import com.mowtiie.writa.core.ui.menuItemIcon
+import com.mowtiie.writa.core.ui.movingItem
 import com.mowtiie.writa.core.ui.paneColor
 import com.mowtiie.writa.core.ui.rememberNoteTextActions
 import com.mowtiie.writa.core.ui.submitOnHardwareEnter
@@ -434,59 +436,69 @@ fun NotesScreen(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 Column {
-                    when {
-                        state.isSelecting -> {
-                            SelectionTopBar(
-                                count = state.selected.size,
-                                actions =
-                                    selectionActions(
-                                        state = state,
-                                        actions = actions,
-                                        onShare = if (noteText.canShare) noteText::share else null,
-                                        onCopy = { note ->
-                                            if (noteText.copy(note)) scope.launch { snackbarHost.showSnackbar(copied) }
-                                        },
-                                        onDiscard = { confirmDiscard = true },
-                                        onTags = {
-                                            openTagging(state.selectedNotes.map { it.id })
-                                            actions.onClearSelection()
-                                        },
-                                        onMove = { openMove(null) },
-                                    ),
-                                onAction = { it.run() },
-                                onClose = actions.onClearSelection,
-                                scrollBehavior = scrollBehavior,
-                            )
-                        }
+                    FadeBetween(state, key = { it.isSelecting }) { shown ->
+                        when {
+                            shown.isSelecting -> {
+                                SelectionTopBar(
+                                    count = shown.selected.size,
+                                    actions =
+                                        selectionActions(
+                                            state = shown,
+                                            actions = actions,
+                                            onShare = if (noteText.canShare) noteText::share else null,
+                                            onCopy = { note ->
+                                                if (noteText.copy(note)) {
+                                                    scope.launch { snackbarHost.showSnackbar(copied) }
+                                                }
+                                            },
+                                            onDiscard = { confirmDiscard = true },
+                                            onTags = {
+                                                openTagging(shown.selectedNotes.map { it.id })
+                                                actions.onClearSelection()
+                                            },
+                                            onMove = { openMove(null) },
+                                        ),
+                                    onAction = { it.run() },
+                                    onClose = actions.onClearSelection,
+                                    scrollBehavior = scrollBehavior,
+                                )
+                            }
 
-                        // The desktop's search is typed in the header's field, not a bar of its own.
-                        desktop -> {
-                            DesktopNotesHeader(
-                                title = viewTitle(state),
-                                search = state.search,
-                                searchOpen = state.isSearchOpen,
-                                state = state,
-                                actions = actions,
-                                navigation = navigation,
-                            )
-                        }
+                            // The desktop's search is typed in the header's field, not a bar of its own.
+                            desktop -> {
+                                DesktopNotesHeader(
+                                    title = viewTitle(shown),
+                                    search = shown.search,
+                                    searchOpen = shown.isSearchOpen,
+                                    state = shown,
+                                    actions = actions,
+                                    navigation = navigation,
+                                )
+                            }
 
-                        state.isSearchOpen -> {
-                            SearchTopBar(state.search, actions.onSearchChange, actions.onSearchClose, scrollBehavior)
-                        }
+                            shown.isSearchOpen -> {
+                                SearchTopBar(
+                                    shown.search,
+                                    actions.onSearchChange,
+                                    actions.onSearchClose,
+                                    scrollBehavior,
+                                )
+                            }
 
-                        else -> {
-                            NotesTopBar(
-                                title = viewTitle(state),
-                                onSearch = actions.onSearchOpen,
-                                state = state,
-                                actions = actions,
-                                navigation = navigation,
-                                scrollBehavior = scrollBehavior,
-                            )
+                            else -> {
+                                NotesTopBar(
+                                    title = viewTitle(shown),
+                                    onSearch = actions.onSearchOpen,
+                                    state = shown,
+                                    actions = actions,
+                                    navigation = navigation,
+                                    scrollBehavior = scrollBehavior,
+                                )
+                            }
                         }
                     }
-                    // A notebook inside another, on the phone: where it sits, as chips under the bar, each a tap up the tree.
+                    // A notebook inside another, on the phone: where it sits, as chips under the bar,
+                    // each a tap up the tree.
                     state.notebook
                         ?.takeIf {
                             !desktop && !state.isSelecting && !state.isSearchOpen &&
@@ -502,11 +514,12 @@ fun NotesScreen(
                 }
             },
             floatingActionButton = {
+                val motion = MaterialTheme.motionScheme
                 // The desktop's New note is in the rail; only a narrow window, with no rail beside the list, has this.
                 AnimatedVisibility(
                     visible = !state.isSelecting && !(desktop && LocalDrawerAlwaysShown.current) && fabVisible,
-                    enter = scaleIn() + fadeIn(),
-                    exit = scaleOut() + fadeOut(),
+                    enter = scaleIn(motion.fastSpatialSpec()) + fadeIn(motion.fastEffectsSpec()),
+                    exit = scaleOut(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
                 ) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         // Sync, above New note, while there is an account to sync with (the desktop's is in the rail).
@@ -1270,27 +1283,29 @@ private fun NoteList(
     ) {
         fun group(notes: List<NoteListItem>) {
             itemsIndexed(notes, key = { _, item -> item.key }) { index, item ->
-                SwipeableNote(
-                    item = item,
-                    dates = dates,
-                    shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
-                    actions = actions,
-                    navigation = navigation,
-                    // Selecting closes a swiped-open note.
-                    selected = if (state.isSelecting) item.key in state.selected else null,
-                    selectionSize = state.selected.size,
-                    closeRequested = state.isSelecting || openNote != item.note.id,
-                    onOpened = { openNote = item.note.id },
-                    notebook = paths[item.note.notebookId],
-                    dragIds = {
-                        // A selected note drags all that are selected; any other, itself.
-                        if (state.isSelecting && item.key in state.selected) {
-                            state.selectedNotes.map { it.id }
-                        } else {
-                            listOf(item.note.id)
-                        }
-                    },
-                )
+                Box(movingItem()) {
+                    SwipeableNote(
+                        item = item,
+                        dates = dates,
+                        shapes = ListItemDefaults.segmentedShapes(index = index, count = notes.size),
+                        actions = actions,
+                        navigation = navigation,
+                        // Selecting closes a swiped-open note.
+                        selected = if (state.isSelecting) item.key in state.selected else null,
+                        selectionSize = state.selected.size,
+                        closeRequested = state.isSelecting || openNote != item.note.id,
+                        onOpened = { openNote = item.note.id },
+                        notebook = paths[item.note.notebookId],
+                        dragIds = {
+                            // A selected note drags all that are selected; any other, itself.
+                            if (state.isSelecting && item.key in state.selected) {
+                                state.selectedNotes.map { it.id }
+                            } else {
+                                listOf(item.note.id)
+                            }
+                        },
+                    )
+                }
             }
         }
 
@@ -1298,11 +1313,11 @@ private fun NoteList(
             item(
                 key = "header_pinned",
                 contentType = "header",
-            ) { SectionHeader(Res.string.notes_section_pinned, top = 8.dp) }
+            ) { SectionHeader(Res.string.notes_section_pinned, top = 8.dp, modifier = movingItem()) }
             group(pinned)
             if (unpinned.isNotEmpty()) {
                 item(key = "header_unpinned", contentType = "header") {
-                    SectionHeader(Res.string.notes_section_unpinned, top = 24.dp)
+                    SectionHeader(Res.string.notes_section_unpinned, top = 24.dp, modifier = movingItem())
                 }
             }
         }
@@ -1324,13 +1339,14 @@ private fun NoteList(
 private fun SectionHeader(
     title: StringResource,
     top: Dp,
+    modifier: Modifier = Modifier,
 ) {
     Text(
         text = stringResource(title),
         style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 // In line with the text inside the notes.
                 .padding(start = 16.dp, end = 16.dp, top = top, bottom = 8.dp)

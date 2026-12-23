@@ -119,6 +119,7 @@ import com.mowtiie.writa.core.ui.CollectEvents
 import com.mowtiie.writa.core.ui.DialogContent
 import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.EditorOpenMode
+import com.mowtiie.writa.core.ui.FadeBetween
 import com.mowtiie.writa.core.ui.IconButton
 import com.mowtiie.writa.core.ui.IconToggleButton
 import com.mowtiie.writa.core.ui.Loading
@@ -747,12 +748,14 @@ private fun EditorPages(
         WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags, markdown = false) }
         return
     }
-    if (state.mode == EditorMode.Preview) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            NotePreview(state, content, Modifier.widthIn(max = writingWidth()), onJumped = actions.onJumped)
+    FadeBetween(state.mode, key = { it }, Modifier.fillMaxSize()) { mode ->
+        if (mode == EditorMode.Preview) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                NotePreview(state, content, Modifier.widthIn(max = writingWidth()), onJumped = actions.onJumped)
+            }
+        } else {
+            WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
         }
-    } else {
-        WithoutPersonalizedLearning { WritePage(state, actions, content, onOpenTags) }
     }
 }
 
