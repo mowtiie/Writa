@@ -337,6 +337,7 @@ class NotesScreenTest {
     fun backClosesTheAddMenu() {
         show()
         rule.onNodeWithContentDescription(text(Res.string.notes_add_note)).performClick()
+        rule.onNodeWithText(text(Res.string.notes_new_checklist_item)).assertIsDisplayed()
 
         pressBack()
 
