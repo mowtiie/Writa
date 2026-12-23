@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mowtiie.writa.core.ui.DisplayPrefs
 import com.mowtiie.writa.core.ui.HeadingsFont
+import com.mowtiie.writa.core.ui.platformMotionScheme
 
 @Composable
 fun WritaTheme(
@@ -41,7 +42,12 @@ fun WritaTheme(
         }
     val density = LocalDensity.current
     val sized = Density(density.density, density.fontScale * display.interfaceSize.scale)
-    MaterialTheme(colorScheme = colorScheme, typography = typography, shapes = shapesFor(display.corners.scale)) {
+    MaterialTheme(
+        colorScheme = colorScheme,
+        motionScheme = platformMotionScheme(),
+        shapes = shapesFor(display.corners.scale),
+        typography = typography,
+    ) {
         CompositionLocalProvider(LocalSerifFont provides headings, LocalDensity provides sized, content = content)
     }
 }

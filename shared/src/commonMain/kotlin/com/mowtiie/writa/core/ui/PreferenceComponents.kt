@@ -110,7 +110,7 @@ fun PreferenceGroup(
 private fun PreferenceHeader(title: StringResource) {
     Text(
         text = stringResource(title),
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
         modifier =
             Modifier

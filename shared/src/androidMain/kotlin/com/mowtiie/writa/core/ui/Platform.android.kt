@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import com.mowtiie.writa.core.ui.theme.motionSchemeFor
 import com.mowtiie.writa.feature.notes.Note
 
 @Composable
@@ -28,6 +30,9 @@ actual fun FilterObscuredTouches() {
 
 /** The phone has no pointer to change; a mouse on it keeps the usual one. */
 actual val ResizeHorizontalPointerIcon: PointerIcon = PointerIcon.Default
+
+@Composable
+actual fun platformMotionScheme(): MotionScheme = motionSchemeFor(animations = true, expressive = true)
 
 actual val dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 

@@ -23,9 +23,9 @@ class BundledFonts(
 @Composable
 internal expect fun bundledFonts(): BundledFonts?
 
-/** Every style of this typography in [family]. */
+/** Every style of this typography in [family], the emphasized ones too. */
 internal fun Typography.inFamily(family: FontFamily): Typography =
-    Typography(
+    copy(
         displayLarge = displayLarge.copy(fontFamily = family),
         displayMedium = displayMedium.copy(fontFamily = family),
         displaySmall = displaySmall.copy(fontFamily = family),
@@ -41,4 +41,19 @@ internal fun Typography.inFamily(family: FontFamily): Typography =
         labelLarge = labelLarge.copy(fontFamily = family),
         labelMedium = labelMedium.copy(fontFamily = family),
         labelSmall = labelSmall.copy(fontFamily = family),
+        displayLargeEmphasized = displayLargeEmphasized.copy(fontFamily = family),
+        displayMediumEmphasized = displayMediumEmphasized.copy(fontFamily = family),
+        displaySmallEmphasized = displaySmallEmphasized.copy(fontFamily = family),
+        headlineLargeEmphasized = headlineLargeEmphasized.copy(fontFamily = family),
+        headlineMediumEmphasized = headlineMediumEmphasized.copy(fontFamily = family),
+        headlineSmallEmphasized = headlineSmallEmphasized.copy(fontFamily = family),
+        titleLargeEmphasized = titleLargeEmphasized.copy(fontFamily = family),
+        titleMediumEmphasized = titleMediumEmphasized.copy(fontFamily = family),
+        titleSmallEmphasized = titleSmallEmphasized.copy(fontFamily = family),
+        bodyLargeEmphasized = bodyLargeEmphasized.copy(fontFamily = family),
+        bodyMediumEmphasized = bodyMediumEmphasized.copy(fontFamily = family),
+        bodySmallEmphasized = bodySmallEmphasized.copy(fontFamily = family),
+        labelLargeEmphasized = labelLargeEmphasized.copy(fontFamily = family),
+        labelMediumEmphasized = labelMediumEmphasized.copy(fontFamily = family),
+        labelSmallEmphasized = labelSmallEmphasized.copy(fontFamily = family),
     )

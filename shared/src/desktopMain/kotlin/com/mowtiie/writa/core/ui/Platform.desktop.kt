@@ -1,5 +1,6 @@
 package com.mowtiie.writa.core.ui
 
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -7,6 +8,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
+import com.mowtiie.writa.core.ui.theme.motionSchemeFor
 import com.mowtiie.writa.feature.notes.Note
 import com.mowtiie.writa.shared.generated.resources.Res
 import com.mowtiie.writa.shared.generated.resources.backup_dialog_export
@@ -26,6 +28,9 @@ import kotlin.concurrent.thread
 
 @Composable
 actual fun FilterObscuredTouches() = Unit
+
+@Composable
+actual fun platformMotionScheme(): MotionScheme = motionSchemeFor(windowsAnimations, expressive = false)
 
 actual val dynamicColorAvailable: Boolean = false
 

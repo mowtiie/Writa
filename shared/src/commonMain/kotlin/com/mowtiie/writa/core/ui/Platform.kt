@@ -1,5 +1,6 @@
 package com.mowtiie.writa.core.ui
 
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.platform.ClipEntry
@@ -11,6 +12,13 @@ import com.mowtiie.writa.feature.notes.Note
  */
 @Composable
 expect fun FilterObscuredTouches()
+
+/**
+ * How the app moves here: springy on the phone, calmer with a mouse, and not at all where the system's animations are
+ * off (the phone's own setting reaches Compose by itself).
+ */
+@Composable
+expect fun platformMotionScheme(): MotionScheme
 
 /** Whether the platform can take the theme's colours from the wallpaper (Android 12 and later). */
 expect val dynamicColorAvailable: Boolean

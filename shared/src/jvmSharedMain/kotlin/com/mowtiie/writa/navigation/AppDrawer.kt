@@ -186,7 +186,19 @@ private fun PlaceItem(
     onSelect: (Place) -> Unit,
 ) {
     NavigationDrawerItem(
-        label = { Text(stringResource(place.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = {
+            Text(
+                stringResource(place.label),
+                style =
+                    if (place == selected) {
+                        MaterialTheme.typography.labelLargeEmphasized
+                    } else {
+                        MaterialTheme.typography.labelLarge
+                    },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
         icon = {
             Icon(painterResource(if (place == selected) place.selectedIcon else place.icon), contentDescription = null)
         },
